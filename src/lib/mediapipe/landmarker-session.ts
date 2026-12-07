@@ -1,4 +1,4 @@
-import { FilesetResolver, FaceLandmarker, HolisticLandmarker } from '@mediapipe/tasks-vision'
+import { FilesetResolver, FaceLandmarker, HolisticLandmarker, type Category } from '@mediapipe/tasks-vision'
 import type { RawLandmark } from '../worker/protocol'
 import { WASM_BASE_PATH, FACE_MODEL_PATH, HOLISTIC_MODEL_PATH } from './constants'
 
@@ -7,6 +7,7 @@ export type Delegate = 'GPU' | 'CPU'
 export type FrameImage = HTMLVideoElement | ImageBitmap
 export interface Detection {
   source: { width: number; height: number }
+  blendshapes: Category[]
   face: RawLandmark[]
   pose: RawLandmark[]
   poseWorld: RawLandmark[]
@@ -27,7 +28,7 @@ export class LandmarkerSession {
       delegate: this.delegate,
       modelAssetPath: this.mode === 'face' ? FACE_MODEL_PATH : HOLISTIC_MODEL_PATH,
     }
-    const options = { baseOptions, runningMode: 'VIDEO' as const, outputFaceBlendshapes: false }
+    const options = { baseOptions, runningMode: 'VIDEO' as const, outputFaceBlendshapes: true }
     this.detector =
       this.mode === 'face'
         ? await FaceLandmarker.createFromOptions(vision, options)
@@ -43,6 +44,7 @@ export class LandmarkerSession {
         'videoWidth' in image
           ? { width: image.videoWidth, height: image.videoHeight }
           : { width: image.width, height: image.height },
+      blendshapes: result.faceBlendshapes[0]?.categories ?? [],
       face: result.faceLandmarks[0] ?? [],
       pose: body?.poseLandmarks[0] ?? [],
       poseWorld: body?.poseWorldLandmarks[0] ?? [],

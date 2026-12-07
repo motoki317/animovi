@@ -12,8 +12,10 @@ it.each(['face', 'holistic'] as const)(
   'normalizes %s detections, preserving source size and world coordinates',
   async (mode) => {
     const landmark = { x: 0.3, y: 0.5, z: 0.2, visibility: 0.95 }
+    const categories = [{ categoryName: 'jawOpen', score: 0.8, index: 25, displayName: '' }]
     const result = {
       faceLandmarks: [[landmark]],
+      faceBlendshapes: [{ categories }],
       ...(mode === 'holistic' && {
         poseLandmarks: [[landmark]],
         poseWorldLandmarks: [[{ ...landmark, z: -2 }]],
@@ -33,7 +35,7 @@ it.each(['face', 'holistic'] as const)(
           modelAssetPath: mode === 'face' ? FACE_MODEL_PATH : HOLISTIC_MODEL_PATH,
           delegate: 'CPU',
         },
-        outputFaceBlendshapes: false,
+        outputFaceBlendshapes: true,
       }),
     )
     const image = {
@@ -45,12 +47,15 @@ it.each(['face', 'holistic'] as const)(
     expect(session.detect(image, 700)).toEqual({
       source: { width: 1280, height: 720 },
       face: [landmark],
+      blendshapes: categories,
       pose: mode === 'face' ? [] : [landmark],
       poseWorld: mode === 'face' ? [] : [{ ...landmark, z: -2 }],
       leftHand: [],
       rightHand: [],
     })
     expect(detectForVideo).toHaveBeenCalledWith(image, 700)
+    detectForVideo.mockReturnValueOnce({ ...result, faceLandmarks: [], faceBlendshapes: [] })
+    expect(session.detect(image, 701).blendshapes).toEqual([])
     detectForVideo.mockImplementationOnce(() => {
       throw new Error('graph failure')
     })

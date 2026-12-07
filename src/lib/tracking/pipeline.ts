@@ -2,6 +2,7 @@ import {
   LandmarkerSession,
   type FrameImage,
   type Delegate,
+  type Detection,
   type Landmarker,
 } from '../mediapipe/landmarker-session'
 import { PipelineProfiler, type StageTimings } from '../perf/pipeline-profiler'
@@ -19,6 +20,7 @@ export interface TrackingEnvelope extends Pick<FrameRequest, 'sessionId' | 'stre
   frame: HolisticResult
   counts: Record<keyof RawLandmarks, number>
   timings: StageTimings
+  blendshapes?: Detection['blendshapes']
   raw?: RawLandmarks
 }
 
@@ -57,7 +59,10 @@ export class TrackingPipeline {
         leftHand: leftHand.length,
         rightHand: rightHand.length,
       },
-      ...(request.includeRaw && { raw: { face, pose, leftHand, rightHand } }),
+      ...(request.includeRaw && {
+        raw: { face, pose, leftHand, rightHand },
+        blendshapes: detection.blendshapes,
+      }),
     }
   }
 }

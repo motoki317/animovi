@@ -9,6 +9,7 @@ export type PipelineState = 'idle' | 'initializing' | 'waiting-video' | 'trackin
 
 export interface DebugData {
   counts: TrackingEnvelope['counts']
+  blendshapes?: TrackingEnvelope['blendshapes']
   rawLandmarks?: RawLandmarks
   /**
    * Rotations that the bridge wrote in its last update. They differ from

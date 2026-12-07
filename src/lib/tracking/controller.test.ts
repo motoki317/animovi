@@ -170,7 +170,8 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
   const handle = workerEndpoint((message) => worker.send(message))
   await handle(worker.postMessage.mock.calls[0][0])
   const pose = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 1, visibility: 0.4 }))
-  detect.mockReturnValue({ ...empty, pose })
+  const blendshapes = [{ categoryName: 'jawOpen', score: 0.42 }]
+  detect.mockReturnValue({ ...empty, pose, blendshapes })
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1234)
   for (const includeRaw of [false, true]) {
     run.submit(video, 1234, includeRaw)
@@ -194,6 +195,7 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
       counts: { pose: 33 },
       timings: { mediapipe: { lastMs: 0 }, solver: { lastMs: 0 } },
     })
+    expect(envelope.blendshapes).toEqual(i ? blendshapes : undefined)
     expect(envelope.raw?.pose).toEqual(i ? pose : undefined)
     const other = direct.result.mock.calls[i][0]
     expect(other.sessionId).not.toBe(envelope.sessionId)

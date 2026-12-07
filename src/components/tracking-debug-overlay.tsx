@@ -180,6 +180,17 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
             </div>
           </div>
 
+          {debugData?.blendshapes && (
+            <details style={sectionStyle}>
+              <summary>Raw blendshapes ({debugData.blendshapes.length})</summary>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                {debugData.blendshapes.map(({ categoryName, score }) => (
+                  <ValueDisplay key={categoryName} label={categoryName} value={score} />
+                ))}
+              </div>
+            </details>
+          )}
+
           {debugData?.solved?.face && (
             <div style={sectionStyle}>
               <div style={{ fontSize: '10px', color: '#888', marginBottom: '4px' }}>

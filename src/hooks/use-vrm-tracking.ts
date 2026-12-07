@@ -135,7 +135,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           else startLoop()
         },
         error: fail,
-        result({ frame, counts, raw, timings }) {
+        result({ frame, counts, raw, blendshapes, timings }) {
           if (!active || paused) return
           trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))
@@ -152,6 +152,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
               counts,
               solved: frame,
               rawLandmarks: raw,
+              blendshapes,
               appliedRotations: stickFigureEnabled ? bridge.getAppliedRotations() : undefined,
               performance: { fps: elapsed > 0 ? 1000 / elapsed : 0, frameTimeMs: elapsed },
               lastUpdateTime: Date.now(),

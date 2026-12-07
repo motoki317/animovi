@@ -491,6 +491,7 @@ describe('useVRMTracking', () => {
     const worker = workers[0]
     await act(async () => worker.onmessage({ data: { type: 'ready' } }))
     const clock = vi.spyOn(performance, 'now')
+    const blendshapes = [{ categoryName: 'eyeBlinkLeft', score: 0.38, index: 9, displayName: '' }]
     for (const [i, time] of [100, 150].entries()) {
       useTrackingStore.getState().setDebugEnabled(i === 1)
       await act(async () => tick(time))
@@ -503,6 +504,7 @@ describe('useVRMTracking', () => {
           type: 'result',
           envelope: {
             ...request,
+            ...(request.includeRaw && { blendshapes }),
             counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 },
             frame: { face: null, pose: null, leftHand: null, rightHand: null },
             timings: {},
@@ -510,6 +512,7 @@ describe('useVRMTracking', () => {
         },
       })
     }
+    expect(useTrackingStore.getState().debugData?.blendshapes).toEqual(blendshapes)
     expect(useTrackingStore.getState().debugData?.performance.fps).toBe(20)
     useTrackingStore.getState().setDebugEnabled(false)
     clock.mockRestore()
