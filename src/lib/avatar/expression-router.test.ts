@@ -71,7 +71,7 @@ function model(names: string[], gaze?: 'bone' | 'preset', synthesize = false, ve
 it('keeps preset blinks alongside EyeWideLeft and leaves blocking emotions alone', () => {
   const m = model(['EyeWideLeft', 'blinkLeft', 'blinkRight', 'happy'])
   m.manager.getExpression('happy')!.overrideBlink = 'block'
-  m.apply({ eyeWideLeft: 0.7, eyeBlinkLeft: 0.2, eyeBlinkRight: 0.5, mouthSmileLeft: 1 })
+  m.apply({ eyeWideLeft: 0.7, eyeBlinkLeft: 0.30, eyeBlinkRight: 0.5, mouthSmileLeft: 1 })
   expect(m.weight('happy')).toBe(0)
   expect(m.weight('EyeWideLeft')).toBe(0.7)
   expect(m.weight('blinkLeft')).toBe(0)
@@ -81,7 +81,7 @@ it('keeps preset blinks alongside EyeWideLeft and leaves blocking emotions alone
 
 it('routes each eye independently and dampens squint by corrected blink', () => {
   const m = model(['BlendShape.EYEBLINKLEFT', 'blinkLeft', 'blinkRight', 'blink', 'eyeSquintLeft'])
-  m.apply({ eyeBlinkLeft: 0.35, eyeBlinkRight: 1, eyeSquintLeft: 0.8 })
+  m.apply({ eyeBlinkLeft: 0.40, eyeBlinkRight: 1, eyeSquintLeft: 0.8 })
   expect(m.weight('BlendShape.EYEBLINKLEFT')).toBeCloseTo(0.5)
   expect(m.weight('eyeSquintLeft')).toBeCloseTo(0.4)
   expect(m.weight('blinkLeft')).toBe(0)

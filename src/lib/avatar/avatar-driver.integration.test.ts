@@ -566,7 +566,7 @@ it.each([30, 60, 120])(
     d.face[473].x += 0.05
     buffer.publish(envelope(d, 1))
     for (let i = 1; i <= fps / 30; i++) tick((i * 1000) / fps)
-    expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo((0.45 - 0.2) / 0.3)
+    expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo((0.45 - 0.3) / 0.2)
     expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo((0.9 * Math.PI) / 6)
     tick(1001)
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(0)
@@ -574,7 +574,7 @@ it.each([30, 60, 120])(
     buffer.publish(envelope(d, 1002))
     tick(1002)
     const step = 1 - 0.1 ** (30 / fps)
-    expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo(Math.max(0, (0.5 * step - 0.2) / 0.3))
+    expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo(Math.max(0, (0.5 * step - 0.3) / 0.2))
     expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo((step * Math.PI) / 6)
   },
 )

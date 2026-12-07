@@ -9,7 +9,7 @@ import { boneSign } from './bone-sign'
 import type { FaceFrame } from '../solver/face-frame'
 
 type Face = Pick<NonNullable<FaceFrame['face']>, 'blendshapes' | 'gaze'>
-const blinkRange = { open: 0.2, closed: 0.5 }
+const blinkRange = { open: 0.3, closed: 0.5 }
 function blink(raw: number | undefined) {
   return raw === undefined
     ? undefined
