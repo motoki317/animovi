@@ -55,6 +55,15 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().cameraFraming).toBeNull()
   })
 
+  it('adds position follow without discarding a version-1 framing', async () => {
+    const cameraFraming = { azimuth: 1, polar: 2, offset: [0, 1, 0], distance: 3 }
+    localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state: { cameraFraming } }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState()).toMatchObject({ cameraFollow: 'position', cameraFraming })
+    useSettingsStore.getState().setCameraFollow('off')
+    expect(JSON.parse(localStorage.getItem('animovi-settings')!).state.cameraFollow).toBe('off')
+  })
+
   it('should toggle panel visibility', () => {
     useSettingsStore.getState().setPanelVisible(false)
     expect(useSettingsStore.getState().panelVisible).toBe(false)

@@ -17,6 +17,20 @@ test.describe('Animovi E2E', () => {
     await expect(page.getByText('Hand Tracking')).toBeVisible()
   })
 
+  test('reports follow mode and footage time, and remembers off after reload', async ({ page }) => {
+    await page.goto('/?footage=/absent.mp4')
+    const toggle = page.getByLabel('Follow position')
+    await expect(toggle).toBeChecked()
+    await page.getByLabel('Tracking debug (D)').check()
+    await expect(page.locator('output')).toContainText('Follow: calibrating · dolly 1.000 · pan (0.000, 0.000) · video 0.00 s')
+    await toggle.uncheck()
+    await expect(page.locator('output')).toContainText('Follow: off')
+    await page.reload()
+    await expect(toggle).not.toBeChecked()
+    await toggle.check()
+    await expect(toggle).toBeChecked()
+  })
+
   test('should respond to settings changes', async ({ page }) => {
     await page.goto('/')
 

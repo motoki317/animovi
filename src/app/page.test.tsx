@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     lastSavedId: null as number | null,
     error: null as Error | null,
   },
+  recenter: vi.fn(),
   importError: null as Error | null,
   loadFromStorage: vi.fn((_id: number) => Promise.resolve()),
   captureThumbnail: vi.fn(() => Promise.resolve(new Blob(['jpeg']))),
@@ -90,6 +91,7 @@ vi.mock('../components/performance-overlay', () => ({
 
 vi.mock('../hooks/use-vrm-tracking', () => ({
   useVRMTracking: () => ({
+    follower: { recenter: mocks.recenter },
     isTracking: false,
     isInitializing: false,
     isWaitingForVideo: false,
@@ -322,4 +324,12 @@ describe('HomePage', () => {
     expect(revoke).toHaveBeenCalledTimes(1)
     expect(revoke).toHaveBeenCalledWith('blob:http://localhost/one')
   })
+})
+
+it('recenters from the camera panel or unmodified R without intercepting browser shortcuts', () => {
+  render(<HomePage />)
+  fireEvent.click(screen.getByRole('button', { name: /recenter/i }))
+  fireEvent.keyDown(window, { key: 'R' })
+  for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) fireEvent.keyDown(window, { key: 'r', [modifier]: true })
+  expect(mocks.recenter).toHaveBeenCalledTimes(2)
 })

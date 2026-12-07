@@ -40,6 +40,7 @@ function HomePageContent() {
   const setStickFigureEnabled = useTrackingStore((s) => s.setStickFigureEnabled)
   const [perfVisible, setPerfVisible] = useState(false)
   const [rendererInfo, setRendererInfo] = useState<RendererInfo | null>(null)
+  const followReadout = useRef<HTMLOutputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
 
   // Perf harness: `?footage=<url>` (`?footage=1` means /__perf_footage.webm) plays a
@@ -65,7 +66,7 @@ function HomePageContent() {
     }
   }, [source])
 
-  const { updateAvatar, capabilities, isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
+  const { follower, updateAvatar, capabilities, isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
     vrm,
     videoRef,
     source,
@@ -88,6 +89,7 @@ function HomePageContent() {
       if (e.key === 'h' || e.key === 'H') {
         settings.togglePanel()
       }
+      if (e.key === 'r' || e.key === 'R') follower.recenter()
       if (e.key === 'd' || e.key === 'D') {
         setDebugEnabled(!debugEnabled)
       }
@@ -101,7 +103,7 @@ function HomePageContent() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [settings, debugEnabled, setDebugEnabled, stickFigureEnabled, setStickFigureEnabled])
+  }, [follower, settings, debugEnabled, setDebugEnabled, stickFigureEnabled, setStickFigureEnabled])
 
   const refreshStoredVRMs = useCallback(() => {
     listVRMs()
@@ -216,6 +218,13 @@ function HomePageContent() {
       <div style={{ position: 'absolute', inset: 0 }}>
         <AvatarScene
           updateAvatar={updateAvatar}
+          follower={follower}
+          onFollow={debugEnabled ? ({ k, x, y }, position) => {
+            if (!followReadout.current) return
+            const mode = settings.cameraFollow === 'off' ? 'off' : follower.ready ? 'position' : 'calibrating'
+            const time = footage ? ` · video ${videoRef.current?.currentTime.toFixed(2)} s` : ''
+            followReadout.current.value = `Follow: ${mode} · dolly ${k.toFixed(3)} · pan (${x.toFixed(3)}, ${y.toFixed(3)})${time} · camera (${position.toArray().map(n => n.toFixed(5)).join(', ')})`
+          } : undefined}
           ref={avatarSceneRef}
           vrm={vrm}
           backgroundType={settings.backgroundType}
@@ -295,6 +304,10 @@ function HomePageContent() {
                 />
               </label>
 
+              <label style={{ display: 'block' }}>
+                <input type="checkbox" checked={settings.cameraFollow !== 'off'} onChange={e => settings.setCameraFollow(e.target.checked ? 'position' : 'off')} /> Follow position
+              </label>
+              <button onClick={() => follower.recenter()}>Recenter (R)</button>
               <button disabled={!cameraReady} onClick={() => avatarSceneRef.current?.resetView()}>Reset view</button>
             </div>
 
@@ -349,7 +362,7 @@ function HomePageContent() {
                 Hide Panel (H)
               </button>
               <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.5rem', textAlign: 'center' }}>
-                Shortcuts: H panel · D debug · P perf · S stick
+                Shortcuts: H panel · D debug · P perf · S stick · R recenter
               </p>
             </div>
           </aside>
@@ -374,7 +387,7 @@ function HomePageContent() {
 
       <PerformanceOverlay visible={perfVisible} rendererInfo={rendererInfo} />
 
-      <TrackingDebugOverlay />
+      <TrackingDebugOverlay followReadout={followReadout} />
 
       <TrackingStickfigureOverlay vrm={vrm} />
 
