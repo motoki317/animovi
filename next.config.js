@@ -4,6 +4,8 @@ const nextConfig = {
   output: 'standalone',
   transpilePackages: ['three', '@pixiv/three-vrm'],
   devIndicators: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 }
 
 export default nextConfig
