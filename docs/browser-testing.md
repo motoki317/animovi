@@ -18,7 +18,7 @@ To check the avatar's pose, press S to open the stick-figure overlay. Its table 
 
 Press D to open the tracking debug overlay to see the active transport, delegate, and landmarker, as well as the fallback reason if tracking falls back. The overlay also shows detection counts, the smoothed face blendshape scores that drive the avatar's expressions (collapsed by default), the head and spine rotations written to the bones, and raw wrist landmarks when MediaPipe detects a pose.
 
-Under the overlay's Debug header, the first line shows the camera follow state: the mode (`off`, `calibrating` until the neutral is captured, or `position`), the dolly factor, the pan offset in source heights, the video's current time when footage plays, and the render camera's position. You can compare a reading with the video frame at that timestamp.
+Under the overlay's Debug header, the first line shows the camera follow state. From left to right, it lists the mode (`off`, `position`, `position-and-angle`, or `calibrating` until the required neutral is captured), the dolly factor, the pan offset in source heights, the video's current time when footage plays, the azimuth and elevation in degrees with the angle confidence, and the render camera's position. You can compare a reading with the video frame at that timestamp.
 
 ## Face channels the clips do not show
 
