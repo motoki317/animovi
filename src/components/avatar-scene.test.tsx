@@ -1,3 +1,4 @@
+import { Object3D } from 'three'
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { StrictMode, createRef } from 'react'
@@ -12,9 +13,8 @@ const rendererInstances: {
 }[] = []
 const sceneInstances: { background: unknown }[] = []
 const timerInstances: { update: ReturnType<typeof vi.fn> }[] = []
-const controlsInstances: { target: { set: ReturnType<typeof vi.fn> } }[] = []
 
-vi.mock('three', () => {
+vi.mock('three', async (importOriginal) => {
   class MockScene {
     background = null
     add = vi.fn()
@@ -23,12 +23,6 @@ vi.mock('three', () => {
     constructor() {
       sceneInstances.push(this)
     }
-  }
-  class MockPerspectiveCamera {
-    position = { set: vi.fn(), y: 1.3, z: 1.5 }
-    aspect = 1
-    updateProjectionMatrix = vi.fn()
-    lookAt = vi.fn()
   }
   class MockWebGLRenderer {
     domElement = Object.assign(document.createElement('canvas'), {
@@ -50,17 +44,6 @@ vi.mock('three', () => {
   }
   class MockAmbientLight {}
   class MockColor {}
-  class MockVector3 {
-    x = 0
-    y = 1
-    z = 0
-    set = vi.fn().mockReturnThis()
-  }
-  class MockBox3 {
-    setFromObject = vi.fn().mockReturnThis()
-    getCenter = vi.fn().mockReturnValue(new MockVector3())
-    getSize = vi.fn().mockReturnValue(new MockVector3())
-  }
   class MockTimer {
     update = vi.fn().mockReturnThis()
     getDelta = vi.fn().mockReturnValue(0.016)
@@ -71,39 +54,19 @@ vi.mock('three', () => {
   }
 
   return {
+    ...await importOriginal<typeof import('three')>(),
     Scene: MockScene,
-    PerspectiveCamera: MockPerspectiveCamera,
     WebGLRenderer: MockWebGLRenderer,
     DirectionalLight: MockDirectionalLight,
     AmbientLight: MockAmbientLight,
     Color: MockColor,
-    Vector3: MockVector3,
-    Box3: MockBox3,
     Timer: MockTimer,
   }
 })
 
-vi.mock('three/addons/controls/OrbitControls.js', () => {
-  class MockOrbitControls {
-    target = { set: vi.fn() }
-    enableDamping = false
-    dampingFactor = 0.05
-    minDistance = 0
-    maxDistance = Infinity
-    maxPolarAngle = Math.PI
-    minPolarAngle = 0
-    update = vi.fn()
-    dispose = vi.fn()
-
-    constructor() {
-      controlsInstances.push(this)
-    }
-  }
-  return { OrbitControls: MockOrbitControls }
-})
-
 describe('AvatarScene', () => {
   beforeEach(() => {
+    rendererInstances.length = 0
     vi.clearAllMocks()
   })
 
@@ -116,13 +79,6 @@ describe('AvatarScene', () => {
 
   it('should accept background props', () => {
     render(<AvatarScene backgroundType="solid" backgroundColor="#00ff00" />)
-
-    const container = screen.getByTestId('avatar-scene')
-    expect(container).toBeDefined()
-  })
-
-  it('should accept camera position props', () => {
-    render(<AvatarScene cameraY={1.5} cameraZ={2.0} />)
 
     const container = screen.getByTestId('avatar-scene')
     expect(container).toBeDefined()
@@ -158,145 +114,11 @@ describe('AvatarScene', () => {
     expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1)
   })
 
-  it('should call onAutoFrame only once per VRM load', () => {
-    const onAutoFrame = vi.fn()
-
-    const mockVRM = {
-      scene: {
-        traverse: vi.fn(),
-        rotation: { y: 0 },
-      },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.5
-            return vec
-          }),
-        }),
-      },
-      update: vi.fn(),
-    }
-
-    const { rerender } = render(
-      <AvatarScene
-        vrm={mockVRM as never}
-        autoFrameOnLoad={true}
-        onAutoFrame={onAutoFrame}
-      />
-    )
-
-    expect(onAutoFrame).toHaveBeenCalledTimes(1)
-
-    rerender(
-      <AvatarScene
-        vrm={mockVRM as never}
-        autoFrameOnLoad={true}
-        onAutoFrame={onAutoFrame}
-      />
-    )
-
-    expect(onAutoFrame).toHaveBeenCalledTimes(1)
-  })
-
-  it('should call onAutoFrame when a different VRM is loaded', () => {
-    const onAutoFrame = vi.fn()
-
-    const mockVRM1 = {
-      scene: { traverse: vi.fn(), rotation: { y: 0 } },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.5
-            return vec
-          }),
-        }),
-      },
-      update: vi.fn(),
-    }
-
-    const mockVRM2 = {
-      scene: { traverse: vi.fn(), rotation: { y: 0 } },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.8
-            return vec
-          }),
-        }),
-      },
-      update: vi.fn(),
-    }
-
-    const { rerender } = render(
-      <AvatarScene
-        vrm={mockVRM1 as never}
-        autoFrameOnLoad={true}
-        onAutoFrame={onAutoFrame}
-      />
-    )
-
-    expect(onAutoFrame).toHaveBeenCalledTimes(1)
-
-    rerender(
-      <AvatarScene
-        vrm={mockVRM2 as never}
-        autoFrameOnLoad={true}
-        onAutoFrame={onAutoFrame}
-      />
-    )
-
-    expect(onAutoFrame).toHaveBeenCalledTimes(2)
-  })
-
-  it('should not call onAutoFrame when autoFrameOnLoad is false', () => {
-    const onAutoFrame = vi.fn()
-
-    const mockVRM = {
-      scene: { traverse: vi.fn(), rotation: { y: 0 } },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.5
-            return vec
-          }),
-        }),
-      },
-      update: vi.fn(),
-    }
-
-    render(
-      <AvatarScene
-        vrm={mockVRM as never}
-        autoFrameOnLoad={false}
-        onAutoFrame={onAutoFrame}
-      />
-    )
-
-    expect(onAutoFrame).not.toHaveBeenCalled()
-  })
-
-  it('creates orbit controls', () => {
-    controlsInstances.length = 0
-    render(<AvatarScene />)
-
-    expect(controlsInstances).toHaveLength(1)
-  })
-
   it('should rotate VRM 0.x to face camera, leave VRM 1.x as-is', () => {
     const makeMockVRM = (metaVersion: '0' | '1') => ({
       meta: { metaVersion },
-      scene: {
-        traverse: vi.fn(),
-        rotation: { y: 0 },
-      },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.5
-            return vec
-          }),
-        }),
-      },
+      scene: new Object3D(),
+      humanoid: { normalizedRestPose: { } },
       update: vi.fn(),
     })
 
@@ -334,53 +156,6 @@ describe('AvatarScene', () => {
     expect(screen.queryByTestId('context-lost-overlay')).not.toBeInTheDocument()
   })
 
-  it('should handle callback updates without infinite loops', () => {
-    const onAutoFrame1 = vi.fn()
-    const onAutoFrame2 = vi.fn()
-
-    const mockVRM = {
-      scene: { traverse: vi.fn(), rotation: { y: 0 } },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.5
-            return vec
-          }),
-        }),
-      },
-      update: vi.fn(),
-    }
-
-    const { rerender } = render(
-      <AvatarScene
-        vrm={mockVRM as never}
-        autoFrameOnLoad={true}
-        onAutoFrame={onAutoFrame1}
-      />
-    )
-
-    expect(onAutoFrame1).toHaveBeenCalledTimes(1)
-    expect(onAutoFrame2).not.toHaveBeenCalled()
-
-    rerender(
-      <AvatarScene
-        vrm={mockVRM as never}
-        autoFrameOnLoad={true}
-        onAutoFrame={onAutoFrame2}
-      />
-    )
-
-    expect(onAutoFrame1).toHaveBeenCalledTimes(1)
-    expect(onAutoFrame2).not.toHaveBeenCalled()
-  })
-})
-
-describe('AvatarScene lifecycle', () => {
-  beforeEach(() => {
-    rendererInstances.length = 0
-    controlsInstances.length = 0
-  })
-
   it('leaves only the live canvas in the container after a StrictMode remount', () => {
     render(
       <StrictMode>
@@ -394,32 +169,6 @@ describe('AvatarScene lifecycle', () => {
     expect(owner?.dispose).not.toHaveBeenCalled()
   })
 
-  it('points OrbitControls at the new camera height', () => {
-    const { rerender } = render(<AvatarScene cameraY={1.3} cameraZ={1.5} />)
-    rerender(<AvatarScene cameraY={2} cameraZ={1.5} />)
-
-    expect(controlsInstances[0].target.set).toHaveBeenLastCalledWith(0, 2, 0)
-  })
-
-  it('points OrbitControls at the head after auto-framing', () => {
-    const mockVRM = {
-      scene: { traverse: vi.fn(), rotation: { y: 0 } },
-      humanoid: {
-        getNormalizedBoneNode: vi.fn().mockReturnValue({
-          getWorldPosition: vi.fn((vec) => {
-            vec.y = 1.45
-            return vec
-          }),
-        }),
-      },
-      update: vi.fn(),
-    }
-
-    render(<AvatarScene vrm={mockVRM as never} autoFrameOnLoad={true} />)
-
-    expect(controlsInstances[0].target.set).toHaveBeenLastCalledWith(0, 1.45, 0)
-  })
-
   it('advances the VRM by the Timer delta on each drawn frame', () => {
     const frames: FrameRequestCallback[] = []
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
@@ -428,9 +177,9 @@ describe('AvatarScene lifecycle', () => {
       vi.unstubAllGlobals()
     })
     timerInstances.length = 0
-    const mockVRM = { scene: { traverse: vi.fn(), rotation: { y: 0 } }, update: vi.fn() }
+    const mockVRM = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
 
-    render(<AvatarScene vrm={mockVRM as never} autoFrameOnLoad={false} drawingFps={60} />)
+    render(<AvatarScene vrm={mockVRM as never} drawingFps={60} />)
     frames.splice(0).forEach((cb) => cb(100))
 
     expect(timerInstances[0].update).toHaveBeenCalledWith(100)

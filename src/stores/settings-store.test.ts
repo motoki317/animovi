@@ -36,15 +36,23 @@ describe('useSettingsStore', () => {
     expect(state.backgroundColor).toBe('#00ff00')
   })
 
-  it('should update camera settings', () => {
-    useSettingsStore.getState().setCameraY(1.5)
-    useSettingsStore.getState().setCameraZ(2.0)
-    useSettingsStore.getState().setCameraAutoFrame(false)
+  it('migrates unrelated settings without restoring legacy camera values', async () => {
+    localStorage.setItem('animovi-settings', JSON.stringify({ version: 0, state: {
+      cameraY: 3, cameraZ: 4, cameraAutoFrame: false, drawingFps: 24, lastVrmId: 9,
+    } }))
+    await useSettingsStore.persist.rehydrate()
+    const stored = JSON.parse(localStorage.getItem('animovi-settings')!)
+    expect(stored.version).toBe(1)
+    expect(stored.state).toMatchObject({ drawingFps: 24, lastVrmId: 9, cameraFraming: null })
+    for (const key of ['cameraY', 'cameraZ', 'cameraAutoFrame']) expect(stored.state).not.toHaveProperty(key)
+  })
 
-    const state = useSettingsStore.getState()
-    expect(state.cameraY).toBe(1.5)
-    expect(state.cameraZ).toBe(2.0)
-    expect(state.cameraAutoFrame).toBe(false)
+  it.each([{distance: 0}, {azimuth: null}, {polar: Math.PI}, {offset: [0, 0]}, {offset: [1, 2, '3']}])('rejects malformed stored framing %o', async (invalid) => {
+    localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state: {cameraFraming: {
+      distance: 2, polar: 1, azimuth: 1, offset: [0,0,0], ...invalid,
+    }} }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState().cameraFraming).toBeNull()
   })
 
   it('should toggle panel visibility', () => {
