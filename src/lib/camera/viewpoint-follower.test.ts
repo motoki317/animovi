@@ -40,7 +40,7 @@ it('holds through 1.5 s of loss then returns to base in one wall-clock second', 
   expect(f.update(1600, 0)).toMatchObject({ k: expect.closeTo(2.5, 3), x: expect.closeTo(-0.3, 3) })
   f.observe(1, 2100, null)
   expect(f.update(2100, 0.01).k).toBeCloseTo(1.75, 3)
-  expect(f.update(2600, 0.01)).toEqual({ k: 1, x: 0, y: 0 })
+  expect(f.update(2600, 0.01)).toMatchObject({ k: 1, x: 0, y: 0 })
 })
 
 it.each(['test', 'test2'] as const)('follows matrix depth on the recorded %s clip', (clip) => {
@@ -84,4 +84,87 @@ it.each(['test', 'test2'] as const)('follows matrix depth on the recorded %s cli
     k05: percentile(factors, 0.05),
     k95: percentile(factors, 0.95),
   })
+})
+
+it.each(['test', 'test2'] as const)(
+  'limits fixed-camera drift and follows the recorded orbit: %s',
+  (clip) => {
+    const follower = new ViewpointFollower()
+    const az: number[] = [],
+      el: number[] = []
+    for (const f of replay(loadFixture(clip))) {
+      const obs = observe({
+        source: f.source,
+        face: f.face ?? [],
+        pose: f.pose ?? [],
+        poseWorld: f.poseWorld ?? [],
+        leftHand: [],
+        rightHand: [],
+        blendshapes: [],
+      })
+      follower.observe(
+        1,
+        f.time * 1000,
+        estimators.placement.sample(obs),
+        estimators.viewpoint.sample(obs),
+      )
+      const { azimuth, elevation } = follower.update(f.time * 1000, 1 / 15, true)
+      if (clip === 'test' || (16 <= f.time && f.time <= 18)) az.push((azimuth * 180) / Math.PI)
+      if (clip === 'test' || (10 <= f.time && f.time <= 11)) el.push((elevation * 180) / Math.PI)
+    }
+    const p = (xs: number[]) => {
+      const sorted = xs.map((x) => (clip === 'test' ? Math.abs(x) : x)).sort((a, b) => a - b)
+      return clip === 'test'
+        ? sorted[Math.ceil(sorted.length * 0.95) - 1]
+        : (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2
+    }
+    console.info(clip, 'degrees', p(az), p(el))
+    if (clip === 'test') {
+      expect(p(az)).toBeLessThanOrEqual(5)
+      expect(p(el)).toBeLessThanOrEqual(5)
+    } else {
+      expect(p(az)).toBeGreaterThanOrEqual(20)
+      expect(p(el)).toBeGreaterThanOrEqual(15)
+    }
+  },
+)
+
+it('calibrates angle independently, holds on body loss, and reacquires only with confidence', () => {
+  const f = new ViewpointFollower()
+  const neutral = {
+    shoulderWidth: 3,
+    shoulderDepthRatio: 0,
+    shoulderToFaceX: 0,
+    shoulderToFaceY: -2,
+    shoulderVisibility: 0.99,
+  }
+  const moved = {
+    shoulderWidth: 0.5,
+    shoulderDepthRatio: 0.8,
+    shoulderToFaceX: 4,
+    shoulderToFaceY: 3,
+    shoulderVisibility: 0.99,
+  }
+  for (let i = 0; i < 15; i++) f.observe(1, i, sample(0), null)
+  expect(f.ready).toBe(true)
+  expect(f.angleReady).toBe(false)
+  for (let i = 0; i < 14; i++) f.observe(1, 20 + i, sample(0), neutral)
+  f.observe(1, 35, sample(0), { ...neutral, shoulderVisibility: 0.49 })
+  f.observe(1, 36, sample(0), neutral)
+  expect(f.angleReady).toBe(false)
+  for (let i = 0; i < 14; i++) f.observe(1, 40 + i, sample(0), neutral)
+  f.observe(1, 100, sample(0), { ...moved, shoulderVisibility: 0.55 })
+  const { azimuth, elevation } = f.update(100, 0.4, true)
+  expect(azimuth).toBeCloseTo((Math.PI / 3) * (1 - Math.exp(-1)), 8)
+  expect(elevation).toBeCloseTo((Math.PI / 4) * (1 - Math.exp(-1)), 8)
+  f.observe(1, 1300, sample(0.1), null)
+  const held = f.update(1600, 1, true).azimuth
+  f.observe(1, 2100, sample(0.1), { ...moved, shoulderVisibility: 0.55 })
+  expect(f.update(2100, 0.01, true).azimuth).toBeCloseTo(held / 2, 8)
+  expect(f.update(2600, 0.01, true)).toMatchObject({ azimuth: 0, elevation: 0 })
+  f.observe(1, 2610, sample(0.1), moved)
+  expect(f.update(2610, 0.1, true).azimuth).toBeGreaterThan(0)
+  expect(f.update(2620, 0.1, false)).toMatchObject({ azimuth: 0, elevation: 0, confidence: 0 })
+  f.observe(2, 2700, sample(0), moved)
+  expect(f.angleReady).toBe(false)
 })

@@ -4,7 +4,10 @@ import { persist } from 'zustand/middleware'
 
 export type BackgroundType = 'solid' | 'transparent' | 'image'
 
-type CameraFollow = 'off' | 'position' | 'position-and-angle'
+const cameraFollowModes = ['off', 'position', 'position-and-angle'] as const
+type CameraFollow = (typeof cameraFollowModes)[number]
+
+const DEFAULT_CAMERA_FOLLOW: CameraFollow = 'position'
 
 interface SettingsState {
   smoothing: number
@@ -60,7 +63,7 @@ export const useSettingsStore = create<SettingsState>()(
       backgroundColor: '#1a1a2e',
       backgroundImageUrl: undefined,
 
-      cameraFollow: 'position',
+      cameraFollow: DEFAULT_CAMERA_FOLLOW,
       setCameraFollow: (cameraFollow) => set({ cameraFollow }),
       cameraFraming: null,
 
@@ -107,7 +110,8 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...current,
           ...saved,
-          cameraFollow: saved?.cameraFollow === 'off' || saved?.cameraFollow === 'position-and-angle' ? saved.cameraFollow : 'position',
+          cameraFollow: saved?.cameraFollow && cameraFollowModes.includes(saved.cameraFollow)
+            ? saved.cameraFollow : DEFAULT_CAMERA_FOLLOW,
           cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,
           backgroundImageUrl: current.backgroundImageUrl,
         }

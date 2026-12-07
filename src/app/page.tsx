@@ -219,11 +219,12 @@ function HomePageContent() {
         <AvatarScene
           updateAvatar={updateAvatar}
           follower={follower}
-          onFollow={debugEnabled ? ({ k, x, y }, position) => {
+          onFollow={debugEnabled ? ({ k, x, y, azimuth, elevation, confidence }, position) => {
             if (!followReadout.current) return
-            const mode = settings.cameraFollow === 'off' ? 'off' : follower.ready ? 'position' : 'calibrating'
+            const ready = follower.ready && (settings.cameraFollow !== 'position-and-angle' || follower.angleReady)
+            const mode = ready || settings.cameraFollow === 'off' ? settings.cameraFollow : 'calibrating'
             const time = footage ? ` · video ${videoRef.current?.currentTime.toFixed(2)} s` : ''
-            followReadout.current.value = `Follow: ${mode} · dolly ${k.toFixed(3)} · pan (${x.toFixed(3)}, ${y.toFixed(3)})${time} · camera (${position.toArray().map(n => n.toFixed(5)).join(', ')})`
+            followReadout.current.value = `Follow: ${mode} · dolly ${k.toFixed(3)} · pan (${x.toFixed(3)}, ${y.toFixed(3)})${time} · az ${(azimuth * 180 / Math.PI).toFixed(1)}° · el ${(elevation * 180 / Math.PI).toFixed(1)}° · confidence ${confidence.toFixed(2)} · camera (${position.toArray().map(n => n.toFixed(5)).join(', ')})`
           } : undefined}
           ref={avatarSceneRef}
           vrm={vrm}
@@ -306,6 +307,9 @@ function HomePageContent() {
 
               <label style={{ display: 'block' }}>
                 <input type="checkbox" checked={settings.cameraFollow !== 'off'} onChange={e => settings.setCameraFollow(e.target.checked ? 'position' : 'off')} /> Follow position
+              </label>
+              <label style={{ display: 'block' }}>
+                <input type="checkbox" disabled={settings.cameraFollow === 'off'} checked={settings.cameraFollow === 'position-and-angle'} onChange={e => settings.setCameraFollow(e.target.checked ? 'position-and-angle' : 'position')} /> Moving camera
               </label>
               <button onClick={() => follower.recenter()}>Recenter (R)</button>
               <button disabled={!cameraReady} onClick={() => avatarSceneRef.current?.resetView()}>Reset view</button>
