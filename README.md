@@ -26,6 +26,7 @@ npm run dev
 1. Open http://localhost:3000 and allow camera access.
 2. In the settings panel, click **Import VRM** and select a `.vrm` or `.glb` file. The app has no default avatar.
 3. Drag to orbit the camera, scroll to zoom, and right-drag to pan. The app keeps the view across reloads, relative to the avatar's size, so switching avatars preserves the shot. Click **Reset view** in the settings panel to return to the default head-and-chest shot.
+4. With **Follow position** on (the default), the avatar moves and changes size on screen as you move across the frame or lean toward and away from the camera, matching how the camera sees you. The app measures your movement from your position when tracking started. To set your current position as the new starting point, press R or click **Recenter (R)** in the settings panel.
 
 The app needs WebGL2 and camera access (`getUserMedia`). If the browser lacks either one, the app shows "Browser Not Supported".
 
@@ -37,6 +38,7 @@ The app needs WebGL2 and camera access (`getUserMedia`). If the browser lacks ei
 | D | Show or hide the tracking debug overlay |
 | S | Show or hide the stick-figure overlay (raw tracking next to the applied bone rotations) |
 | P | Show or hide the performance overlay |
+| R | Recenter position follow on your current position |
 
 ## Development
 
