@@ -19,7 +19,10 @@ export interface AvatarSceneHandle {
   resetView: () => void
 }
 
+const identityOrbit = new THREE.Quaternion()
+
 interface AvatarSceneProps {
+  updateAvatar?: (now: number, dt: number, orbit: THREE.Quaternion) => void
   vrm?: VRM | null
   backgroundType?: BackgroundType
   backgroundColor?: string
@@ -33,6 +36,7 @@ interface AvatarSceneProps {
 
 export function AvatarScene({
   vrm,
+  updateAvatar,
   backgroundType = 'solid',
   backgroundColor = '#1a1a2e',
   backgroundImageUrl,
@@ -50,6 +54,8 @@ export function AvatarScene({
   // The render loop starts once on mount, so it reads changing props through refs.
   const vrmRef = useRef<VRM | null>(null)
   vrmRef.current = vrm ?? null
+  const updateAvatarRef = useRef(updateAvatar)
+  updateAvatarRef.current = updateAvatar
   const drawingFpsRef = useRef(drawingFps)
   drawingFpsRef.current = drawingFps
   const onRendererInfoRef = useRef(onRendererInfo)
@@ -126,13 +132,17 @@ export function AvatarScene({
       renderProfiler.markFrame()
 
       timer.update(timestamp)
-      const deltaTime = timer.getDelta()
+      const deltaTime = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1)
 
       renderProfiler.begin('controls')
       // Damping needs an update on every frame.
       rig.update()
       const { camera } = rig.compose()
       renderProfiler.end('controls')
+
+      renderProfiler.begin('driver')
+      updateAvatarRef.current?.(performance.now(), deltaTime, identityOrbit)
+      renderProfiler.end('driver')
 
       renderProfiler.begin('vrm_update')
       if (vrmRef.current) {

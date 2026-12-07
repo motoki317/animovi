@@ -182,78 +182,20 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
 
           {debugData?.blendshapes && (
             <details style={sectionStyle}>
-              <summary>Raw blendshapes ({debugData.blendshapes.length})</summary>
+              <summary>Filtered blendshapes ({Object.keys(debugData.blendshapes).length})</summary>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-                {debugData.blendshapes.map(({ categoryName, score }) => (
+                {Object.entries(debugData.blendshapes).map(([categoryName, score]) => (
                   <ValueDisplay key={categoryName} label={categoryName} value={score} />
                 ))}
               </div>
             </details>
           )}
 
-          {debugData?.solved?.face && (
-            <div style={sectionStyle}>
-              <div style={{ fontSize: '10px', color: '#888', marginBottom: '4px' }}>
-                Face
-              </div>
-
-              <div style={{ marginBottom: '4px' }}>
-                <span style={{ color: '#888' }}>Head: </span>
-                <ValueDisplay label="P" value={debugData.solved.face.head?.pitch} />
-                <ValueDisplay label="Y" value={debugData.solved.face.head?.yaw} />
-                <ValueDisplay label="R" value={debugData.solved.face.head?.roll} />
-              </div>
-
-              <div style={{ marginBottom: '4px' }}>
-                <span style={{ color: '#888' }}>Eyes: </span>
-                <ValueDisplay label="L" value={debugData.solved.face.eyes?.leftBlink} />
-                <ValueDisplay label="R" value={debugData.solved.face.eyes?.rightBlink} />
-              </div>
-
-              <div>
-                <span style={{ color: '#888' }}>Mouth: </span>
-                <ValueDisplay label="Open" value={debugData.solved.face.mouth?.open} />
-                <ValueDisplay label="Smile" value={debugData.solved.face.mouth?.smile} />
-              </div>
-            </div>
-          )}
-
-          {debugData?.solved?.pose && (
-            <div style={sectionStyle}>
-              <div style={{ fontSize: '10px', color: '#888', marginBottom: '4px' }}>
-                Pose
-              </div>
-
-              <div style={{ marginBottom: '4px' }}>
-                <span style={{ color: '#888' }}>Spine: </span>
-                <ValueDisplay label="P" value={debugData.solved.pose.spine?.pitch} />
-                <ValueDisplay label="Y" value={debugData.solved.pose.spine?.yaw} />
-                <ValueDisplay label="R" value={debugData.solved.pose.spine?.roll} />
-              </div>
-
-              <div style={{ marginBottom: '4px' }}>
-                <span style={{ color: '#888' }}>L.Arm: </span>
-                <ValueDisplay label="X" value={debugData.solved.pose.leftArm?.shoulder?.x} />
-                <ValueDisplay label="Y" value={debugData.solved.pose.leftArm?.shoulder?.y} />
-                <ValueDisplay label="Z" value={debugData.solved.pose.leftArm?.shoulder?.z} />
-              </div>
-              <div style={{ marginBottom: '4px' }}>
-                <span style={{ color: '#888' }}>L.Elb: </span>
-                <ValueDisplay label="X" value={debugData.solved.pose.leftArm?.elbow?.x} />
-              </div>
-
-              <div style={{ marginBottom: '4px' }}>
-                <span style={{ color: '#888' }}>R.Arm: </span>
-                <ValueDisplay label="X" value={debugData.solved.pose.rightArm?.shoulder?.x} />
-                <ValueDisplay label="Y" value={debugData.solved.pose.rightArm?.shoulder?.y} />
-                <ValueDisplay label="Z" value={debugData.solved.pose.rightArm?.shoulder?.z} />
-              </div>
-              <div>
-                <span style={{ color: '#888' }}>R.Elb: </span>
-                <ValueDisplay label="X" value={debugData.solved.pose.rightArm?.elbow?.x} />
-              </div>
-            </div>
-          )}
+          {['head', 'spine'].map((name) => {
+            const rotation = debugData?.appliedRotations?.[name]?.applied
+            return rotation && <div key={name}>{name}: {Object.entries(rotation).map(([axis, v]) =>
+              <ValueDisplay key={axis} label={axis} value={v} />)}</div>
+          })}
 
           {debugEnabled && !!debugData?.rawLandmarks?.pose?.length && (
             <div style={sectionStyle}>
@@ -275,33 +217,7 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
             </div>
           )}
 
-          {(debugData?.solved?.leftHand || debugData?.solved?.rightHand) && (
-            <div>
-              <div style={{ fontSize: '10px', color: '#888', marginBottom: '4px' }}>
-                Hands
-              </div>
-
-              {debugData.solved.leftHand && (
-                <div style={{ marginBottom: '4px' }}>
-                  <span style={{ color: '#888' }}>L: </span>
-                  <ValueDisplay label="Th" value={debugData.solved.leftHand.thumb?.curl} precision={1} />
-                  <ValueDisplay label="Ix" value={debugData.solved.leftHand.index?.curl} precision={1} />
-                  <ValueDisplay label="Mi" value={debugData.solved.leftHand.middle?.curl} precision={1} />
-                </div>
-              )}
-
-              {debugData.solved.rightHand && (
-                <div>
-                  <span style={{ color: '#888' }}>R: </span>
-                  <ValueDisplay label="Th" value={debugData.solved.rightHand.thumb?.curl} precision={1} />
-                  <ValueDisplay label="Ix" value={debugData.solved.rightHand.index?.curl} precision={1} />
-                  <ValueDisplay label="Mi" value={debugData.solved.rightHand.middle?.curl} precision={1} />
-                </div>
-              )}
-            </div>
-          )}
-
-          {!debugData?.solved && pipelineState === 'tracking' && (
+          {!debugData && pipelineState === 'tracking' && (
             <div style={{ color: '#f87171', fontSize: '10px' }}>
               No tracking data - check camera and face visibility
             </div>

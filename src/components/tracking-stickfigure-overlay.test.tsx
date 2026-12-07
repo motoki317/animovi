@@ -78,6 +78,16 @@ describe('TrackingStickfigureOverlay', () => {
     expect(screen.getByText(/VRM \(applied\)/)).toBeInTheDocument()
   })
 
+  it('flags opposite-signed local angles rather than treating them as equal', () => {
+    useTrackingStore.setState({ stickFigureEnabled: true, debugData: {
+      counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 },
+      performance: { fps: 30, frameTimeMs: 33 }, lastUpdateTime: 1,
+      appliedRotations: { head: { raw: { x: 0.4, y: 0, z: 0 }, applied: { x: -0.4, y: 0, z: 0 } } },
+    } })
+    render(<TrackingStickfigureOverlay vrm={null} />)
+    expect(screen.getByText('-23°')).toHaveStyle({ color: '#f87171' })
+  })
+
   it('Close button toggles stickFigureEnabled off', () => {
     useTrackingStore.getState().setStickFigureEnabled(true)
     render(<TrackingStickfigureOverlay vrm={null} />)

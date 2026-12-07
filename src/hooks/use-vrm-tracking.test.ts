@@ -1,52 +1,18 @@
+import { Quaternion, Object3D } from 'three'
 import { useTrackingStore } from '../stores/tracking-store'
 import type { WorkerInMessage, WorkerOutMessage } from '../lib/worker/protocol'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useVRMTracking } from './use-vrm-tracking'
-import { solveHolistic } from '../lib/solver/holistic-solver'
-
-vi.mock('../lib/mediapipe/landmarker-session', () => {
-  class MockLandmarkerSession {
+const { detect } = vi.hoisted(() => ({ detect: vi.fn(() => ({
+  source: { width: 640, height: 480 }, blendshapes: [], face: [], pose: [], poseWorld: [], leftHand: [], rightHand: [],
+})) }))
+vi.mock('../lib/mediapipe/landmarker-session', () => ({
+  LandmarkerSession: class {
     initialize = vi.fn().mockResolvedValue(undefined)
-    detect = vi
-      .fn()
-      .mockReturnValue({ face: [], pose: [], poseWorld: [], leftHand: [], rightHand: [] })
-    dispose = vi.fn().mockResolvedValue(undefined)
-  }
-  return { LandmarkerSession: MockLandmarkerSession }
-})
-
-vi.mock('../lib/vrm/tracking-bridge', () => {
-  class MockTrackingBridge {
-    update = vi.fn()
-    setOptions = vi.fn()
-    setSmoothing = vi.fn()
+    detect = detect
     dispose = vi.fn()
-  }
-  return { TrackingBridge: MockTrackingBridge }
-})
-
-vi.mock('../lib/solver/holistic-solver', () => ({
-  solveHolistic: vi.fn().mockReturnValue({
-    face: {
-      head: { pitch: 0, yaw: 0, roll: 0 },
-      eyes: { leftBlink: 0, rightBlink: 0 },
-      mouth: { open: 0, smile: 0 },
-    },
-    pose: {
-      spine: { pitch: 0, yaw: 0, roll: 0 },
-      leftArm: {
-        shoulder: { x: 0, y: 0, z: 0 },
-        elbow: { x: 0, y: 0, z: 0 },
-      },
-      rightArm: {
-        shoulder: { x: 0, y: 0, z: 0 },
-        elbow: { x: 0, y: 0, z: 0 },
-      },
-    },
-    leftHand: null,
-    rightHand: null,
-  }),
+  },
 }))
 
 function mockWorkers() {
@@ -66,11 +32,12 @@ function mockWorkers() {
 
 describe('useVRMTracking', () => {
   const mockVRM = {
+    meta: { metaVersion: '1' },
     humanoid: {
       getNormalizedBoneNode: vi.fn(),
     },
     expressionManager: {
-      setValue: vi.fn(),
+      getExpression: vi.fn(),
     },
   }
 
@@ -336,14 +303,14 @@ describe('useVRMTracking', () => {
     })
 
     rerender({ targetFps: 10 })
-    vi.mocked(solveHolistic).mockClear()
+    vi.mocked(detect).mockClear()
     for (let t = 0; t <= 1000; t += 1000 / 60) {
       frames.splice(0).forEach((cb) => cb(t))
     }
 
     // 10 FPS over one second. The 30 FPS interval gives about 30.
-    expect(vi.mocked(solveHolistic).mock.calls.length).toBeGreaterThanOrEqual(9)
-    expect(vi.mocked(solveHolistic).mock.calls.length).toBeLessThanOrEqual(11)
+    expect(vi.mocked(detect).mock.calls.length).toBeGreaterThanOrEqual(9)
+    expect(vi.mocked(detect).mock.calls.length).toBeLessThanOrEqual(11)
   })
 
   it('terminates a worker that becomes ready after unmount', async () => {
@@ -420,10 +387,10 @@ describe('useVRMTracking', () => {
     await act(async () => {
       workers[0].onerror!()
     })
-    vi.mocked(solveHolistic).mockClear()
+    vi.mocked(detect).mockClear()
     await runFrames(3)
 
-    expect(solveHolistic).toHaveBeenCalled()
+    expect(detect).toHaveBeenCalled()
   })
 
   it('changes sessions on every restart but changes epoch only for input or re-enable', async () => {
@@ -475,46 +442,65 @@ describe('useVRMTracking', () => {
     expect((await frame()).streamEpoch).toBeGreaterThan(epoch)
   })
 
-  it('reports the rate of received results and reads the overlay flag per frame', async () => {
+  async function faceSession(options: { faceTracking?: boolean; smoothing?: number } = {}) {
     const workers = mockWorkers()
     let tick!: FrameRequestCallback
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      tick = cb
-      return 1
-    })
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { tick = cb; return 1 })
     vi.stubGlobal('cancelAnimationFrame', vi.fn())
-    vi.stubGlobal(
-      'createImageBitmap',
-      vi.fn(async () => ({ close: vi.fn() })),
-    )
-    renderHook(() => useVRMTracking({ vrm: mockVRM as never, videoRef: mockVideoRef }))
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ close: vi.fn() })))
+    const head = new Object3D()
+    const vrm = { ...mockVRM, humanoid: { getNormalizedBoneNode: (name: string) => name === 'head' ? head : null } }
+    const { result } = renderHook(() => useVRMTracking({ ...options, vrm: vrm as never, videoRef: mockVideoRef }))
     const worker = workers[0]
     await act(async () => worker.onmessage({ data: { type: 'ready' } }))
     const clock = vi.spyOn(performance, 'now')
-    const blendshapes = [{ categoryName: 'eyeBlinkLeft', score: 0.38, index: 9, displayName: '' }]
-    for (const [i, time] of [100, 150].entries()) {
-      useTrackingStore.getState().setDebugEnabled(i === 1)
+    onTestFinished(() => clock.mockRestore())
+    async function publish(time: number) {
       await act(async () => tick(time))
       const request = worker.postMessage.mock.lastCall![0]
       if (request.type !== 'frame') throw new Error('expected frame')
-      expect(request.includeRaw).toBe(i === 1)
       clock.mockReturnValue(time)
-      worker.onmessage({
-        data: {
-          type: 'result',
-          envelope: {
-            ...request,
-            ...(request.includeRaw && { blendshapes }),
-            counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 },
-            frame: { face: null, pose: null, leftHand: null, rightHand: null },
-            timings: {},
+      worker.onmessage({ data: {
+        type: 'result',
+        envelope: {
+          ...request,
+          counts: { face: 478, pose: 0, leftHand: 0, rightHand: 0 },
+          frame: {
+            timestamp: time, source: { width: 640, height: 480 },
+            face: { rotation: [0, Math.sin(0.3), 0, Math.cos(0.3)], gaze: { x: 0, y: 0 }, blendshapes: { jawOpen: 0.5 } },
+            placement: null, view: null, body: null, leftHand: null, rightHand: null,
           },
+          timings: {},
         },
-      })
+      } })
+      result.current.updateAvatar(time, 1 / 30, new Quaternion())
+      return request
     }
-    expect(useTrackingStore.getState().debugData?.blendshapes).toEqual(blendshapes)
-    expect(useTrackingStore.getState().debugData?.performance.fps).toBe(20)
-    useTrackingStore.getState().setDebugEnabled(false)
-    clock.mockRestore()
+    return { head, publish }
+  }
+
+  it.each([[false, 0, 0], [true, 0.2, 0.48], [true, 0.8, 0.12]] as const)(
+    'drives a detected head with faceTracking=%s and smoothing=%s', async (faceTracking, smoothing, yaw) => {
+      const { head, publish } = await faceSession({ faceTracking, smoothing })
+      await publish(100)
+      expect(head.rotation.y).toBeCloseTo(yaw)
+    },
+  )
+
+  it.each([false, true])('overrides detected scores only in development (development=%s)', async development => {
+    if (development) vi.stubEnv('NODE_ENV', 'development')
+    window.animoviBlendshapes = { jawOpen: 1 }
+    onTestFinished(() => {
+      delete window.animoviBlendshapes
+      vi.unstubAllEnvs()
+      useTrackingStore.getState().setDebugEnabled(false)
+    })
+    const { publish } = await faceSession()
+    expect((await publish(100)).includeRaw).toBe(false)
+    useTrackingStore.getState().setDebugEnabled(true)
+    expect((await publish(150)).includeRaw).toBe(true)
+    const debug = useTrackingStore.getState().debugData
+    expect(debug?.performance.fps).toBe(20)
+    expect(debug?.blendshapes?.jawOpen).toBeCloseTo(development ? 0.9 : 0.45)
   })
 })

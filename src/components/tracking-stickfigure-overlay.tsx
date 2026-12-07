@@ -205,7 +205,7 @@ const JOINTS_TO_SHOW = [
 function RotationDiffTable({
   applied,
 }: {
-  applied: import('../lib/vrm/tracking-bridge').AppliedRotations | undefined
+  applied: import('../lib/avatar/avatar-driver').AppliedRotations | undefined
 }) {
   if (!applied) {
     return (
@@ -264,9 +264,8 @@ function RotationDiffTable({
 }
 
 function highlightDelta(raw: number, applied: number): string {
-  // The bridge flips the sign of X and Z for VRM 1.x, so a matching applied value
-  // is +raw or -raw. Grey: under 5°. Yellow: under 15°. Red: 15° or more.
-  const diff = Math.min(Math.abs(applied - raw), Math.abs(applied + raw))
+  const delta = applied - raw
+  const diff = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)))
   const deg = diff * 180 / Math.PI
   if (deg < 5) return '#9ca3af'
   if (deg < 15) return '#facc15'
@@ -278,7 +277,7 @@ interface SceneSetup {
   appliedCanvas: HTMLCanvasElement
   applyFrame: (
     raw: import('../lib/worker/protocol').RawLandmarks | undefined,
-    applied: import('../lib/vrm/tracking-bridge').AppliedRotations | undefined,
+    applied: import('../lib/avatar/avatar-driver').AppliedRotations | undefined,
     vrm: VRM | null,
   ) => void
   render: () => void
@@ -345,7 +344,7 @@ function createSceneSetup(): SceneSetup {
 
   function applyFrame(
     raw: import('../lib/worker/protocol').RawLandmarks | undefined,
-    applied: import('../lib/vrm/tracking-bridge').AppliedRotations | undefined,
+    applied: import('../lib/avatar/avatar-driver').AppliedRotations | undefined,
     vrm: VRM | null,
   ) {
     rawPane.skeleton.update(raw ? buildRawSkeleton(raw) : null)

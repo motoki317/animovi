@@ -94,7 +94,7 @@ export const BONE_CONNECTIONS: ReadonlyArray<readonly [string, string]> = [
   ['rightPinkyDIP', 'rightPinkyTip'],
 ]
 
-/** Points whose bones the bridge rotates. The applied pane draws an axis triad on each. */
+/** Points whose bones the driver rotates. The applied pane draws an axis triad on each. */
 export const AXIS_JOINTS: readonly string[] = [
   'spine',
   'head',

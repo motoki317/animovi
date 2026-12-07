@@ -9,12 +9,10 @@ export interface TrackingFrame extends BodyFrame, FaceFrame {
   view: ViewSample | null
 }
 
-type Envelope = Omit<TrackingEnvelope, 'frame'> & { frame: TrackingFrame }
-
 export class TrackingFrameBuffer {
-  private current: Envelope | null = null
+  private current: TrackingEnvelope | null = null
 
-  publish(envelope: Envelope) {
+  publish(envelope: TrackingEnvelope) {
     this.current = envelope
   }
 

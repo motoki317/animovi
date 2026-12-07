@@ -431,6 +431,52 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
 })
 
 describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
+  it('rests unseen arms down and eases them back down after tracking loss', () => {
+    const { vrm, node } = buildProceduralVRM(version)
+    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+    const tick = (now: number, downAngle: number) => {
+      driver.update(now, 1 / 60, new THREE.Quaternion())
+      vrm.update(1 / 60)
+      for (const side of ['left', 'right'] as const) {
+        const hand = node(`${side}Hand`).getWorldPosition(new THREE.Vector3())
+        const shoulder = node(`${side}UpperArm`).getWorldPosition(new THREE.Vector3())
+        expect(hand.sub(shoulder).normalize().y).toBeCloseTo(-Math.sin(downAngle))
+      }
+    }
+    tick(0, Math.PI / 2.5)
+    buffer.publish(envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 100))
+    tick(100, 0)
+    const lost = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 200)
+    lost.frame.body!.leftArm = lost.frame.body!.rightArm = null
+    lost.frame.body!.torso = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.25).toArray()
+    buffer.publish(lost)
+    tick(600, 0)
+    tick(850, Math.PI / 5)
+    tick(1100, Math.PI / 2.5)
+  })
+
+  it('lets a lost wrist follow the tracked forearm', () => {
+    const { vrm, node } = buildProceduralVRM(version)
+    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+    const d = { ...neutralLandmarks(), pose: ELBOWS_BENT.landmarks }
+    const e = envelope(d)
+    const finger = { curl: 0, spread: 0 }
+    e.frame.leftHand = { wrist: [0, 0, 0, 1], fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
+    const wristBend = (now: number) => {
+      driver.update(now, 1 / 60, new THREE.Quaternion())
+      vrm.update(1 / 60)
+      return node('leftHand').getWorldQuaternion(new THREE.Quaternion())
+        .angleTo(node('leftLowerArm').getWorldQuaternion(new THREE.Quaternion()))
+    }
+    buffer.publish(e)
+    const tracked = wristBend(0)
+    expect(tracked).toBeGreaterThan(0.3)
+    buffer.publish(envelope(d, 750))
+    expect(wristBend(750)).toBeCloseTo(tracked / 2)
+    buffer.publish(envelope({ ...d, pose: ARMS_DOWN.landmarks }, 1000))
+    expect(wristBend(1000)).toBeCloseTo(0)
+  })
+
   it('reconstructs head, upper arm and wrist through a moving orbit and a bent arm without another sample', () => {
     const { vrm, node } = buildProceduralVRM(version)
     const buffer = new TrackingFrameBuffer()
@@ -605,3 +651,25 @@ it('acquires a new bone from body rest with the configured response', () => {
   vrm.update(1 / 30)
   expect(node('head').rotation.y).toBeCloseTo(0.3)
 })
+
+it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
+  'treats %s off as missing observations while other channels keep tracking', (channel) => {
+    const { vrm } = buildProceduralVRM('1')
+    const buffer = new TrackingFrameBuffer()
+    const driver = new AvatarDriver(vrm, buffer, 0)
+    const d = { ...neutralLandmarks(), pose: T_POSE.landmarks }
+    d.blendshapes.push({ categoryName: 'eyeBlinkLeft', score: 0.5, displayName: '', index: 0 })
+    const finger = { curl: 1, spread: 0 }
+    for (const [now, remaining] of [[0, 1], [500, 1], [600, 0.8], [1000, 0]]) {
+      const e = envelope(d, now)
+      e.frame.body!.leftArm!.elbowFlex = 1
+      e.frame.leftHand = { wrist: null, fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
+      buffer.publish(e)
+      driver.update(now, 1, new THREE.Quaternion(), { [channel]: now === 0 })
+      expect(driver.blendshapes.eyeBlinkLeft ?? 0).toBeCloseTo(0.5 * (channel === 'faceTracking' ? remaining : 1))
+      expect(driver.snapshot.leftLowerArm.applied.y).toBeCloseTo(-(channel === 'poseTracking' ? remaining : 1))
+      expect(driver.snapshot.leftLittleProximal.applied.z).toBeCloseTo(-Math.PI / 2 * (channel === 'handTracking' ? remaining : 1))
+    }
+    expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(channel === 'faceTracking' ? 0 : 1)
+  },
+)

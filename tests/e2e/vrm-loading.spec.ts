@@ -93,6 +93,25 @@ test.describe('VRM Loading E2E', () => {
   })
 })
 
+test('the bundled worker reports a detector initialization failure without a camera or CDN', async ({ page, context }) => {
+  await context.route('https://cdn.jsdelivr.net/**', route => route.abort())
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        this.addEventListener('message', ({ data }) => {
+          if (data.type === 'error') document.documentElement.dataset.workerError = data.message
+        })
+      }
+    }
+  })
+  await page.goto('/')
+  await page.getByTestId('vrm-file-input').setInputFiles({
+    name: 'minimal.vrm', mimeType: 'application/octet-stream', buffer: minimalVrm(),
+  })
+  await expect(page.locator('html')).toHaveAttribute('data-worker-error', /.+/)
+})
+
 test('restores the user camera when the last VRM loads', async ({ page }) => {
   await page.goto('/')
   await page

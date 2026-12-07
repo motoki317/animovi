@@ -1,12 +1,13 @@
 import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm'
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
 import { lerpScalar, responseTime, slerpRotation, timeAlpha } from '../math/exponential-smoother'
-import { SPINE_YAW_CLAMP, SPINE_YAW_GAIN } from '../solver/pose-solver'
 import type { TrackingFrame, TrackingFrameBuffer } from '../tracking/frame-buffer'
 import { headingLeanToQuat } from '../math/quaternion'
 import { boneSign } from './bone-sign'
 import { ExpressionRouter } from './expression-router'
 
+const SPINE_YAW_GAIN = 0.5
+const SPINE_YAW_CLAMP = Math.PI / 4
 const rest = new Quaternion()
 const fast = responseTime(0.9)
 const xAxis = new Vector3(1, 0, 0)
@@ -47,6 +48,12 @@ const angles = (q: Quaternion) => {
 const rotation = (x: number, y: number, z: number) =>
   new Quaternion().setFromEuler(new Euler(x, y, z, 'ZYX'))
 
+const ARMS_DOWN_ROLL = Math.PI / 2.5
+const armsDown = {
+  left: rotation(0, 0, ARMS_DOWN_ROLL),
+  right: rotation(0, 0, -ARMS_DOWN_ROLL),
+}
+
 export class AvatarDriver {
   readonly expressions: ExpressionRouter
   private readonly sign: number
@@ -68,8 +75,12 @@ export class AvatarDriver {
     this.sign = boneSign(vrm)
   }
 
-  private sample(f: TrackingFrame) {
-    const { timestamp: t, face, body } = f
+  blendshapes: Record<string, number> = {}
+
+  private sample(f: TrackingFrame, channels: TrackingChannels) {
+    const { timestamp: t } = f
+    const face = channels.faceTracking !== false && f.face
+    const body = channels.poseTracking !== false ? f.body : null
     if (face) {
       this.rotations.sample('head', new Quaternion(...face.rotation), t)
       this.values.sample('gazeX', face.gaze.x, t)
@@ -79,7 +90,7 @@ export class AvatarDriver {
     if (body) this.rotations.sample('spine', new Quaternion(...body.torso), t)
     for (const side of sides) {
       const arm = body?.[`${side}Arm`],
-        hand = f[`${side}Hand`]
+        hand = channels.handTracking !== false ? f[`${side}Hand`] : null
       if (arm) {
         this.rotations.sample(`${side}UpperArm`, new Quaternion(...arm.upper), t)
         this.values.sample(`${side}LowerArm`, arm.elbowFlex, t)
@@ -93,10 +104,10 @@ export class AvatarDriver {
     }
   }
 
-  update(now: number, dt: number, cameraOrbit: Quaternion) {
+  update(now: number, dt: number, cameraOrbit: Quaternion, channels: TrackingChannels = {}) {
     const frame = this.buffer.latest()?.frame
     if (frame && frame !== this.lastFrame) {
-      this.sample(frame)
+      this.sample(frame, channels)
       this.lastFrame = frame
     }
     const alpha = timeAlpha(dt, responseTime(MathUtils.clamp(1 - this.smoothing, 0.1, 1)))
@@ -113,6 +124,7 @@ export class AvatarDriver {
       const c = this.scores.read(key, now, faceAlpha)!
       if (c.weight) blendshapes[key] = c.weight * c.filtered
     }
+    this.blendshapes = blendshapes
     this.expressions.update(this.values.get('gazeX')?.weight ? { blendshapes, gaze } : null)
   }
 
@@ -160,7 +172,7 @@ export class AvatarDriver {
     world('head', spine, rest)
     for (const side of sides) {
       const sign = side === 'left' ? 1 : -1
-      const upper = world(`${side}UpperArm`, spine, rest)
+      const upper = world(`${side}UpperArm`, spine, armsDown[side])
       const elbow = `${side}LowerArm` as const
       const flex = scalar(elbow)
       const lower = flex === undefined ? rest : write(elbow, rotation(0, -sign * flex, 0))
@@ -182,4 +194,11 @@ export class AvatarDriver {
       }
     }
   }
+}
+
+export type AppliedRotations = AvatarDriver['snapshot']
+export interface TrackingChannels {
+  faceTracking?: boolean
+  poseTracking?: boolean
+  handTracking?: boolean
 }

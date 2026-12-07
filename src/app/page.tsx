@@ -65,7 +65,7 @@ function HomePageContent() {
     }
   }, [source])
 
-  const { isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
+  const { updateAvatar, capabilities, isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
     vrm,
     videoRef,
     source,
@@ -215,6 +215,7 @@ function HomePageContent() {
 
       <div style={{ position: 'absolute', inset: 0 }}>
         <AvatarScene
+          updateAvatar={updateAvatar}
           ref={avatarSceneRef}
           vrm={vrm}
           backgroundType={settings.backgroundType}
@@ -242,6 +243,7 @@ function HomePageContent() {
           }}
         >
             <SettingsPanel
+              capabilities={capabilities}
               smoothing={settings.smoothing}
               onSmoothingChange={settings.setSmoothing}
               faceTrackingEnabled={settings.faceTrackingEnabled}

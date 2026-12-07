@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import type { ExpressionRouter } from '../lib/avatar/expression-router'
 import type { VRMMeta } from '../lib/vrm/vrm-storage'
 
 export interface SettingsPanelProps {
+  capabilities?: ExpressionRouter['capabilities']
   smoothing: number
   onSmoothingChange: (value: number) => void
   faceTrackingEnabled: boolean
@@ -27,6 +29,7 @@ export interface SettingsPanelProps {
 }
 
 export function SettingsPanel({
+  capabilities,
   smoothing,
   onSmoothingChange,
   faceTrackingEnabled,
@@ -70,6 +73,12 @@ export function SettingsPanel({
       {onVRMImport && (
         <div style={{ marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid #444' }}>
           <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Avatar</h4>
+          {capabilities && <p>{[
+            `Perfect Sync ${capabilities.perfectSync}`,
+            capabilities.presetBlink && 'preset blink',
+            capabilities.presetMouth && 'preset mouth',
+            capabilities.gaze === 'none' ? 'no gaze' : `${capabilities.gaze} gaze`,
+          ].filter(Boolean).join(' · ')}</p>}
           <input
             ref={fileInputRef}
             type="file"

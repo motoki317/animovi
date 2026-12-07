@@ -1,23 +1,16 @@
 import type { TrackingEnvelope } from '../lib/tracking/pipeline'
 import type { PipelineStatus } from '../lib/tracking/controller'
 import { create } from 'zustand'
-import type { HolisticResult } from '../lib/solver/holistic-solver'
 import type { RawLandmarks } from '../lib/worker/protocol'
-import type { AppliedRotations } from '../lib/vrm/tracking-bridge'
+import type { AppliedRotations } from '../lib/avatar/avatar-driver'
 
 export type PipelineState = 'idle' | 'initializing' | 'waiting-video' | 'tracking' | 'error'
 
 export interface DebugData {
   counts: TrackingEnvelope['counts']
-  blendshapes?: TrackingEnvelope['blendshapes']
+  blendshapes?: Record<string, number>
   rawLandmarks?: RawLandmarks
-  /**
-   * Rotations that the bridge wrote in its last update. They differ from
-   * `solved` by smoothing and the boneSign correction. Set only when
-   * stickFigureEnabled is true.
-   */
   appliedRotations?: AppliedRotations
-  solved: HolisticResult | null
   performance: {
     fps: number
     frameTimeMs: number

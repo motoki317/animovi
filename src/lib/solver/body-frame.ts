@@ -1,5 +1,8 @@
 import { solverAxes, type Observation } from '../estimation/observation'
-import { Quaternion, Vector3 } from 'three'
+// Turbopack treats the worker as browser code and folds three’s typeof window guard to true.
+// Import only the math modules so worker startup never reads window.__THREE__.
+import { Quaternion } from 'three/src/math/Quaternion.js'
+import { Vector3 } from 'three/src/math/Vector3.js'
 import { headingLeanToQuat, rotationFromTwoPairs } from '../math/quaternion'
 import { sub, type Vector3 as Point } from '../math/vector'
 import { solveHand, type HandSide } from './hand-solver'

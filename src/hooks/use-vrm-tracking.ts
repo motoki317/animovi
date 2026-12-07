@@ -1,12 +1,14 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useCallback, useMemo } from 'react'
 import type { VRM } from '@pixiv/three-vrm'
 import { startPipeline } from '../lib/tracking/controller'
-import { TrackingBridge } from '../lib/vrm/tracking-bridge'
+import type { Quaternion } from 'three'
+import { AvatarDriver, type TrackingChannels } from '../lib/avatar/avatar-driver'
+import { TrackingFrameBuffer } from '../lib/tracking/frame-buffer'
 import { isVideoReady, waitForVideoReady } from '../lib/capture/video-readiness'
 import { useTrackingStore } from '../stores/tracking-store'
 import { trackingProfiler } from '../lib/perf/profiler-instances'
 
-export interface UseVRMTrackingOptions {
+export interface UseVRMTrackingOptions extends TrackingChannels {
   vrm: VRM | null
   videoRef: React.RefObject<HTMLVideoElement | null>
   source?: MediaStream | string | null
@@ -16,15 +18,11 @@ export interface UseVRMTrackingOptions {
   smoothing?: number
   /** Default: 30. */
   targetFps?: number
-  /** Default: true. */
-  faceTracking?: boolean
-  /** Default: true. A change restarts MediaPipe. */
-  poseTracking?: boolean
-  /** Default: true. A change restarts MediaPipe. */
-  handTracking?: boolean
 }
 
 export interface UseVRMTrackingResult {
+  capabilities?: AvatarDriver['expressions']['capabilities']
+  updateAvatar: (now: number, dt: number, orbit: Quaternion) => void
   isTracking: boolean
   isInitializing: boolean
   isWaitingForVideo: boolean
@@ -40,8 +38,6 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     videoRef,
     source,
     enabled = true,
-    smoothing = 0.5,
-    faceTracking = true,
     poseTracking = true,
     handTracking = true,
   } = options
@@ -51,7 +47,13 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   const settings = useRef(options)
   settings.current = options
   const controls = useRef<{ start(): void; stop(): void } | null>(null)
-  const bridgeRef = useRef<TrackingBridge | null>(null)
+  const buffer = useMemo(() => new TrackingFrameBuffer(), [vrm])
+  const driver = useMemo(() => vrm ? new AvatarDriver(vrm, buffer) : null, [vrm, buffer])
+  const updateAvatar = useCallback((now: number, dt: number, orbit: Quaternion) => {
+    if (!driver) return
+    driver.smoothing = settings.current.smoothing ?? 0.5
+    driver.update(now, dt, orbit, settings.current)
+  }, [driver])
   const epoch = useRef(0)
   useEffect(() => {
     if (enabled) epoch.current++
@@ -59,15 +61,13 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
 
   useEffect(() => {
     const video = videoRef.current
-    if (!enabled || !vrm || !video) return
+    if (!enabled || !driver || !video) return
     let active = true
     let paused = false
     let generation = 0
     let raf: number | undefined
     let lastSubmit = 0
     let lastResult: number | undefined
-    const bridge = new TrackingBridge(vrm, settings.current)
-    bridgeRef.current = bridge
     const set = useTrackingStore.setState
     function loop(timestamp: number) {
       raf = requestAnimationFrame(loop)
@@ -135,14 +135,16 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           else startLoop()
         },
         error: fail,
-        result({ frame, counts, raw, blendshapes, timings }) {
+        result(envelope) {
           if (!active || paused) return
+          const { counts, raw, timings } = envelope
+          if (process.env.NODE_ENV === 'development' && envelope.frame.face) {
+            Object.assign(envelope.frame.face.blendshapes, window.animoviBlendshapes)
+          }
+          buffer.publish(envelope)
           trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))
             trackingProfiler.record(stage, timing.lastMs)
-          trackingProfiler.begin('bridge')
-          bridge.update(frame)
-          trackingProfiler.end('bridge')
           const now = performance.now()
           const elapsed = lastResult === undefined ? 0 : now - lastResult
           lastResult = now
@@ -150,10 +152,9 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           if (debugEnabled || stickFigureEnabled)
             setDebugData({
               counts,
-              solved: frame,
               rawLandmarks: raw,
-              blendshapes,
-              appliedRotations: stickFigureEnabled ? bridge.getAppliedRotations() : undefined,
+              blendshapes: driver.blendshapes,
+              appliedRotations: { ...driver.snapshot },
               performance: { fps: elapsed > 0 ? 1000 / elapsed : 0, frameTimeMs: elapsed },
               lastUpdateTime: Date.now(),
             })
@@ -164,27 +165,27 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       active = false
       controller.close()
       stopLoop()
-      bridge.dispose()
-      bridgeRef.current = null
       controls.current = null
       set({ pipelineState: 'idle', pipelineStatus: null, error: null, debugData: null })
     }
-  }, [enabled, vrm, source, videoRef, poseTracking, handTracking])
+  }, [enabled, source, videoRef, driver, buffer, poseTracking, handTracking])
 
-  useEffect(() => {
-    bridgeRef.current?.setSmoothing(smoothing)
-  }, [smoothing])
-  useEffect(() => {
-    bridgeRef.current?.setOptions({ faceTracking, poseTracking, handTracking })
-  }, [faceTracking, poseTracking, handTracking])
   const start = useCallback(() => controls.current?.start(), [])
   const stop = useCallback(() => controls.current?.stop(), [])
   return {
+    capabilities: driver?.expressions.capabilities,
+    updateAvatar,
     isTracking: state === 'tracking',
     isInitializing: state === 'initializing',
     isWaitingForVideo: state === 'waiting-video',
     error,
     start,
     stop,
+  }
+}
+
+declare global {
+  interface Window {
+    animoviBlendshapes?: Record<string, number>
   }
 }
