@@ -5,6 +5,7 @@ import {
   type VRMExpression,
 } from '@pixiv/three-vrm'
 import { MathUtils, type Object3D } from 'three'
+import { boneSign } from './bone-sign'
 import type { FaceFrame } from '../solver/face-frame'
 
 type Face = Pick<NonNullable<FaceFrame['face']>, 'blendshapes' | 'gaze'>
@@ -81,7 +82,7 @@ export class ExpressionRouter {
       return e?.binds.length ? e : undefined
     }
     const applier = vrm.lookAt?.applier
-    this.pitchSign = vrm.meta.metaVersion === '1' ? -1 : 1
+    this.pitchSign = boneSign(vrm)
     if (applier instanceof VRMLookAtBoneApplier) {
       for (const name of ['leftEye', 'rightEye'] as const) {
         const eye = vrm.humanoid.getNormalizedBoneNode(name)
