@@ -12,6 +12,7 @@ import {
   VRMUtils,
 } from '@pixiv/three-vrm'
 import type { VRMHumanBoneName, VRMHumanBones } from '@pixiv/three-vrm'
+import { CameraRig } from '../camera/camera-rig'
 import { AvatarDriver } from './avatar-driver'
 import { TrackingFrameBuffer } from '../tracking/frame-buffer'
 import { solveFaceFrame } from '../solver/face-frame'
@@ -397,14 +398,14 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
     expect(vrm.humanoid.getNormalizedBoneNode('spine')!.quaternion.angleTo(expected)).toBeLessThan(1e-6)
   })
 
-  it.each([[30, 45], [90, 90], [120, 90]])('removes a %s° orbit from a %s° base polar angle', (azimuth, polar) => {
+  it.each([[30, 45, 30], [90, 90, 30], [120, 90, 30], [-35, 140, -30]])('removes a %s° orbit from a %s° base polar angle at %s° elevation', (azimuth, polar, elevation) => {
     const { vrm, node } = buildProceduralVRM(version)
     const d = neutralLandmarks()
     d.pose = structuredClone(T_POSE.landmarks)
     const base = new THREE.Spherical(1, THREE.MathUtils.degToRad(polar), Math.PI / 2)
     const render = new THREE.Spherical(
       1,
-      Math.max(0.1 * Math.PI, base.phi - Math.PI / 6),
+      THREE.MathUtils.clamp(base.phi - THREE.MathUtils.degToRad(elevation), 0.1 * Math.PI, 0.9 * Math.PI),
       base.theta + THREE.MathUtils.degToRad(azimuth),
     )
     const az = render.theta - base.theta,
@@ -422,8 +423,19 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
     d.poseWorld = d.pose
     const watched = [node('spine'), node('head')]
     const rest = watched.map((b) => b.getWorldQuaternion(new THREE.Quaternion()))
-    const applied = new THREE.Quaternion().setFromEuler(new THREE.Euler(el, az, 0, 'YXZ'))
-    drive(vrm, d, applied)
+    const rig = new CameraRig(
+      document.createElement('canvas'),
+      () => ({ distance: 4, offset: [0, 0, 0], azimuth: base.theta, polar: base.phi }),
+      () => {}, () => {},
+    )
+    rig.setMetrics({ unit: 1, anchor: new THREE.Vector3() })
+    const applied = rig.compose({ k: 1, x: 0, y: 0,
+      azimuth: THREE.MathUtils.degToRad(azimuth), elevation: THREE.MathUtils.degToRad(elevation),
+    })
+    expect(applied.camera.position.distanceTo(new THREE.Vector3().setFromSpherical(render).multiplyScalar(4))).toBeLessThan(1e-6)
+    drive(vrm, d, applied.C)
+    expect(rig.compose().C.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
+    rig.dispose()
     watched.forEach((b, i) =>
       expect(b.getWorldQuaternion(new THREE.Quaternion()).angleTo(rest[i])).toBeLessThan(1e-6),
     )

@@ -5,8 +5,9 @@ import type { Observation } from './observation'
 
 export interface ViewSample {
   shoulderWidth: number
+  shoulderToFaceX: number
   shoulderToFaceY: number
-  shoulderDepthRatio: number | null
+  shoulderDepthRatio: number
   shoulderVisibility: number
 }
 export interface ViewpointEstimator {
@@ -26,12 +27,28 @@ export const shoulderCues: ViewpointEstimator = {
       rWorld = obs.poseWorld[12]
     const world = lWorld && rWorld && sub(rWorld, lWorld)
     const span = world && length(world)
+    const width = Math.hypot(left.x - right.x, left.y - right.y) / placement.scale
+    if (!span || !Number.isFinite(span) || !(width > 0) || !Number.isFinite(width)) return null
     return {
-      shoulderWidth: Math.hypot(left.x - right.x, left.y - right.y) / placement.scale,
+      shoulderWidth: width,
+      shoulderToFaceX: ((left.x + right.x) / 2 - placement.anchor.x) / placement.scale,
       shoulderToFaceY: ((left.y + right.y) / 2 - placement.anchor.y) / placement.scale,
-      shoulderDepthRatio: span ? world.z / span : null,
+      shoulderDepthRatio: world.z / span,
       shoulderVisibility: Math.min(left.visibility ?? 0, right.visibility ?? 0),
     }
   },
-  relativeTo: () => ({ azimuth: 0, elevation: 0, confidence: 0 }),
+  relativeTo(neutral, sample) {
+    // Shoulder foreshortening has no sign. Require depth and lateral parallax to agree on the side.
+    const side = Math.sign(sample.shoulderDepthRatio - neutral.shoulderDepthRatio)
+    const lateral = (sample.shoulderToFaceX - neutral.shoulderToFaceX) / 2
+    // Face-scale drift alone changes the normalized width by about 4% on the fixed clip.
+    const foreshortening = Math.acos(
+      Math.min(1, sample.shoulderWidth / (0.95 * neutral.shoulderWidth)),
+    )
+    return {
+      azimuth: side * Math.min(foreshortening, Math.max(0, side * lateral)),
+      elevation: (sample.shoulderToFaceY - neutral.shoulderToFaceY) / 3,
+      confidence: sample.shoulderVisibility,
+    }
+  },
 }

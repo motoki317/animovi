@@ -144,7 +144,8 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           if (process.env.NODE_ENV === 'development' && envelope.frame.face) {
             Object.assign(envelope.frame.face.blendshapes, window.animoviBlendshapes)
           }
-          follower.observe(envelope.streamEpoch, envelope.frame.timestamp, envelope.frame.placement)
+          const { timestamp, placement, body, view } = envelope.frame
+          follower.observe(envelope.streamEpoch, timestamp, placement, poseTracking && body ? view : null)
           buffer.publish(envelope)
           trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))

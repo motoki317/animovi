@@ -2,7 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
-import { BASE_VIEW, type PositionFollow, type ViewpointFollower } from '../lib/camera/viewpoint-follower'
+import { BASE_VIEW, type FollowState, type ViewpointFollower } from '../lib/camera/viewpoint-follower'
 import { CameraRig } from '../lib/camera/camera-rig'
 import { avatarMetrics } from '../lib/avatar/avatar-metrics'
 import { useSettingsStore } from '../stores/settings-store'
@@ -22,7 +22,7 @@ export interface AvatarSceneHandle {
 
 interface AvatarSceneProps {
   follower?: ViewpointFollower
-  onFollow?: (state: Readonly<PositionFollow>, position: THREE.Vector3) => void
+  onFollow?: (state: Readonly<FollowState>, position: THREE.Vector3) => void
   updateAvatar?: (now: number, dt: number, orbit: THREE.Quaternion) => void
   vrm?: VRM | null
   backgroundType?: BackgroundType
@@ -143,8 +143,9 @@ export function AvatarScene({
       // Damping needs an update on every frame.
       rig.update()
       const now = performance.now()
-      const state = followRef.current.follower?.update(now, deltaTime)
-      const follow = useSettingsStore.getState().cameraFollow === 'off' ? BASE_VIEW : state ?? BASE_VIEW
+      const mode = useSettingsStore.getState().cameraFollow
+      const state = followRef.current.follower?.update(now, deltaTime, mode === 'position-and-angle')
+      const follow = mode === 'off' ? BASE_VIEW : state ?? BASE_VIEW
       const { camera, C } = rig.compose(follow)
       followRef.current.onFollow?.(follow, camera.position)
       renderProfiler.end('controls')

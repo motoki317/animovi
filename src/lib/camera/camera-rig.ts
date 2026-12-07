@@ -1,8 +1,10 @@
-import { MathUtils, PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three'
+import { Euler, MathUtils, PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { AvatarMetrics } from '../avatar/avatar-metrics'
 import { DEFAULT_FRAMING, MIN_DISTANCE, type CameraFraming } from './framing'
-import { BASE_VIEW, type PositionFollow } from './viewpoint-follower'
+import { BASE_VIEW, type FollowState } from './viewpoint-follower'
+
+type RigFollow = Pick<FollowState, 'k' | 'x' | 'y'> & Partial<Pick<FollowState, 'azimuth' | 'elevation'>>
 
 function targetNdc(base: number, delta: number) {
   return MathUtils.clamp(base + delta, Math.min(-0.9, base), Math.max(0.9, base))
@@ -131,16 +133,24 @@ export class CameraRig {
     this.changed = false
   }
 
-  compose({ k, x, y }: Readonly<PositionFollow> = BASE_VIEW) {
+  compose({ k, x, y, azimuth = 0, elevation = 0 }: Readonly<RigFollow> = BASE_VIEW) {
     const { camera } = this.output
     camera.position.copy(this.base.position)
     camera.quaternion.copy(this.base.quaternion)
-    if (!this.metrics || (k === 1 && x === 0 && y === 0)) return this.output
+    this.output.C.identity()
+    if (!this.metrics || (k === 1 && x === 0 && y === 0 && !azimuth && !elevation)) return this.output
 
     const { anchor } = this.metrics
     const { target } = this.controls
     const distance = Math.max(this.controls.minDistance, this.controls.getDistance() * k)
-    camera.position.sub(target).setLength(distance).add(target)
+    camera.position.sub(target)
+    if (azimuth || elevation) {
+      const base = new Spherical().setFromVector3(camera.position)
+      const polar = MathUtils.clamp(base.phi - elevation, this.controls.minPolarAngle, this.controls.maxPolarAngle)
+      camera.position.setFromSphericalCoords(distance, polar, base.theta + azimuth).add(target)
+      camera.lookAt(target)
+      this.output.C.setFromEuler(new Euler(base.phi - polar, azimuth, 0, 'YXZ'))
+    } else camera.position.setLength(distance).add(target)
     const local = camera.worldToLocal(anchor.clone())
     const baseLocal = this.base.worldToLocal(anchor.clone())
     const baseDepth = -baseLocal.z

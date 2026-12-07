@@ -42,7 +42,7 @@ it.each([
   },
 )
 
-it('keeps faint image cues without world depth, but does not infer an angle', () => {
+it('cannot disambiguate the side of an orbit without world depth', () => {
   const f = [...replay(loadFixture('test'))][0]
   const obs = observe({
     source: f.source,
@@ -53,13 +53,23 @@ it('keeps faint image cues without world depth, but does not infer an angle', ()
     leftHand: [],
     rightHand: [],
   })
-  obs.pose[11].visibility = 0.2
-  const sample = estimators.viewpoint.sample(obs)!
-  expect(sample).toMatchObject({ shoulderDepthRatio: null, shoulderVisibility: 0.2 })
-  expect(estimators.viewpoint.relativeTo(sample, sample)).toEqual({
-    azimuth: 0,
-    elevation: 0,
-    confidence: 0,
-  })
+  expect(estimators.viewpoint.sample(obs)).toBeNull()
   expect(estimators.viewpoint.sample({ ...obs, pose: [] })).toBeNull()
+})
+
+it('does not calibrate on a non-finite shoulder or a collapsed image span', () => {
+  const f = [...replay(loadFixture('test'))][0]
+  const obs = observe({
+    source: f.source,
+    face: f.face!,
+    pose: f.pose!,
+    poseWorld: f.poseWorld!,
+    leftHand: [],
+    rightHand: [],
+    blendshapes: [],
+  })
+  obs.pose[11].x = NaN
+  expect(estimators.viewpoint.sample(obs)).toBeNull()
+  obs.pose[11] = obs.pose[12]
+  expect(estimators.viewpoint.sample(obs)).toBeNull()
 })

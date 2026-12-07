@@ -184,7 +184,7 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
   face[263].x = 0.6
   face[10].y = 0.3
   const blendshapes = [{ categoryName: 'jawOpen', score: 0.42 }]
-  detect.mockReturnValue({ ...empty, face, pose, blendshapes, rightHand: pose.slice(0, 21) })
+  detect.mockReturnValue({ ...empty, face, pose, poseWorld: pose, blendshapes, rightHand: pose.slice(0, 21) })
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1234)
   for (const includeRaw of [false, true]) {
     run.submit(video, 1234, includeRaw)
