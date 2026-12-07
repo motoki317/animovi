@@ -1,3 +1,19 @@
+import { MathUtils, Quaternion } from 'three'
+
+export function responseTime(responsiveness: number) {
+  return -(1 / 30) / Math.log1p(-responsiveness)
+}
+
+export function timeAlpha(dt: number, tau: number) {
+  return tau === 0 ? 1 : -Math.expm1(-dt / tau)
+}
+
+export const lerpScalar = MathUtils.lerp
+
+export function slerpRotation(current: Quaternion, target: Quaternion, alpha: number) {
+  return current.clone().slerp(target, alpha)
+}
+
 export interface ExponentialSmootherOptions {
   responsiveness?: number
 }
@@ -17,7 +33,7 @@ export class ExponentialSmoother {
       return value
     }
 
-    this.estimate = this.estimate + this.responsiveness * (value - this.estimate)
+    this.estimate = lerpScalar(this.estimate, value, this.responsiveness)
     return this.estimate
   }
 }
