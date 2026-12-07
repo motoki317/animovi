@@ -43,11 +43,17 @@ export class PipelineProfiler {
     if (!data || data.startTime === null) return
 
     const elapsed = performance.now() - data.startTime
+    data.startTime = null
+    this.record(stage, elapsed)
+  }
+
+  record(stage: string, elapsed: number): void {
+    const data = this.stages.get(stage) ?? { startTime: null, samples: [] }
+    this.stages.set(stage, data)
     data.samples.push(elapsed)
     if (data.samples.length > this.windowSize) {
       data.samples.shift()
     }
-    data.startTime = null
   }
 
   /** Omits stages that have no samples. */

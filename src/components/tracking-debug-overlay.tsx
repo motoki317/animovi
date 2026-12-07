@@ -47,6 +47,9 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
   const debugData = useTrackingStore((s) => s.debugData)
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
 
+  const pipelineState = useTrackingStore(s => s.pipelineState)
+  const status = useTrackingStore(s => s.pipelineStatus)
+  const error = useTrackingStore(s => s.error)
   const toggleMinimize = useCallback(() => {
     setIsMinimized((prev) => !prev)
   }, [])
@@ -96,7 +99,6 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
     error: '#f87171',
   }
 
-  const pipelineState = debugData?.pipelineState ?? 'idle'
   const stateColor = stateColors[pipelineState] ?? '#888'
 
   return (
@@ -143,9 +145,11 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
                 </span>
               )}
             </div>
-            {debugData?.error && (
+            {status && <div>{status.transport} · {status.delegate} · {status.landmarker}</div>}
+            {status?.degradedReason && <div>Fallback: {status.degradedReason}</div>}
+            {error && (
               <div style={{ color: '#f87171', marginTop: '4px', fontSize: '10px' }}>
-                {debugData.error}
+                {error.message}
               </div>
             )}
           </div>
@@ -156,25 +160,36 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 8px' }}>
               <StatusIndicator
-                active={debugData?.detection.hasFace ?? false}
+                active={!!debugData?.counts.face}
                 label="Face"
-                count={debugData?.detection.faceLandmarkCount}
+                count={debugData?.counts.face}
               />
               <StatusIndicator
-                active={debugData?.detection.hasPose ?? false}
+                active={!!debugData?.counts.pose}
                 label="Pose"
-                count={debugData?.detection.poseLandmarkCount}
+                count={debugData?.counts.pose}
               />
               <StatusIndicator
-                active={debugData?.detection.hasLeftHand ?? false}
+                active={!!debugData?.counts.leftHand}
                 label="L.Hand"
               />
               <StatusIndicator
-                active={debugData?.detection.hasRightHand ?? false}
+                active={!!debugData?.counts.rightHand}
                 label="R.Hand"
               />
             </div>
           </div>
+
+          {debugData?.blendshapes && (
+            <details style={sectionStyle}>
+              <summary>Raw blendshapes ({debugData.blendshapes.length})</summary>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                {debugData.blendshapes.map(({ categoryName, score }) => (
+                  <ValueDisplay key={categoryName} label={categoryName} value={score} />
+                ))}
+              </div>
+            </details>
+          )}
 
           {debugData?.solved?.face && (
             <div style={sectionStyle}>
@@ -240,22 +255,22 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
             </div>
           )}
 
-          {debugData?.rawPose && (
+          {debugEnabled && !!debugData?.rawLandmarks?.pose?.length && (
             <div style={sectionStyle}>
               <div style={{ fontSize: '10px', color: '#888', marginBottom: '4px' }}>
                 Raw Pose (MediaPipe)
               </div>
               <div style={{ marginBottom: '4px' }}>
                 <span style={{ color: '#888' }}>L.Wrist: </span>
-                <ValueDisplay label="X" value={debugData.rawPose.leftWrist?.x} precision={3} />
-                <ValueDisplay label="Y" value={debugData.rawPose.leftWrist?.y} precision={3} />
-                <ValueDisplay label="Z" value={debugData.rawPose.leftWrist?.z} precision={3} />
+                <ValueDisplay label="X" value={debugData.rawLandmarks.pose[15]?.x} precision={3} />
+                <ValueDisplay label="Y" value={debugData.rawLandmarks.pose[15]?.y} precision={3} />
+                <ValueDisplay label="Z" value={debugData.rawLandmarks.pose[15]?.z} precision={3} />
               </div>
               <div>
                 <span style={{ color: '#888' }}>R.Wrist: </span>
-                <ValueDisplay label="X" value={debugData.rawPose.rightWrist?.x} precision={3} />
-                <ValueDisplay label="Y" value={debugData.rawPose.rightWrist?.y} precision={3} />
-                <ValueDisplay label="Z" value={debugData.rawPose.rightWrist?.z} precision={3} />
+                <ValueDisplay label="X" value={debugData.rawLandmarks.pose[16]?.x} precision={3} />
+                <ValueDisplay label="Y" value={debugData.rawLandmarks.pose[16]?.y} precision={3} />
+                <ValueDisplay label="Z" value={debugData.rawLandmarks.pose[16]?.z} precision={3} />
               </div>
             </div>
           )}

@@ -45,29 +45,30 @@ function HomePageContent() {
   // Perf harness: `?footage=<url>` (`?footage=1` means /__perf_footage.webm) plays a
   // looping video in place of the camera. The same input on every run makes CPU and
   // GPU A/B measurements comparable.
+  const footage = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('footage')
+  const source = footage || stream
   useEffect(() => {
     if (!videoRef.current) return
-    const footage = new URLSearchParams(window.location.search).get('footage')
-    if (footage) {
+    if (typeof source === 'string') {
       const v = videoRef.current
       v.srcObject = null
-      v.src = footage === '1' ? '/__perf_footage.webm' : footage
+      v.src = source === '1' ? '/__perf_footage.webm' : source
       v.loop = true
       v.muted = true
       v.play().catch(() => {})
       return
     }
-    if (stream) {
-      videoRef.current.srcObject = stream
+    if (source) {
+      videoRef.current.srcObject = source
       // The browser can block autoplay.
       videoRef.current.play().catch(() => {})
     }
-  }, [stream])
+  }, [source])
 
   const { isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
     vrm,
     videoRef,
-    stream,
+    source,
     enabled: settings.faceTrackingEnabled || settings.poseTrackingEnabled || settings.handTrackingEnabled,
     smoothing: settings.smoothing,
     targetFps: settings.trackingFps,
