@@ -6,11 +6,11 @@ A web-based VTubing app. It tracks your face, upper body, and hands through a ca
 
 ## Features
 
-- **Face tracking**: head rotation, eye gaze, blinks, and mouth open and smile.
+- **Face tracking**: head rotation, eye gaze, and MediaPipe's 52 face blendshape scores, such as `eyeBlinkLeft`, `jawOpen`, and `browInnerUp`. If the loaded avatar has Perfect Sync expressions named after those blendshapes, the app drives each matching expression. Otherwise, it falls back per channel to the blink presets and the `aa`, `ou`, and `oh` mouth presets. The app never drives emotion presets such as `happy`, because an emotion preset can block blinks and mouth movement while it is active. The settings panel shows which of these the loaded avatar supports.
 - **Upper-body tracking** (the Pose Tracking setting): spine lean and turn, a 3-axis shoulder, and a hinged elbow for each arm.
 - **Hand tracking**: wrist rotation, and curl and spread for each finger. It is off by default. Turn it on in the settings panel. Wrist rotation also needs Pose Tracking.
 - **VRM 0.x and 1.x models**: import a `.vrm` or `.glb` file. The app stores up to 10 models in the browser and loads the last-used one on startup. When you import an 11th model, the app deletes the least recently used one.
-- **Smoothing**: an exponential moving average reduces jitter. The setting runs from 0 (off) to 0.9 (strongest). Eyes and mouth use a fixed, faster rate.
+- **Smoothing**: on every drawn frame, the avatar eases toward the latest tracking result, so motion looks the same at any tracking or drawing frame rate. The setting runs from 0 (off) to 0.9 (strongest). Eyes and mouth use a fixed, faster rate.
 - **Frame-rate limits**: tracking at 10-60 fps and drawing at 15-120 fps.
 - **Backgrounds**: a solid color, transparent (for an OBS browser source), or an image. The app does not keep the image across reloads. After a reload, it shows the solid color until you choose an image again.
 - **Performance overlay**: time per pipeline stage, frame rate, draw calls, triangles, and textures.
@@ -63,14 +63,16 @@ Main thread                                    Web Worker
    │ createImageBitmap()
    └──────────── postMessage ─────────────────► MediaPipe Holistic Landmarker
                                                 (Face Landmarker if Pose and Hand Tracking are off)
-                                                   │ landmarks
+                                                   │ landmarks and face blendshapes
                                                    ▼
-                                                solveHolistic(): bone rotations
-                                                and expression weights
-TrackingBridge ◄──────── postMessage ─────────────┘
-   │ smoothing, then writes VRM bones and expressions
+                                                estimators and solvers:
+                                                camera-space targets (TrackingFrame)
+TrackingFrameBuffer ◄──── postMessage ────────────┘
+   │ latest TrackingFrame
    ▼
-AvatarScene render loop (Three.js + three-vrm)
+AvatarScene render loop (Three.js + three-vrm), on every drawn frame:
+   AvatarDriver: smoothing, bone rotations, and expressions
+   vrm.update(), then render
 ```
 
 If the worker does not start within 15 seconds, or fails later, the same pipeline runs on the main thread. Settings persist in `localStorage`, and imported VRMs persist in IndexedDB.
