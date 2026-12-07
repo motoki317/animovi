@@ -32,16 +32,6 @@ describe('useTrackingStore', () => {
   it('should update debugData', () => {
     const mockDebugData: DebugData = {
       counts: {face:478, pose:33, leftHand:0, rightHand:0},
-      solved: {
-        face: {
-          head: { pitch: 0.1, yaw: 0.2, roll: 0 },
-          eyes: { leftBlink: 0.5, rightBlink: 0.5, gazeX: 0, gazeY: 0 },
-          mouth: { open: 0.3, smile: 0.2 },
-        },
-        pose: null,
-        leftHand: null,
-        rightHand: null,
-      },
       performance: {
         fps: 30,
         frameTimeMs: 33.3,

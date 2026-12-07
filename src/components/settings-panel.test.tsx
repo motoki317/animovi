@@ -56,6 +56,12 @@ describe('SettingsPanel', () => {
     expect(screen.getByTestId('import-vrm-button')).toBeDefined()
   })
 
+  it('shows the loaded avatar’s bound routes in the Avatar section', () => {
+    render(<SettingsPanel {...defaultProps} onVRMImport={vi.fn()}
+      capabilities={{ perfectSync: 14, presetBlink: true, presetMouth: false, gaze: 'bone' }} />)
+    expect(screen.getByText('Perfect Sync 14 · preset blink · bone gaze')).toBeVisible()
+  })
+
   it('should not show import VRM button when onVRMImport not provided', () => {
     render(<SettingsPanel {...defaultProps} />)
 

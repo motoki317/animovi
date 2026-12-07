@@ -5,12 +5,12 @@
  * real footage.
  */
 
-import type { PoseLandmarks } from '../solver/pose-solver'
+import type { RawLandmark } from '../worker/protocol'
 import type { Vector3 } from '../math/vector'
 
 export interface PoseFixture {
   name: string
-  landmarks: PoseLandmarks
+  landmarks: RawLandmark[]
 }
 
 /** MediaPipe Pose landmark indices */
@@ -25,7 +25,7 @@ export const LANDMARKS = {
   RIGHT_HIP: 24,
 } as const
 
-function createEmptyLandmarks(count = 33): PoseLandmarks {
+function createEmptyLandmarks(count = 33): RawLandmark[] {
   return Array.from({ length: count }, () => ({
     x: 0.5,
     y: 0.5,
@@ -41,7 +41,7 @@ export function createArmFixture(params: {
   rightShoulder: Vector3
   rightElbow: Vector3
   rightWrist: Vector3
-}): PoseLandmarks {
+}): RawLandmark[] {
   const landmarks = createEmptyLandmarks()
 
   landmarks[LANDMARKS.LEFT_SHOULDER] = { ...params.leftShoulder, visibility: 1.0 }

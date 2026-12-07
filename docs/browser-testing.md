@@ -14,9 +14,13 @@ The same video gives the same input on every run, so the stage timings in the pe
 
 ## Read rotations, not pixels
 
-To check the avatar's pose, press S to open the stick-figure overlay. Its table lists the shoulder, elbow, spine, and head bones, in degrees. For each axis, the `raw` column shows the solver output, and the `app` column shows the rotation written to the bone after smoothing and the VRM-version sign correction. agent-browser can read the table as page text.
+To check the avatar's pose, press S to open the stick-figure overlay. Its table lists the shoulder, elbow, spine, and head bones in degrees. For each axis, the `raw` column shows the rotation that the newest tracking result alone would write to the bone, and the `app` column shows the rotation written after smoothing. Both columns include the spine's yaw gain and the VRM-version sign correction, so they match once the avatar holds still. agent-browser can read the table as page text.
 
-Press D to open the tracking debug overlay and see the active transport, delegate, and landmarker. If tracking falls back, the overlay shows the reason. It also shows detection counts, raw wrist landmarks when MediaPipe detects a pose, raw face blendshape scores (collapsed by default), and solver output.
+Press D to open the tracking debug overlay to see the active transport, delegate, and landmarker, as well as the fallback reason if tracking falls back. The overlay also shows detection counts, the smoothed face blendshape scores that drive the avatar's expressions (collapsed by default), the head and spine rotations written to the bones, and raw wrist landmarks when MediaPipe detects a pose.
+
+## Face channels the clips do not show
+
+The test clips do not exercise every face channel, such as raised brows. To test missing channels in a development build (`npm run dev`), assign scores in the browser console, for example `window.animoviBlendshapes = { browInnerUp: 1 }`. On every frame where MediaPipe detects a face, these scores replace MediaPipe's scores of the same names. Set `window.animoviBlendshapes = undefined` to stop. Production builds do not contain this hook.
 
 ## Tabs stuck at about:blank
 

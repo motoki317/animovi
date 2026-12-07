@@ -1,6 +1,6 @@
 # Architecture
 
-The code documents the coordinate frames and the sign of each angle. Start at `toSolverSpace` in `src/lib/solver/pose-solver.ts` and at the `boneSign` field of `TrackingBridge` in `src/lib/vrm/tracking-bridge.ts`.
+The code documents the coordinate frames and the sign of each angle. Start at `observe` and `solverAxes` in `src/lib/estimation/observation.ts`, which define the image frame and the solver frame, and at `boneSign` in `src/lib/avatar/bone-sign.ts`, which converts the solver frame to each VRM version when a bone is written.
 
 ## Library choices
 
@@ -57,6 +57,32 @@ Measured on 2026-12-07 on an M4 Max in headless Chrome 156, with 1920x1080 30 fp
 | 1.3.0 | Off | 2 | 25.1-25.3 ms | 39.3-44.0 ms |
 | 1.3.0 | On | 4 | 24.3-26.4 ms | 40.4-47.5 ms |
 
+## Tracking to avatar
+
+`TrackingPipeline` turns each detection into a `TrackingFrame` (`src/lib/tracking/frame-buffer.ts`) in the worker or on the main thread. A frame holds camera-space targets (head rotation, torso, arms, and hands), gaze, raw blendshape scores, and the placement and viewpoint samples described below. `useVRMTracking` publishes each frame to a `TrackingFrameBuffer`, which is a plain object rather than React state. Before each `vrm.update`, the render loop in `AvatarScene` calls `AvatarDriver.update`. As a result, the avatar moves at the drawing rate (60 fps), while detections arrive at 18-28 fps on the test clips.
+
+### Estimators
+
+MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix (mediapipe#5268), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The app estimates these quantities in `src/lib/estimation/`. Each quantity has an interface, and `estimators` in `index.ts` is the single registry that the pipeline uses. A new source, such as FaceLandmarker's matrix or an iPhone ARKit feed, plugs in as another implementation of the same interface.
+
+`src/lib/__fixtures__/test.json` and `test2.json` hold landmarks, blendshape scores, and FaceLandmarker's matrix for each frame of two local clips (15 fps). One clip has a fixed camera, and the other moves the camera around a seated user. `scripts/extract-fixtures.mjs` writes these files, keeping only the numbers in the repository and no video. The measurements below come from these fixtures:
+
+- Head pose (`landmarkBasisHeadPose`) builds a basis from the eye corners and the forehead-to-nose line, and compares it with the same basis on MediaPipe's canonical face. Against FaceLandmarker's matrix, the error was median 4.41° and p95 7.26° on the fixed clip, and median 3.94° and p95 11.84° on the moving clip. Because that meets the 5° median target, the app does not use a least-squares rigid fit.
+- Placement (`faceAnchorPlacement`) anchors at landmark 168, between the eyes, and takes its scale from the distance between the outer eye corners. Its distance ratio followed the change in FaceLandmarker's depth with a p95 error of 3.51% on the fixed clip and 4.10% on the moving clip. On the fixed clip, where only the head turns, the ratio stayed within 0.981-1.040 (p05-p95).
+- Viewpoint (`shoulderCues`) currently samples only shoulder width, shoulder height relative to the face, and shoulder depth. Its `relativeTo` returns zero confidence, so nothing acts on it yet. On the fixed clip, shoulder depth changed by 0.297 (p95), whereas during the moving clip's orbit it changed by a median of only 0.131. Shoulder depth alone is therefore a weak cue for the camera's azimuth.
+
+### Avatar driver
+
+- **Smoothing.** `AvatarDriver` keeps the latest target for each channel and moves toward it on every drawn frame by `α = 1 - exp(-dt/τ)`. In each 1/30 s, the filter closes the fraction `max(0.1, 1 - s)` of the remaining gap, where `s` is the Smoothing setting, regardless of the tracking or drawing rate. Eyes and mouth close 90% of the gap in each 1/30 s (`τ` of about 14 ms). On every frame, the driver filters the camera-space targets first and computes bone rotations from the filtered values.
+- **Loss.** A channel counts as lost when MediaPipe stops reporting it or when the user turns it off in the settings. The driver holds the last target for 0.5 seconds and then eases it to rest over 0.5 seconds, timed with `performance.now()` against the frame's timestamp. At rest, the head and spine point straight ahead, the upper arms point 72° down, the elbows and fingers are straight, and each hand lines up with its forearm. An arm that the camera has never seen also stays at rest so the avatar does not hold it out in a T-pose.
+- **Torso.** The solver describes the torso as a heading from MediaPipe's world shoulder landmarks followed by a lean in the body frame. For the lean, it combines the image shoulder-line slope with the world shoulder-line slope, weighting the image slope by `(cos(heading) · cos(image slope))²` when the cues agree on shoulder order and using the world slope for the rest. The image slope follows the user's lean while they face the camera, but perspective adds false lean as they turn and the slope diverges near profile (in a pinhole model with the shoulders 25 cm below the line of sight at 1 m, a level user turned 45° shows about 14° of lean). The world slope stays bounded through profile, though it was less reliable facing the camera: on the recorded clips it showed less than half of one lean and the opposite sign in another window. On the fixed clip's two leans, the rendered spine lean stayed within 0.51° of the image-slope baseline. The spine follows half of the heading, up to 45°, and the full lean.
+- **Expressions.** `ExpressionRouter` matches VRM expression names against MediaPipe's 52 blendshape names (Perfect Sync), one channel at a time. It falls back to a preset (`blinkLeft`, `blinkRight`, `blink`, `aa`, `ou`, or `oh`) only when the avatar has no custom expression for that channel, and when a channel is lost it resets only the expressions it set. It never sets emotion presets such as `happy`, because in the VRM 1.0 test avatar each emotion preset blocks blinks, mouth, and gaze while active (`overrideBlink`, `overrideMouth`, and `overrideLookAt` are `block`). The Avatar block of the settings panel lists what the loaded avatar supports, for example "Perfect Sync 14 · bone gaze".
+- **Blink curve.** MediaPipe's blink score stays above zero while the eyes are open, so the router maps 0.30 to open and 0.50 to closed. Because the median left-eye score at rest was 0.247 on the fixed clip and 0.222 on the moving clip, an open point of 0.20 would keep the eyelids partly closed at rest. Each eye's score followed the opening of that eye (r = -0.95 and -0.98 on the fixed clip, -0.70 and -0.74 on the moving clip). However, the eye with the higher score was the more closed one in only 95 of 228 and 89 of 429 frames, so the clips cannot show whether winks are detected.
+
+### Worker bundle
+
+Turbopack bundles the worker as browser code and replaces three.js's `typeof window !== 'undefined'` check with `true`, causing the `three` entry point to throw `ReferenceError: window is not defined` when the worker starts. Code that runs in the worker therefore imports only modules under `three/src/math/`. An end-to-end test in `tests/e2e/vrm-loading.spec.ts` starts the bundled worker without a camera or the CDN and checks that the worker reports the failure.
+
 ## Left and right
 
 The author chose to have the avatar follow the user's anatomical side for arms, hands, head, spine, gaze, and blinks. The avatar faces the viewer, so its left hand appears on the screen's right.
@@ -72,3 +98,5 @@ Measured on 2026-02-06 on an M4 Max, with 640x480 camera input. At that time, Me
 | Render (OrbitControls update, VRM update, and Three.js) | About 0.6 ms, with 8-10 draw calls and about 42K triangles |
 
 Inference sometimes spiked to 40 ms and blocked the main thread, so MediaPipe and the solver moved to a Web Worker. Since the 2026-12 detection pipeline, both the worker and the main thread run `TrackingPipeline` (`src/lib/tracking/pipeline.ts`). In both transports, `TrackingPipeline` reports the `mediapipe` stage (the `detectForVideo` call and result conversion) and the `solver` stage. Before that change, the worker's `mediapipe` stage covered the round trip from `createImageBitmap()` to the result message, including the solver. The 2026-12-07 upgrade table above used that older measurement.
+
+On the render path, `AvatarDriver.update` took at most 0.1 ms per drawn frame (the `driver` stage in the performance overlay), measured on 2026-12-08 on the same M4 Max with 1920x1080 footage and a VRM 1.0 avatar of 106K triangles.

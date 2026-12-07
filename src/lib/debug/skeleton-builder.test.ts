@@ -43,7 +43,7 @@ describe('buildAppliedSkeleton', () => {
     expect(Math.hypot(l.x - r.x, l.y - r.y, l.z - r.z)).toBeCloseTo(1, 5)
   })
 
-  it('emits axis triads for every AXIS_JOINTS joint that the bridge rotated', () => {
+  it('emits axis triads for every AXIS_JOINTS joint that the driver rotated', () => {
     const vrm = mockVRM({
       leftUpperArm: [0.15, 1.4, 0],
       rightUpperArm: [-0.15, 1.4, 0],

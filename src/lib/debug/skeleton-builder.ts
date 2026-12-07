@@ -1,7 +1,7 @@
 import type { VRM } from '@pixiv/three-vrm'
 import * as THREE from 'three'
 import type { RawLandmarks, RawLandmark } from '../worker/protocol'
-import type { AppliedRotations } from '../vrm/tracking-bridge'
+import type { AppliedRotations } from '../avatar/avatar-driver'
 import {
   AXIS_JOINTS,
   HAND_INDICES,
@@ -11,7 +11,7 @@ import {
   type Vec3,
 } from './skeleton-model'
 
-// Lower than the 0.5 that pose-solver.ts uses to drive the VRM, so that the
+// Lower than the 0.5 that body-frame.ts uses to drive the VRM, so that the
 // overlay also draws the noisy detections that the solver drops.
 const VISIBILITY_THRESHOLD = 0.1
 
@@ -45,7 +45,7 @@ function shoulderFrameFromPose(pose: RawLandmark[]): Frame | null {
 
 function normalizeLandmark(p: RawLandmark, frame: Frame): Vec3 {
   return {
-    // Same x flip as toSolverSpace() in pose-solver.ts.
+    // Match the horizontal axis of the solver.
     x: -((p.x - frame.origin.x) / frame.scale),
     // MediaPipe image y grows downward.
     y: -((p.y - frame.origin.y) / frame.scale),
@@ -221,7 +221,7 @@ export function buildAppliedSkeleton(
   applied: AppliedRotations,
 ): Skeleton | null {
   if (!vrm) return null
-  // Rotations that the bridge set this frame reach matrixWorld only at the
+  // Rotations that the driver set this frame reach matrixWorld only at the
   // next matrix update.
   vrm.scene.updateMatrixWorld(true)
 
@@ -268,7 +268,7 @@ export function buildAppliedSkeleton(
   return { points, axes }
 }
 
-/** The bridge keys AppliedRotations by VRM bone name, not by skeleton point name. */
+/** The driver keys AppliedRotations by VRM bone name, not by skeleton point name. */
 const APPLIED_KEY_FOR_JOINT: Record<string, string> = {
   leftShoulder: 'leftUpperArm',
   rightShoulder: 'rightUpperArm',

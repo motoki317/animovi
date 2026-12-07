@@ -12,7 +12,7 @@ const rendererInstances: {
   domElement: HTMLCanvasElement & { toBlob: ReturnType<typeof vi.fn> }
 }[] = []
 const sceneInstances: { background: unknown }[] = []
-const timerInstances: { update: ReturnType<typeof vi.fn> }[] = []
+const timerInstances: { update: ReturnType<typeof vi.fn>; getDelta: ReturnType<typeof vi.fn> }[] = []
 
 vi.mock('three', async (importOriginal) => {
   class MockScene {
@@ -179,11 +179,23 @@ describe('AvatarScene', () => {
     timerInstances.length = 0
     const mockVRM = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
 
-    render(<AvatarScene vrm={mockVRM as never} drawingFps={60} />)
+    const updateAvatar = vi.fn()
+    const now = vi.spyOn(performance, 'now').mockReturnValue(12345)
+    onTestFinished(() => now.mockRestore())
+    render(<AvatarScene vrm={mockVRM as never} drawingFps={60} updateAvatar={updateAvatar} />)
     frames.splice(0).forEach((cb) => cb(100))
 
+    expect(updateAvatar).toHaveBeenCalledExactlyOnceWith(12345, 0.016, expect.objectContaining({ x: 0, y: 0, z: 0, w: 1 }))
+    expect(updateAvatar).toHaveBeenCalledBefore(mockVRM.update)
+    expect(mockVRM.update).toHaveBeenCalledBefore(rendererInstances[0].render)
     expect(timerInstances[0].update).toHaveBeenCalledWith(100)
     expect(mockVRM.update).toHaveBeenCalledWith(0.016)
+    for (const [time, delta, expected] of [[200, 2, 0.1], [300, -1, 0]]) {
+      timerInstances[0].getDelta.mockReturnValue(delta)
+      frames.splice(0).forEach((cb) => cb(time))
+      expect(mockVRM.update).toHaveBeenLastCalledWith(expected)
+      expect(updateAvatar.mock.lastCall?.[1]).toBe(expected)
+    }
   })
 
   it('captures a thumbnail from a frame drawn in the same task', async () => {

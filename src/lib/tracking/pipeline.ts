@@ -2,11 +2,14 @@ import {
   LandmarkerSession,
   type FrameImage,
   type Delegate,
-  type Detection,
   type Landmarker,
 } from '../mediapipe/landmarker-session'
 import { PipelineProfiler, type StageTimings } from '../perf/pipeline-profiler'
-import { solveHolistic, type HolisticResult } from '../solver/holistic-solver'
+import { observe } from '../estimation/observation'
+import { estimators } from '../estimation'
+import { solveFaceFrame } from '../solver/face-frame'
+import { solveBodyFrame } from '../solver/body-frame'
+import type { TrackingFrame } from './frame-buffer'
 import type { RawLandmarks } from '../worker/protocol'
 
 export interface FrameRequest {
@@ -17,10 +20,9 @@ export interface FrameRequest {
   includeRaw: boolean
 }
 export interface TrackingEnvelope extends Pick<FrameRequest, 'sessionId' | 'streamEpoch' | 'seq'> {
-  frame: HolisticResult
+  frame: TrackingFrame
   counts: Record<keyof RawLandmarks, number>
   timings: StageTimings
-  blendshapes?: Detection['blendshapes']
   raw?: RawLandmarks
 }
 
@@ -43,7 +45,14 @@ export class TrackingPipeline {
     const detection = this.session.detect(image, request.timestamp)
     this.profiler.end('mediapipe')
     this.profiler.begin('solver')
-    const frame = solveHolistic(detection)
+    const obs = observe(detection)
+    const frame = {
+      timestamp: request.timestamp,
+      source: obs.source,
+      ...solveFaceFrame(obs),
+      ...solveBodyFrame(obs),
+      view: estimators.viewpoint.sample(obs),
+    }
     this.profiler.end('solver')
     const { face, pose, leftHand, rightHand } = detection
     const { sessionId, seq, streamEpoch } = request
@@ -61,7 +70,6 @@ export class TrackingPipeline {
       },
       ...(request.includeRaw && {
         raw: { face, pose, leftHand, rightHand },
-        blendshapes: detection.blendshapes,
       }),
     }
   }
