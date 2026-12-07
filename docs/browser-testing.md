@@ -16,7 +16,7 @@ The same video gives the same input on every run, so the stage timings in the pe
 
 To check the avatar's pose, press S to open the stick-figure overlay. Its table lists the shoulder, elbow, spine, and head bones, in degrees. For each axis, the `raw` column shows the solver output, and the `app` column shows the rotation written to the bone after smoothing and the VRM-version sign correction. agent-browser can read the table as page text.
 
-The D key shows the tracking debug overlay: which landmark sets MediaPipe detected, and the solver output. It shows the raw wrist landmarks only when tracking runs on the main thread.
+Press D to see the active transport, delegate, and landmarker. If tracking falls back, the overlay shows the reason. It also shows detection counts, raw wrist landmarks when a pose is detected, and solver output.
 
 ## Tabs stuck at about:blank
 

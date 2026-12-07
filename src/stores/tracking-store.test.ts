@@ -31,15 +31,7 @@ describe('useTrackingStore', () => {
 
   it('should update debugData', () => {
     const mockDebugData: DebugData = {
-      pipelineState: 'tracking',
-      detection: {
-        hasFace: true,
-        hasPose: true,
-        hasLeftHand: false,
-        hasRightHand: false,
-        faceLandmarkCount: 478,
-        poseLandmarkCount: 33,
-      },
+      counts: {face:478, pose:33, leftHand:0, rightHand:0},
       solved: {
         face: {
           head: { pitch: 0.1, yaw: 0.2, roll: 0 },
@@ -55,7 +47,6 @@ describe('useTrackingStore', () => {
         frameTimeMs: 33.3,
       },
       lastUpdateTime: 12345,
-      error: null,
     }
 
     useTrackingStore.getState().setDebugData(mockDebugData)
