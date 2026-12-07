@@ -2,6 +2,11 @@
 import type { Detection } from '../mediapipe/landmarker-session'
 import type { RawLandmark } from '../worker/protocol'
 
+/** Solver space faces −Z: change observation axes by a half turn about Y. */
+export function solverAxes({ x, y, z }: { x: number; y: number; z: number }) {
+  return { x: -x, y, z: -z }
+}
+
 /** Source-height units, centered in the image: +x right, +y up, +z toward the camera. */
 export type FaceObservation = readonly RawLandmark[]
 

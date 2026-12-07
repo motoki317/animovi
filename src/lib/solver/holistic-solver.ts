@@ -20,10 +20,11 @@ export interface HolisticResult {
 }
 
 export function solveHolistic(landmarks: HolisticLandmarks): HolisticResult {
+  const observation = (points: HandLandmarks) => points.map(({ x, y, z }) => ({ x, y: -y, z: -z }))
   return {
     face: solveFace(landmarks.face),
     pose: solvePose(landmarks.pose, landmarks.poseWorld),
-    leftHand: solveHand(landmarks.leftHand, 'left'),
-    rightHand: solveHand(landmarks.rightHand, 'right'),
+    leftHand: solveHand(observation(landmarks.leftHand), 'left'),
+    rightHand: solveHand(observation(landmarks.rightHand), 'right'),
   }
 }

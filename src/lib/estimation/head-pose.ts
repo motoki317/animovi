@@ -1,7 +1,7 @@
 // HolisticLandmarker supplies face landmarks but no head rotation matrix.
 import { rotationFromTwoPairs, type Quat } from '../math/quaternion'
 import { cross, dot, normalize, sub, type Vector3 } from '../math/vector'
-import type { FaceObservation } from './observation'
+import { solverAxes, type FaceObservation } from './observation'
 
 export interface HeadPoseEstimator {
   estimate(face: FaceObservation): Quat | null
@@ -27,7 +27,7 @@ export const landmarkBasisHeadPose: HeadPoseEstimator = {
     const observed = basis(face[33], face[263], face[2], face[10])
     if (!observed) return null
     const [x, y, z, w] = rotationFromTwoPairs(canonical.x, canonical.y, observed.x, observed.y)
-    // Solver space faces −Z rather than +Z: change axes by a half turn about Y.
-    return [-x, y, -z, w]
+    const axis = solverAxes({ x, y, z })
+    return [axis.x, axis.y, axis.z, w]
   },
 }

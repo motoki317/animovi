@@ -232,7 +232,7 @@ describe('Wrist frame', () => {
     landmarks[2] = { x: 0.35, y: 0.4, z: 0 }
     landmarks[3] = { x: 0.32, y: 0.35, z: 0 }
     landmarks[4] = { x: 0.3, y: 0.3, z: 0 }
-    return landmarks
+    return landmarks.map(({ x, y, z }) => ({ x, y: -y, z: -z }))
   }
 
   function dot(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number {
