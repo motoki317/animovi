@@ -83,6 +83,10 @@ MediaPipe does not report every quantity that the avatar and camera follow need.
 
 Turbopack bundles the worker as browser code and replaces three.js's `typeof window !== 'undefined'` check with `true`, causing the `three` entry point to throw `ReferenceError: window is not defined` when the worker starts. Code that runs in the worker therefore imports only modules under `three/src/math/`. An end-to-end test in `tests/e2e/vrm-loading.spec.ts` starts the bundled worker without a camera or the CDN and checks that the worker reports the failure.
 
+## Perfect Sync export
+
+The author's Lesser Mokuri export ([docs/perfect-sync.md](perfect-sync.md)) has 14 Perfect Sync expressions with 15 morph target binds. It omits `MouthSmileLeft` and `MouthSmileRight`. The avatar's smile blend shape `ニコッ` and left-eye blink blend shape `目閉じ左` both move two of the same vertices by more than 0.00001. Because of this overlap, mapping `ニコッ` would also move the left eyelid during smile tracking.
+
 ## Left and right
 
 The author chose to have the avatar follow the user's anatomical side for arms, hands, head, spine, gaze, and blinks. The avatar faces the viewer, so its left hand appears on the screen's right.
