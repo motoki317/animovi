@@ -28,6 +28,15 @@ The 2026-12-07 upgrade (Next.js 16.5, React 19.3, three.js r187, Vitest 5, TypeS
 | Before | 16-30 fps | 17.7-36.5 ms | 60 fps, 0.9-1.0 ms |
 | After | 22-30 fps | 16.0-29.5 ms | 60 fps, 0.9-1.0 ms |
 
+## Camera view
+
+`CameraRig` in `src/lib/camera/camera-rig.ts` owns the camera that the user orbits. The settings store keeps that view as a `CameraFraming` (or `null` for the default), relative to the avatar:
+
+- The anchor is the head position in the rest pose, and one unit is the distance from the hips to the head in the rest pose. Both come from three-vrm's `normalizedRestPose`, so tracking never moves them, and an avatar of a different size gets the same shot.
+- The default framing (`DEFAULT_FRAMING`) is a head-and-chest shot: 3.4 units from a target 0.2 units above the head anchor.
+- Only user input persists the view. Because `OrbitControls` fires `change` for programmatic moves as well as user input and post-drag damping, a gesture's `start` event authorizes writes until damping settles. On three.js r187, `OrbitControls` can go two frames without firing `change` while still holding a residual of about 0.006 radians, so after two quiet frames the rig turns damping off, runs `update()` to apply that residual, and then ends authorization. Sliders (**Height**, **Distance**) and **Reset view** write directly.
+- Settings from before 2026-12 stored `cameraY`, `cameraZ`, and `cameraAutoFrame`. The version 1 migration drops those fields because the old auto-frame feature overwrote the camera position on every VRM load.
+
 ## Left and right
 
 The author chose to have the avatar follow the user's anatomical side for arms, hands, head, spine, gaze, and blinks. The avatar faces the viewer, so its left hand appears on the screen's right.

@@ -25,6 +25,7 @@ npm run dev
 
 1. Open http://localhost:3000 and allow camera access.
 2. In the settings panel, click **Import VRM** and select a `.vrm` or `.glb` file. The app has no default avatar.
+3. Drag to orbit the camera, scroll to zoom, and right-drag to pan. The app keeps the view across reloads, relative to the avatar's size, so switching avatars preserves the shot. Click **Reset view** in the settings panel to return to the default head-and-chest shot.
 
 The app needs WebGL2 and camera access (`getUserMedia`). If the browser lacks either one, the app shows "Browser Not Supported".
 
