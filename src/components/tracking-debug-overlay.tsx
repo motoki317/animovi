@@ -42,7 +42,7 @@ const ValueDisplay = memo(function ValueDisplay({
   )
 })
 
-export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
+export const TrackingDebugOverlay = memo(function TrackingDebugOverlay({ followReadout }: { followReadout?: React.Ref<HTMLOutputElement> }) {
   const [isMinimized, setIsMinimized] = useState(false)
   const debugData = useTrackingStore((s) => s.debugData)
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
@@ -132,6 +132,7 @@ export const TrackingDebugOverlay = memo(function TrackingDebugOverlay() {
         </div>
       ) : (
         <>
+          <output ref={followReadout} aria-live="off" />
           <div style={sectionStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ color: stateColor }}>●</span>

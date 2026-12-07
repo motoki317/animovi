@@ -66,6 +66,58 @@ describe('camera rig', () => {
     expect(camera.near).toBe(0.05)
   })
 
+  it('projects the head from an orbited, off-center base after dolly, pan and resize', () => {
+    stored = { ...view, offset: [0.1, -0.2, 0.1] }
+    rig.setMetrics(metrics)
+    for (const aspect of [1.7, 0.6]) {
+      rig.resize(aspect)
+      rig.base.updateMatrixWorld()
+      const base = metrics.anchor.clone().project(rig.base)
+      const { camera, C } = rig.compose({ k: 0.7, x: 0.12, y: -0.08 })
+      camera.updateMatrixWorld()
+      const p = metrics.anchor.clone().project(camera)
+      expect(p.x).toBeCloseTo(base.x + 0.24 / aspect)
+      expect(p.y).toBeCloseTo(base.y - 0.16)
+      expect(-rig.controls.target.clone().applyMatrix4(camera.matrixWorldInverse).z).toBeCloseTo(1.4)
+      expect(C.toArray()).toEqual([0, 0, 0, 1])
+      expect(rig.compose().camera.position).toEqual(rig.base.position)
+    }
+    drag()
+    rig.compose({ k: 1.8, x: -0.3, y: 0.9 })
+    window.dispatchEvent(new Event('pagehide'))
+    expectView(stored!, applied!)
+    expect(stored!.distance).toBeCloseTo(4)
+    const base = stored!
+    rig.edit('distance', 5)
+    expectView(stored!, { ...base, distance: 5 })
+  })
+
+  it('limits dolly at minDistance and pan at the screen edge without moving an off-center base', () => {
+    stored = { azimuth: 0, polar: Math.PI / 2, distance: 1, offset: [0.27, 0, 0] }
+    rig.setMetrics(metrics)
+    const projected = (x: number) => {
+      const { camera } = rig.compose({ k: 0.4, x, y: 2 })
+      camera.updateMatrixWorld()
+      return metrics.anchor.clone().project(camera)
+    }
+    rig.base.updateMatrixWorld()
+    const baseX = metrics.anchor.clone().project(rig.base).x
+    expect(baseX).toBeLessThan(-0.9)
+    expect(projected(0).x).toBeCloseTo(baseX)
+    expect(projected(2).x).toBeCloseTo(0.9)
+    expect(projected(0).y).toBeCloseTo(0.9)
+    expect(rig.compose({ k: 0.4, x: 0, y: 0 }).camera.position.z - metrics.anchor.z).toBeCloseTo(rig.controls.minDistance)
+  })
+
+  it.each([[4, 0, 0], [0, 0, -5]])('pans relative to the target for an offscreen or occluded head', (x, y, z) => {
+    stored = { azimuth: 0, polar: Math.PI / 2, distance: 3, offset: [x, y, z] }
+    rig.setMetrics(metrics)
+    const { camera } = rig.compose({ k: 0.5, x: -0.2, y: 0.1 })
+    const h = 0.75 * Math.tan(Math.PI / 12)
+    expect(camera.position.x - rig.base.position.x).toBeCloseTo(0.4 * h)
+    expect(camera.position.y - rig.base.position.y).toBeCloseTo(-0.2 * h)
+  })
+
   it('keeps a damping-tail write after two quiet ticks, but ignores later programmatic changes', () => {
     rig.setMetrics(metrics)
     drag()

@@ -18,6 +18,8 @@ To check the avatar's pose, press S to open the stick-figure overlay. Its table 
 
 Press D to open the tracking debug overlay to see the active transport, delegate, and landmarker, as well as the fallback reason if tracking falls back. The overlay also shows detection counts, the smoothed face blendshape scores that drive the avatar's expressions (collapsed by default), the head and spine rotations written to the bones, and raw wrist landmarks when MediaPipe detects a pose.
 
+Under the overlay's Debug header, the first line shows the camera follow state: the mode (`off`, `calibrating` until the neutral is captured, or `position`), the dolly factor, the pan offset in source heights, the video's current time when footage plays, and the render camera's position. You can compare a reading with the video frame at that timestamp.
+
 ## Face channels the clips do not show
 
 The test clips do not exercise every face channel, such as raised brows. To test missing channels in a development build (`npm run dev`), assign scores in the browser console, for example `window.animoviBlendshapes = { browInnerUp: 1 }`. On every frame where MediaPipe detects a face, these scores replace MediaPipe's scores of the same names. Set `window.animoviBlendshapes = undefined` to stop. Production builds do not contain this hook.

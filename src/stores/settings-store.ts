@@ -4,6 +4,8 @@ import { persist } from 'zustand/middleware'
 
 export type BackgroundType = 'solid' | 'transparent' | 'image'
 
+type CameraFollow = 'off' | 'position' | 'position-and-angle'
+
 interface SettingsState {
   smoothing: number
   faceTrackingEnabled: boolean
@@ -14,6 +16,8 @@ interface SettingsState {
   backgroundColor: string
   backgroundImageUrl?: string
 
+  cameraFollow: CameraFollow
+  setCameraFollow: (mode: CameraFollow) => void
   cameraFraming: CameraFraming | null
 
   trackingFps: number
@@ -56,6 +60,8 @@ export const useSettingsStore = create<SettingsState>()(
       backgroundColor: '#1a1a2e',
       backgroundImageUrl: undefined,
 
+      cameraFollow: 'position',
+      setCameraFollow: (cameraFollow) => set({ cameraFollow }),
       cameraFraming: null,
 
       trackingFps: 30,
@@ -101,6 +107,7 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...current,
           ...saved,
+          cameraFollow: saved?.cameraFollow === 'off' || saved?.cameraFollow === 'position-and-angle' ? saved.cameraFollow : 'position',
           cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,
           backgroundImageUrl: current.backgroundImageUrl,
         }

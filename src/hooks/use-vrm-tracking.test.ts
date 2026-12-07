@@ -410,8 +410,9 @@ describe('useVRMTracking', () => {
       enabled: true,
       vrm: mockVRM,
       poseTracking: true,
+      handTracking: false,
     }
-    const { rerender } = renderHook(
+    const { result, rerender } = renderHook(
       (p: typeof props) => useVRMTracking({ ...p, vrm: p.vrm as never, videoRef: mockVideoRef }),
       { initialProps: props },
     )
@@ -424,11 +425,14 @@ describe('useVRMTracking', () => {
       return message
     }
     const first = await frame()
-    for (const patch of [{ vrm: { ...mockVRM } }, { poseTracking: false }]) {
+    const follower = result.current.follower
+    for (let i = 0; i < 15; i++) follower.observe(first.streamEpoch, i, { anchor: { x: 0, y: 0 }, scale: 1 })
+    for (const patch of [{ vrm: { ...mockVRM } }, { poseTracking: false }, { handTracking: true }]) {
       rerender((props = { ...props, ...patch }))
       const message = await frame()
       expect(message.sessionId).toBeGreaterThan(first.sessionId)
       expect(message.streamEpoch).toBe(first.streamEpoch)
+      expect(result.current.follower.ready).toBe(true)
     }
     let epoch = first.streamEpoch
     for (const source of [{} as MediaStream, '/first.mp4', '/second.mp4']) {

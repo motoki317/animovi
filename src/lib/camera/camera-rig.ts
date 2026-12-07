@@ -1,7 +1,12 @@
-import { PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three'
+import { MathUtils, PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { AvatarMetrics } from '../avatar/avatar-metrics'
 import { DEFAULT_FRAMING, MIN_DISTANCE, type CameraFraming } from './framing'
+import { BASE_VIEW, type PositionFollow } from './viewpoint-follower'
+
+function targetNdc(base: number, delta: number) {
+  return MathUtils.clamp(base + delta, Math.min(-0.9, base), Math.max(0.9, base))
+}
 
 export class CameraRig {
   readonly base = new PerspectiveCamera(30, 1, 0.05, 20)
@@ -126,9 +131,31 @@ export class CameraRig {
     this.changed = false
   }
 
-  compose() {
-    this.output.camera.position.copy(this.base.position)
-    this.output.camera.quaternion.copy(this.base.quaternion)
+  compose({ k, x, y }: Readonly<PositionFollow> = BASE_VIEW) {
+    const { camera } = this.output
+    camera.position.copy(this.base.position)
+    camera.quaternion.copy(this.base.quaternion)
+    if (!this.metrics || (k === 1 && x === 0 && y === 0)) return this.output
+
+    const { anchor } = this.metrics
+    const { target } = this.controls
+    const distance = Math.max(this.controls.minDistance, this.controls.getDistance() * k)
+    camera.position.sub(target).setLength(distance).add(target)
+    const local = camera.worldToLocal(anchor.clone())
+    const baseLocal = this.base.worldToLocal(anchor.clone())
+    const baseDepth = -baseLocal.z
+    const baseNdc = baseLocal.applyMatrix4(this.base.projectionMatrix)
+    const tan = Math.tan(MathUtils.degToRad(camera.fov / 2))
+    const dx = 2 * x / camera.aspect, dy = 2 * y
+    if (-local.z < camera.near || baseDepth < camera.near ||
+        Math.max(Math.abs(baseNdc.x), Math.abs(baseNdc.y)) > 1.2) {
+      camera.translateX(-dx * distance * tan * camera.aspect)
+      camera.translateY(-dy * distance * tan)
+    } else {
+      const h = -local.z * tan
+      camera.translateX(local.x - targetNdc(baseNdc.x, dx) * h * camera.aspect)
+      camera.translateY(local.y - targetNdc(baseNdc.y, dy) * h)
+    }
     return this.output
   }
 

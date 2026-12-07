@@ -3,6 +3,7 @@ import type { VRM } from '@pixiv/three-vrm'
 import { startPipeline } from '../lib/tracking/controller'
 import type { Quaternion } from 'three'
 import { AvatarDriver, type TrackingChannels } from '../lib/avatar/avatar-driver'
+import { ViewpointFollower } from '../lib/camera/viewpoint-follower'
 import { TrackingFrameBuffer } from '../lib/tracking/frame-buffer'
 import { isVideoReady, waitForVideoReady } from '../lib/capture/video-readiness'
 import { useTrackingStore } from '../stores/tracking-store'
@@ -21,6 +22,7 @@ export interface UseVRMTrackingOptions extends TrackingChannels {
 }
 
 export interface UseVRMTrackingResult {
+  follower: ViewpointFollower
   capabilities?: AvatarDriver['expressions']['capabilities']
   updateAvatar: (now: number, dt: number, orbit: Quaternion) => void
   isTracking: boolean
@@ -47,6 +49,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   const settings = useRef(options)
   settings.current = options
   const controls = useRef<{ start(): void; stop(): void } | null>(null)
+  const follower = useMemo(() => new ViewpointFollower(), [])
   const buffer = useMemo(() => new TrackingFrameBuffer(), [vrm])
   const driver = useMemo(() => vrm ? new AvatarDriver(vrm, buffer) : null, [vrm, buffer])
   const updateAvatar = useCallback((now: number, dt: number, orbit: Quaternion) => {
@@ -141,6 +144,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           if (process.env.NODE_ENV === 'development' && envelope.frame.face) {
             Object.assign(envelope.frame.face.blendshapes, window.animoviBlendshapes)
           }
+          follower.observe(envelope.streamEpoch, envelope.frame.timestamp, envelope.frame.placement)
           buffer.publish(envelope)
           trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))
@@ -168,11 +172,12 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       controls.current = null
       set({ pipelineState: 'idle', pipelineStatus: null, error: null, debugData: null })
     }
-  }, [enabled, source, videoRef, driver, buffer, poseTracking, handTracking])
+  }, [enabled, source, videoRef, driver, buffer, follower, poseTracking, handTracking])
 
   const start = useCallback(() => controls.current?.start(), [])
   const stop = useCallback(() => controls.current?.stop(), [])
   return {
+    follower,
     capabilities: driver?.expressions.capabilities,
     updateAvatar,
     isTracking: state === 'tracking',

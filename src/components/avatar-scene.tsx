@@ -2,6 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
+import { BASE_VIEW, type PositionFollow, type ViewpointFollower } from '../lib/camera/viewpoint-follower'
 import { CameraRig } from '../lib/camera/camera-rig'
 import { avatarMetrics } from '../lib/avatar/avatar-metrics'
 import { useSettingsStore } from '../stores/settings-store'
@@ -19,9 +20,9 @@ export interface AvatarSceneHandle {
   resetView: () => void
 }
 
-const identityOrbit = new THREE.Quaternion()
-
 interface AvatarSceneProps {
+  follower?: ViewpointFollower
+  onFollow?: (state: Readonly<PositionFollow>, position: THREE.Vector3) => void
   updateAvatar?: (now: number, dt: number, orbit: THREE.Quaternion) => void
   vrm?: VRM | null
   backgroundType?: BackgroundType
@@ -37,6 +38,8 @@ interface AvatarSceneProps {
 export function AvatarScene({
   vrm,
   updateAvatar,
+  follower,
+  onFollow,
   backgroundType = 'solid',
   backgroundColor = '#1a1a2e',
   backgroundImageUrl,
@@ -56,6 +59,8 @@ export function AvatarScene({
   vrmRef.current = vrm ?? null
   const updateAvatarRef = useRef(updateAvatar)
   updateAvatarRef.current = updateAvatar
+  const followRef = useRef({ follower, onFollow })
+  followRef.current = { follower, onFollow }
   const drawingFpsRef = useRef(drawingFps)
   drawingFpsRef.current = drawingFps
   const onRendererInfoRef = useRef(onRendererInfo)
@@ -137,11 +142,15 @@ export function AvatarScene({
       renderProfiler.begin('controls')
       // Damping needs an update on every frame.
       rig.update()
-      const { camera } = rig.compose()
+      const now = performance.now()
+      const state = followRef.current.follower?.update(now, deltaTime)
+      const follow = useSettingsStore.getState().cameraFollow === 'off' ? BASE_VIEW : state ?? BASE_VIEW
+      const { camera, C } = rig.compose(follow)
+      followRef.current.onFollow?.(follow, camera.position)
       renderProfiler.end('controls')
 
       renderProfiler.begin('driver')
-      updateAvatarRef.current?.(performance.now(), deltaTime, identityOrbit)
+      updateAvatarRef.current?.(now, deltaTime, C)
       renderProfiler.end('driver')
 
       renderProfiler.begin('vrm_update')
