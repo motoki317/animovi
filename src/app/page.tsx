@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useRef, useState } from 'react'
 import { CameraProvider, useCamera } from '../components/camera-provider'
+import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
 import { AvatarScene, type AvatarSceneHandle } from '../components/avatar-scene'
 import { SettingsPanel } from '../components/settings-panel'
 import { BackgroundSettings, type BackgroundConfig } from '../components/background-settings'
@@ -29,6 +30,8 @@ function HomePageContent() {
   const [storedVRMs, setStoredVRMs] = useState<VRMMeta[]>([])
   const thumbnailSavedIdRef = useRef<number | null>(null)
   const avatarSceneRef = useRef<AvatarSceneHandle>(null)
+  const [cameraReady, setCameraReady] = useState(false)
+  const framing = settings.cameraFraming ?? DEFAULT_FRAMING
   const backgroundObjectUrlRef = useRef<string | null>(null)
   const { stream } = useCamera()
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
@@ -174,8 +177,6 @@ function HomePageContent() {
     setBackgroundType,
     setBackgroundColor,
     setBackgroundImageUrl,
-    setCameraY,
-    setCameraZ,
   } = settings
 
   const handleBackgroundChange = useCallback((config: BackgroundConfig) => {
@@ -194,11 +195,6 @@ function HomePageContent() {
       setBackgroundImageUrl(config.imageUrl)
     }
   }, [setBackgroundType, setBackgroundColor, setBackgroundImageUrl])
-
-  const handleAutoFrame = useCallback((y: number, z: number) => {
-    setCameraY(y)
-    setCameraZ(z)
-  }, [setCameraY, setCameraZ])
 
   return (
     <main style={{ height: '100vh', width: '100vw', position: 'relative', overflow: 'hidden' }}>
@@ -223,10 +219,7 @@ function HomePageContent() {
           backgroundType={settings.backgroundType}
           backgroundColor={settings.backgroundColor}
           backgroundImageUrl={settings.backgroundImageUrl}
-          cameraY={settings.cameraY}
-          cameraZ={settings.cameraZ}
-          autoFrameOnLoad={settings.cameraAutoFrame}
-          onAutoFrame={handleAutoFrame}
+          onCameraReady={setCameraReady}
           drawingFps={settings.drawingFps}
           onRendererInfo={setRendererInfo}
         />
@@ -272,39 +265,34 @@ function HomePageContent() {
               <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Camera</h4>
 
               <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                Height: {settings.cameraY.toFixed(2)}
+                Height: {framing.offset[1].toFixed(2)}
                 <input
                   type="range"
-                  min="0.5"
-                  max="2.5"
+                  disabled={!cameraReady}
+                  min="-1.5"
+                  max="0.5"
                   step="0.05"
-                  value={settings.cameraY}
-                  onChange={(e) => settings.setCameraY(parseFloat(e.target.value))}
+                  value={framing.offset[1]}
+                  onChange={(e) => avatarSceneRef.current?.editCamera('height', parseFloat(e.target.value))}
                   style={{ display: 'block', width: '100%' }}
                 />
               </label>
 
               <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                Distance: {settings.cameraZ.toFixed(2)}
+                Distance: {framing.distance.toFixed(2)}
                 <input
                   type="range"
-                  min="0.5"
-                  max="4"
+                  disabled={!cameraReady}
+                  min={MIN_DISTANCE}
+                  max="6"
                   step="0.1"
-                  value={settings.cameraZ}
-                  onChange={(e) => settings.setCameraZ(parseFloat(e.target.value))}
+                  value={framing.distance}
+                  onChange={(e) => avatarSceneRef.current?.editCamera('distance', parseFloat(e.target.value))}
                   style={{ display: 'block', width: '100%' }}
                 />
               </label>
 
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                <input
-                  type="checkbox"
-                  checked={settings.cameraAutoFrame}
-                  onChange={(e) => settings.setCameraAutoFrame(e.target.checked)}
-                />
-                {' '}Auto-frame on VRM load
-              </label>
+              <button disabled={!cameraReady} onClick={() => avatarSceneRef.current?.resetView()}>Reset view</button>
             </div>
 
             <div style={{ padding: '1rem' }}>

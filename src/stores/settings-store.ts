@@ -1,3 +1,4 @@
+import { validFraming, type CameraFraming } from '../lib/camera/framing'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -13,9 +14,7 @@ interface SettingsState {
   backgroundColor: string
   backgroundImageUrl?: string
 
-  cameraY: number
-  cameraZ: number
-  cameraAutoFrame: boolean
+  cameraFraming: CameraFraming | null
 
   trackingFps: number
   drawingFps: number
@@ -34,9 +33,7 @@ interface SettingsState {
   setBackgroundColor: (color: string) => void
   setBackgroundImageUrl: (url: string | undefined) => void
 
-  setCameraY: (y: number) => void
-  setCameraZ: (z: number) => void
-  setCameraAutoFrame: (enabled: boolean) => void
+  setCameraFraming: (framing: CameraFraming | null) => void
 
   setTrackingFps: (fps: number) => void
   setDrawingFps: (fps: number) => void
@@ -48,7 +45,7 @@ interface SettingsState {
 }
 
 export const useSettingsStore = create<SettingsState>()(
-  persist(
+  persist<SettingsState, [], [], Partial<SettingsState>>(
     (set) => ({
       smoothing: 0.5,
       faceTrackingEnabled: true,
@@ -59,9 +56,7 @@ export const useSettingsStore = create<SettingsState>()(
       backgroundColor: '#1a1a2e',
       backgroundImageUrl: undefined,
 
-      cameraY: 1.3,
-      cameraZ: 1.5,
-      cameraAutoFrame: true,
+      cameraFraming: null,
 
       trackingFps: 30,
       drawingFps: 60,
@@ -79,9 +74,7 @@ export const useSettingsStore = create<SettingsState>()(
       setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
       setBackgroundImageUrl: (backgroundImageUrl) => set({ backgroundImageUrl }),
 
-      setCameraY: (cameraY) => set({ cameraY }),
-      setCameraZ: (cameraZ) => set({ cameraZ }),
-      setCameraAutoFrame: (cameraAutoFrame) => set({ cameraAutoFrame }),
+      setCameraFraming: (cameraFraming) => set({ cameraFraming }),
 
       setTrackingFps: (trackingFps) => set({ trackingFps }),
       setDrawingFps: (drawingFps) => set({ drawingFps }),
@@ -95,14 +88,23 @@ export const useSettingsStore = create<SettingsState>()(
     // when this module loads, before the first client render.
     {
       name: 'animovi-settings',
+      version: 1,
+      migrate: (state) => {
+        const { cameraY, cameraZ, cameraAutoFrame, ...rest } = state as Record<string, unknown>
+        return rest as Partial<SettingsState>
+      },
       // A blob: URL dies with the page, so a stored one never loads after a reload.
       partialize: ({ backgroundImageUrl: _, ...persisted }) => persisted,
       // Earlier versions stored the URL. Ignore it.
-      merge: (persisted, current) => ({
-        ...current,
-        ...(persisted as Partial<SettingsState>),
-        backgroundImageUrl: current.backgroundImageUrl,
-      }),
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<SettingsState> | undefined
+        return {
+          ...current,
+          ...saved,
+          cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,
+          backgroundImageUrl: current.backgroundImageUrl,
+        }
+      },
     }
   )
 )

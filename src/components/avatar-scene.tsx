@@ -2,7 +2,9 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { CameraRig } from '../lib/camera/camera-rig'
+import { avatarMetrics } from '../lib/avatar/avatar-metrics'
+import { useSettingsStore } from '../stores/settings-store'
 import { VRMUtils } from '@pixiv/three-vrm'
 import type { VRM } from '@pixiv/three-vrm'
 import type { BackgroundType } from './background-settings'
@@ -13,6 +15,8 @@ import { captureThumbnail } from '../lib/vrm/vrm-thumbnail'
 export interface AvatarSceneHandle {
   /** Draws a frame and encodes it as a JPEG thumbnail. */
   captureThumbnail: () => Promise<Blob>
+  editCamera: (field: 'height' | 'distance', value: number) => void
+  resetView: () => void
 }
 
 interface AvatarSceneProps {
@@ -21,22 +25,10 @@ interface AvatarSceneProps {
   backgroundColor?: string
   /** Shown behind the canvas when backgroundType is 'image'. Without it, the solid color shows. */
   backgroundImageUrl?: string
-  cameraY?: number
-  cameraZ?: number
-  autoFrameOnLoad?: boolean
-  onAutoFrame?: (y: number, z: number) => void
+  onCameraReady?: (ready: boolean) => void
   drawingFps?: number
   onRendererInfo?: (info: RendererInfo) => void
   ref?: Ref<AvatarSceneHandle>
-}
-
-/** Puts the camera at height `y` and distance `z`, looking level at the avatar's axis. */
-function aimCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls | null, y: number, z: number) {
-  camera.position.y = y
-  camera.position.z = z
-  camera.lookAt(0, y, 0)
-  // OrbitControls.update() turns the camera toward the target on every frame.
-  controls?.target.set(0, y, 0)
 }
 
 export function AvatarScene({
@@ -44,10 +36,7 @@ export function AvatarScene({
   backgroundType = 'solid',
   backgroundColor = '#1a1a2e',
   backgroundImageUrl,
-  cameraY = 1.3,
-  cameraZ = 1.5,
-  autoFrameOnLoad = true,
-  onAutoFrame,
+  onCameraReady,
   drawingFps = 60,
   onRendererInfo,
   ref,
@@ -56,25 +45,15 @@ export function AvatarScene({
   const containerRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
-  const controlsRef = useRef<OrbitControls | null>(null)
+  const rigRef = useRef<CameraRig | null>(null)
 
   // The render loop starts once on mount, so it reads changing props through refs.
   const vrmRef = useRef<VRM | null>(null)
   vrmRef.current = vrm ?? null
-  const onAutoFrameRef = useRef(onAutoFrame)
-  onAutoFrameRef.current = onAutoFrame
   const drawingFpsRef = useRef(drawingFps)
   drawingFpsRef.current = drawingFps
   const onRendererInfoRef = useRef(onRendererInfo)
   onRendererInfoRef.current = onRendererInfo
-
-  // Frame each VRM once, even when the VRM effect runs again for the same VRM.
-  const autoFramedVrmRef = useRef<VRM | null>(null)
-
-  // Mount-time values. The effects below apply later changes.
-  const initialCameraYRef = useRef(cameraY)
-  const initialCameraZRef = useRef(cameraZ)
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -82,16 +61,6 @@ export function AvatarScene({
     // The background effect below sets the initial background.
     const scene = new THREE.Scene()
     sceneRef.current = scene
-
-    const camera = new THREE.PerspectiveCamera(
-      30,
-      containerRef.current.clientWidth / containerRef.current.clientHeight,
-      0.1,
-      20
-    )
-    camera.position.set(0, initialCameraYRef.current, initialCameraZRef.current)
-    camera.lookAt(0, initialCameraYRef.current, 0)
-    cameraRef.current = camera
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -127,15 +96,16 @@ export function AvatarScene({
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.5)
     scene.add(ambientLight)
 
-    const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.set(0, initialCameraYRef.current, 0)
-    controls.enableDamping = true
-    controls.dampingFactor = 0.05
-    controls.minDistance = 0.5
-    controls.maxDistance = 5
-    controls.maxPolarAngle = Math.PI * 0.9
-    controls.minPolarAngle = Math.PI * 0.1
-    controlsRef.current = controls
+    const container = containerRef.current
+    const rig = new CameraRig(canvas,
+      () => useSettingsStore.getState().cameraFraming,
+      (f) => useSettingsStore.getState().setCameraFraming(f),
+      (f) => {
+        if (f) container.dataset.cameraFraming = JSON.stringify(f)
+        else delete container.dataset.cameraFraming
+      })
+    rigRef.current = rig
+    rig.resize(container.clientWidth / container.clientHeight)
 
     const timer = new THREE.Timer()
     let animationId: number
@@ -160,7 +130,8 @@ export function AvatarScene({
 
       renderProfiler.begin('controls')
       // Damping needs an update on every frame.
-      controls.update()
+      rig.update()
+      const { camera } = rig.compose()
       renderProfiler.end('controls')
 
       renderProfiler.begin('vrm_update')
@@ -188,8 +159,7 @@ export function AvatarScene({
       if (!containerRef.current) return
       const width = containerRef.current.clientWidth
       const height = containerRef.current.clientHeight
-      camera.aspect = width / height
-      camera.updateProjectionMatrix()
+      rig.resize(width / height)
       renderer.setSize(width, height)
     }
     window.addEventListener('resize', handleResize)
@@ -199,7 +169,8 @@ export function AvatarScene({
       window.removeEventListener('resize', handleResize)
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)
-      controls.dispose()
+      rig.dispose()
+      rigRef.current = null
       renderer.dispose()
       // dispose() keeps the WebGL context until garbage collection, and Chrome
       // drops the oldest context when too many are alive.
@@ -209,12 +180,6 @@ export function AvatarScene({
       canvas.remove()
     }
   }, [])
-
-  useEffect(() => {
-    if (cameraRef.current) {
-      aimCamera(cameraRef.current, controlsRef.current, cameraY, cameraZ)
-    }
-  }, [cameraY, cameraZ])
 
   // An image background is CSS on the container, so the canvas must stay transparent.
   const backgroundImage = backgroundType === 'image' && backgroundImageUrl ? backgroundImageUrl : undefined
@@ -228,10 +193,12 @@ export function AvatarScene({
   }, [canvasTransparent, backgroundColor])
 
   useImperativeHandle(ref, () => ({
+    editCamera: (field, value) => rigRef.current?.edit(field, value),
+    resetView: () => rigRef.current?.reset(),
     captureThumbnail: () => {
       const renderer = rendererRef.current
       const scene = sceneRef.current
-      const camera = cameraRef.current
+      const camera = rigRef.current?.base
       if (!renderer || !scene || !camera) {
         return Promise.reject(new Error('The avatar scene is not mounted'))
       }
@@ -250,41 +217,17 @@ export function AvatarScene({
       // rotateVRM0 turns VRM 0.x models 180° to face it.
       VRMUtils.rotateVRM0(vrm)
       sceneRef.current.add(vrm.scene)
-
-      if (autoFrameOnLoad && vrm !== autoFramedVrmRef.current) {
-        autoFramedVrmRef.current = vrm
-        const camera = cameraRef.current
-        if (camera) {
-          try {
-            let newY: number
-            let newZ: number
-            const headBone = vrm.humanoid?.getNormalizedBoneNode('head')
-            if (headBone) {
-              newY = headBone.getWorldPosition(new THREE.Vector3()).y
-              newZ = 1.5
-            } else {
-              // Without a head bone, aim at the upper body of the bounding box.
-              const box = new THREE.Box3().setFromObject(vrm.scene)
-              const center = box.getCenter(new THREE.Vector3())
-              const size = box.getSize(new THREE.Vector3())
-              newY = center.y + size.y * 0.2
-              newZ = Math.max(1.5, size.y * 0.8)
-            }
-            aimCamera(camera, controlsRef.current, newY, newZ)
-            onAutoFrameRef.current?.(newY, newZ)
-          } catch {
-            // Keep the current camera position if the model cannot be measured.
-          }
-        }
-      }
     }
+    const metrics = vrm ? avatarMetrics(vrm) : null
+    rigRef.current?.setMetrics(metrics)
+    onCameraReady?.(!!metrics)
 
     return () => {
       if (vrm?.scene && sceneRef.current) {
         sceneRef.current.remove(vrm.scene)
       }
     }
-  }, [vrm, autoFrameOnLoad])
+  }, [vrm, onCameraReady])
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: '400px' }}>
