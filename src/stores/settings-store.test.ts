@@ -31,6 +31,21 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState()).toMatchObject({ light, ambient })
   })
 
+  it.each([
+    [{}, -55, 40],
+    [{ sunYaw: -180, sunPitch: 90 }, -180, 90],
+    [{ sunYaw: 180, sunPitch: -30 }, 180, -30],
+    [{ sunYaw: -185, sunPitch: 95 }, -55, 40],
+    [{ sunYaw: 181, sunPitch: -35 }, -55, 40],
+    [{ sunYaw: 1e-15, sunPitch: -1e-15 }, -55, 40],
+    [{ sunYaw: -179, sunPitch: 5 }, -55, 5],
+    [{ sunYaw: 0, sunPitch: '10' }, 0, 40],
+  ] as const)('restores valid sun angles independently: %o', async (state, sunYaw, sunPitch) => {
+    localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState()).toMatchObject({ sunYaw, sunPitch })
+  })
+
   it('should update smoothing', () => {
     useSettingsStore.getState().setSmoothing(0.8)
 

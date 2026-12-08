@@ -30,15 +30,23 @@ The 2026-12-07 upgrade (Next.js 16.5, React 19.3, three.js r187, Vitest 5, TypeS
 
 ## Lighting
 
-The default lighting matches [three-vrm’s reference scene](https://github.com/pixiv/three-vrm/blob/dev/packages/three-vrm/examples/basic.html): one white directional light at (1, 1, 1) and no ambient contribution. Light defaults to 1, and Ambient defaults to 0. Both sliders use the same scale. Because MToon divides diffuse light by π, a slider value of 1 corresponds to a three.js intensity of π.
+One white directional light, the sun, points at the center of the loaded avatar's bounding box and stays fixed in the scene when you orbit the camera or camera follow moves it. Yaw 0° places the sun in front of the avatar on the default camera's side, and positive yaw moves it to the viewer's right. The lighting settings follow [VMagicMirror's Effects tab](https://malaybaku.github.io/VMagicMirror/en/docs/effects/).
 
-In a 1280 × 577 browser screenshot of `test.vrm` at the default framing, pixel (487, 170) inside the left ear on screen measured RGB (181, 180, 176) with the previous lights (directional 1, ambient 0.5 in three.js units). At the new defaults, the same pixel measured RGB (254, 253, 251).
+The sun defaults to yaw −55° and pitch 40°, which places it above the avatar and to the viewer's left. This matches the brighter side in the author's VRChat screenshot of Neromia. The author compared three directions at Light 1 and Ambient 0 in 1200 × 1200 screenshots of Neromia and Lesser Mokuri:
+
+- On Neromia, −55°/40° separated the strands of hair more than −30°/45°. In a 500 × 450 crop of the bangs, face, and neck, 10,541 pixels darkened by more than 10 RGB levels on average, and none of the 22,273 pixels in the skin's lit color (248, 246, 239) darkened that much.
+- At +45°/35°, the hair on the viewer's left darkened, which is the opposite of the VRChat screenshot.
+- Lesser Mokuri's face looked the same in all three directions. Compared with −30°/45°, only 4 and 5 pixels in the same crop changed by more than 10 levels in the other two directions.
+
+Sun direction has only a small effect on Neromia because her MToon materials (shading shift 0.4, shading toony 0.7) keep a surface fully lit until it faces about 96° away from the light. In a prototype, moving the sun from (1, 1, 1) to −50°/40° changed 9.5% of the pixels in the same crop by more than 10 levels.
+
+Light defaults to 1 and Ambient to 0. Because MToon divides diffuse light by π, a slider value of 1 corresponds to a three.js intensity of π. In a 1280 × 577 screenshot of `test.vrm` with the sun at (1, 1, 1), pixel (487, 170) inside the left ear measured RGB (181, 180, 176) at directional intensity 1 and ambient intensity 0.5 in three.js units. At directional intensity π and ambient intensity 0, the same pixel measured RGB (254, 253, 251).
 
 MToon adds emission after lighting, so emissive parts, such as glowing eyes, keep their brightness when you lower Light.
 
 ### lilToon emission under dim light
 
-To choose the emission strength baked into Neromia's VRM ([docs/vrm-export.md](vrm-export.md#glowing-eyes)), the author rendered Neromia's face with lilToon in Unity. The scene had one white directional light, from the same direction as animovi's, and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
+To choose the emission strength baked into Neromia's VRM ([docs/vrm-export.md](vrm-export.md#glowing-eyes)), the author rendered Neromia's face with lilToon in Unity. The scene had one white directional light, from (1, 1, 1), and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
 
 | Light | 1 | 0.5 | 0.33 | 0.2 | 0.1 | 0.05 |
 |---|---|---|---|---|---|---|

@@ -1,5 +1,5 @@
 import { useSettingsStore } from '../stores/settings-store'
-import { AmbientLight, DirectionalLight, Object3D } from 'three'
+import { AmbientLight, DirectionalLight, Object3D, BoxGeometry, Mesh, Vector3 } from 'three'
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { StrictMode, createRef } from 'react'
@@ -93,6 +93,33 @@ describe('AvatarScene', () => {
     expect(sceneInstances.at(-1)).toBe(scene)
     expect(scene.add).not.toHaveBeenCalled()
     expect(scene.remove).not.toHaveBeenCalled()
+  })
+
+  it('keeps the sun direction in world space around each loaded avatar', () => {
+    const avatar = (x: number) => {
+      const scene = new Mesh(new BoxGeometry(2, 4, 2))
+      scene.position.set(x, 2, 1)
+      return { scene, humanoid: { normalizedRestPose: {} }, update: vi.fn() }
+    }
+    const { rerender } = render(<AvatarScene vrm={avatar(3) as never} />)
+    const objects = sceneInstances.at(-1)!.add.mock.calls.flat()
+    const sun = objects.find(o => o instanceof DirectionalLight)!
+    expect(objects).toContain(sun.target)
+    const direction = () => sun.position.clone().sub(sun.target.position).normalize()
+    expect(sun.target.position).toEqual(new Vector3(3, 2, 1))
+    expect(direction().x).toBeLessThan(0)
+    expect(direction().y).toBeGreaterThan(0)
+    expect(direction().z).toBeGreaterThan(0)
+    onTestFinished(() => { useSettingsStore.setState(useSettingsStore.getInitialState()) })
+    act(() => useSettingsStore.setState({ sunYaw: 90, sunPitch: -30 }))
+    expect(direction().x).toBeCloseTo(Math.sqrt(3) / 2)
+    expect(direction().y).toBeCloseTo(-0.5)
+    expect(direction().z).toBeCloseTo(0)
+    const beforeSwap = direction()
+    rerender(<AvatarScene vrm={avatar(-4) as never} />)
+    expect(sun.target.position).toEqual(new Vector3(-4, 2, 1))
+    expect(direction().distanceTo(beforeSwap)).toBeLessThan(1e-10)
+    expect(rendererInstances).toHaveLength(1)
   })
 
   it('should accept background props', () => {
