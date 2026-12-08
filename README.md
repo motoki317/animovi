@@ -27,6 +27,7 @@ npm run dev
 2. In the settings panel, click **Import VRM** and select a `.vrm` or `.glb` file. The app has no default avatar.
 3. Drag to orbit the camera, scroll to zoom, and right-drag to pan. The app keeps the view across reloads, relative to the avatar's size, so switching avatars preserves the shot. Click **Reset view** in the settings panel to return to the default head-and-chest shot.
 4. With **Follow position** on (the default), the avatar moves and changes size on screen as you move across the frame or lean toward and away from the camera, matching how the camera sees you. The app measures your movement from your position when tracking started. To set your current position as the new starting point, press R or click **Recenter (R)** in the settings panel. If the camera itself moves around you (for example, a phone held by someone else), also turn on **Moving camera**. The view then turns as the camera moves above, below, or around you. **Moving camera** is off by default because turning your head and shoulders in front of a fixed camera can look like the camera is moving.
+5. In **Lighting**, use **Light** to adjust the directional light intensity and **Ambient** to brighten shaded areas. Changes appear immediately and persist across reloads.
 
 The app needs WebGL2 and camera access (`getUserMedia`). If the browser lacks either one, the app shows "Browser Not Supported".
 

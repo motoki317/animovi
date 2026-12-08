@@ -28,6 +28,12 @@ The 2026-12-07 upgrade (Next.js 16.5, React 19.3, three.js r187, Vitest 5, TypeS
 | Before | 16-30 fps | 17.7-36.5 ms | 60 fps, 0.9-1.0 ms |
 | After | 22-30 fps | 16.0-29.5 ms | 60 fps, 0.9-1.0 ms |
 
+## Lighting
+
+The default lighting matches [three-vrm’s reference scene](https://github.com/pixiv/three-vrm/blob/dev/packages/three-vrm/examples/basic.html): one white directional light at (1, 1, 1) and no ambient contribution. Light defaults to 1, and Ambient defaults to 0. Both sliders use the same scale. Because MToon divides diffuse light by π, a slider value of 1 corresponds to a three.js intensity of π.
+
+In a 1280 × 577 browser screenshot of `test.vrm` at the default framing, pixel (487, 170) inside the left ear on screen measured RGB (181, 180, 176) with the previous lights (directional 1, ambient 0.5 in three.js units). At the new defaults, the same pixel measured RGB (254, 253, 251).
+
 ## Camera view
 
 `CameraRig` in `src/lib/camera/camera-rig.ts` owns the camera that the user orbits. The settings store keeps that view as a `CameraFraming` (or `null` for the default), relative to the avatar:

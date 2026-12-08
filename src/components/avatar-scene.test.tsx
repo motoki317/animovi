@@ -1,4 +1,5 @@
-import { Object3D } from 'three'
+import { useSettingsStore } from '../stores/settings-store'
+import { AmbientLight, DirectionalLight, Object3D } from 'three'
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { StrictMode, createRef } from 'react'
@@ -11,7 +12,11 @@ const rendererInstances: {
   forceContextLoss: ReturnType<typeof vi.fn>
   domElement: HTMLCanvasElement & { toBlob: ReturnType<typeof vi.fn> }
 }[] = []
-const sceneInstances: { background: unknown }[] = []
+const sceneInstances: {
+  background: unknown
+  add: ReturnType<typeof vi.fn>
+  remove: ReturnType<typeof vi.fn>
+}[] = []
 const timerInstances: { update: ReturnType<typeof vi.fn>; getDelta: ReturnType<typeof vi.fn> }[] = []
 
 vi.mock('three', async (importOriginal) => {
@@ -39,10 +44,6 @@ vi.mock('three', async (importOriginal) => {
       rendererInstances.push(this)
     }
   }
-  class MockDirectionalLight {
-    position = { set: vi.fn() }
-  }
-  class MockAmbientLight {}
   class MockColor {}
   class MockTimer {
     update = vi.fn().mockReturnThis()
@@ -57,8 +58,6 @@ vi.mock('three', async (importOriginal) => {
     ...await importOriginal<typeof import('three')>(),
     Scene: MockScene,
     WebGLRenderer: MockWebGLRenderer,
-    DirectionalLight: MockDirectionalLight,
-    AmbientLight: MockAmbientLight,
     Color: MockColor,
     Timer: MockTimer,
   }
@@ -75,6 +74,25 @@ describe('AvatarScene', () => {
 
     const container = screen.getByTestId('avatar-scene')
     expect(container).toBeDefined()
+  })
+
+  it('updates the mounted lights without replacing the scene or detaching the avatar', () => {
+    const vrm = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
+    render(<AvatarScene vrm={vrm as never} />)
+    const scene = sceneInstances.at(-1)!
+    const objects = scene.add.mock.calls.flat()
+    const light = objects.find(o => o instanceof DirectionalLight)!
+    const ambient = objects.find(o => o instanceof AmbientLight)!
+    expect(light.intensity).toBe(Math.PI)
+    expect(ambient.intensity).toBe(0)
+    scene.add.mockClear()
+    act(() => useSettingsStore.setState({ light: 0.2, ambient: 1 }))
+    onTestFinished(() => { useSettingsStore.setState(useSettingsStore.getInitialState()) })
+    expect(light.intensity).toBeCloseTo(Math.PI / 5)
+    expect(ambient.intensity).toBe(Math.PI)
+    expect(sceneInstances.at(-1)).toBe(scene)
+    expect(scene.add).not.toHaveBeenCalled()
+    expect(scene.remove).not.toHaveBeenCalled()
   })
 
   it('should accept background props', () => {

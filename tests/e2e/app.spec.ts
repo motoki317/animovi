@@ -58,3 +58,15 @@ test.describe('Animovi E2E', () => {
     await expect(faceCheckbox).not.toBeChecked()
   })
 })
+
+test('keeps both lighting levels across a reload', async ({ page }) => {
+  await page.goto('/')
+  const light = page.getByRole('slider', { name: /^Light:/ })
+  const ambient = page.getByRole('slider', { name: /^Ambient:/ })
+  await light.press('Home')
+  await light.press('ArrowRight')
+  await ambient.press('End')
+  await page.reload()
+  await expect(light).toHaveValue('0.05')
+  await expect(ambient).toHaveValue('1')
+})

@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useRef, useState } from 'react'
 import { CameraProvider, useCamera } from '../components/camera-provider'
+import { lightingControls, lightingStep } from '../lib/lighting'
 import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
 import { AvatarScene, type AvatarSceneHandle } from '../components/avatar-scene'
 import { SettingsPanel } from '../components/settings-panel'
@@ -313,6 +314,20 @@ function HomePageContent() {
               </label>
               <button onClick={() => follower.recenter()}>Recenter (R)</button>
               <button disabled={!cameraReady} onClick={() => avatarSceneRef.current?.resetView()}>Reset view</button>
+            </div>
+
+            <div style={{ padding: '1rem', borderBottom: '1px solid #444' }}>
+              <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Lighting</h4>
+              {lightingControls.map(({ key, label, max }) => (
+                <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
+                  {label}: {settings[key].toFixed(2)}
+                  <input
+                    type="range" min={0} max={max} step={lightingStep} value={settings[key]}
+                    onChange={e => settings.setLighting(key, e.target.valueAsNumber)}
+                    style={{ display: 'block', width: '100%' }}
+                  />
+                </label>
+              ))}
             </div>
 
             <div style={{ padding: '1rem' }}>

@@ -119,6 +119,8 @@ vi.mock('../lib/vrm/vrm-storage', () => ({
 
 vi.mock('../stores/settings-store', () => ({
   useSettingsStore: () => ({
+    light: 1,
+    ambient: 0,
     smoothing: 0.5,
     faceTrackingEnabled: true,
     poseTrackingEnabled: true,

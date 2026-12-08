@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
 import { BASE_VIEW, type FollowState, type ViewpointFollower } from '../lib/camera/viewpoint-follower'
+import { lightIntensity } from '../lib/lighting'
 import { CameraRig } from '../lib/camera/camera-rig'
 import { avatarMetrics } from '../lib/avatar/avatar-metrics'
 import { useSettingsStore } from '../stores/settings-store'
@@ -100,12 +101,18 @@ export function AvatarScene({
     canvas.addEventListener('webglcontextlost', handleContextLost)
     canvas.addEventListener('webglcontextrestored', handleContextRestored)
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
+    const directionalLight = new THREE.DirectionalLight(0xffffff)
     directionalLight.position.set(1, 1, 1)
     scene.add(directionalLight)
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5)
+    const ambientLight = new THREE.AmbientLight(0xffffff)
     scene.add(ambientLight)
+    const applyLighting = ({ light, ambient }: ReturnType<typeof useSettingsStore.getState>) => {
+      directionalLight.intensity = lightIntensity(light)
+      ambientLight.intensity = lightIntensity(ambient)
+    }
+    applyLighting(useSettingsStore.getState())
+    const unsubscribeLighting = useSettingsStore.subscribe(applyLighting)
 
     const container = containerRef.current
     const rig = new CameraRig(canvas,
@@ -185,6 +192,7 @@ export function AvatarScene({
     window.addEventListener('resize', handleResize)
 
     return () => {
+      unsubscribeLighting()
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', handleResize)
       canvas.removeEventListener('webglcontextlost', handleContextLost)
