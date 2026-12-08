@@ -4,7 +4,7 @@ animovi drives a VRM custom expression with each MediaPipe face blendshape score
 
 ## What the VRM needs
 
-animovi drives a custom expression that has:
+For animovi to drive a custom expression, the expression must have both:
 
 - A name matching one of the 51 ARKit face blendshapes that animovi reads from MediaPipe, such as `eyeBlinkLeft`, `jawOpen`, or `browInnerUp`. animovi ignores case and a `BlendShape.` prefix when matching names, so `EyeBlinkLeft` and `BlendShape.eyeBlinkLeft` both match.
 - At least one morph target bind in that expression. animovi ignores an expression without binds.
@@ -13,19 +13,12 @@ animovi routes each channel separately, so a partial set works. When a channel h
 
 After you import the VRM, the Avatar block of the settings panel shows the result, for example "Perfect Sync 14 · bone gaze". The number counts the custom expressions that animovi drives. To try channels that your camera footage does not exercise, see [Face channels the clips do not show](browser-testing.md#face-channels-the-clips-do-not-show).
 
-## Exporting from a VRChat avatar with NDMF VRM Exporter
+## Adding the expressions with NDMF VRM Exporter
 
-NDMF VRM Exporter converts each entry in its component's `expressionCustomBlendShapes` list into a VRM custom expression and reads the morph weights from an AnimationClip. In the author's Unity project (Unity 2022.3.22f1, NDMF 1.15.1, and NDMF VRM Exporter 1.5.0), an editor script populates that list from a JSON mapping and exports the VRM in batch mode.
+The author adds Lesser Mokuri's Perfect Sync expressions in the Custom expression list of NDMF VRM Exporter's VRM Export Description component. For the rest of the export setup, see [docs/vrm-export.md](vrm-export.md).
 
-1. **Map ARKit names to the avatar's blend shapes.** A JSON file next to the script (`mapping.json`) maps each ARKit name to one or more blend shapes with a weight from 0 to 100. Before adding a blend shape, check whether it moves any of the same vertices as another mapped blend shape. Because of a vertex overlap, [the Lesser Mokuri export](architecture.md#perfect-sync-export) omits `MouthSmileLeft` and `MouthSmileRight`.
-2. **Generate one clip per expression.** The script creates one AnimationClip per expression with one keyframe at time 0 for each blend shape. NDMF VRM Exporter reads only keys at time 0 or earlier, with values from 0 to 100, and finds each blend shape by name.
-3. **Fill the exporter's list.** For each expression, the script sets the expression name, sets the base type to AnimationClip, assigns the clip, clears the preset and binary flags, and sets all overrides (`overrideBlink`, `overrideLookAt`, and `overrideMouth`) to none. A rerun updates existing entries instead of adding duplicates. The script then saves the assets and the scene.
-4. **Export a clone.** The scene keeps the avatar root inactive, so the script instantiates an active copy named `<root name>_PerfectSync`, runs `AvatarProcessor.ProcessAvatar(clone, PlatformRegistry.PlatformProviders["com.github.hkrn.ndmf-vrm-exporter"])`, and destroys the copy. The exporter writes `Assets/NDMF VRM Exporter/<scene name>/<root name>_PerfectSync.vrm`.
-5. **Verify the file.** NDMF VRM Exporter does not report validation errors, so the editor script fails unless it finds a newly written VRM 1.0 file. A Python script (`verify.py`) then reads the file and checks every bind against `mapping.json`: the expression name, the mesh node, the morph name, and the weight.
+1. **Map ARKit names to the avatar's blend shapes.** Map each ARKit name to one or more blend shapes with a weight from 0 to 100. Before adding a blend shape, check whether it moves any of the same vertices as another mapped blend shape. Because of a vertex overlap, [the Lesser Mokuri export](architecture.md#perfect-sync-export) omits `MouthSmileLeft` and `MouthSmileRight`.
+2. **Make one AnimationClip per expression.** Give each clip one key at time 0 for each blend shape, with the weight as its value. NDMF VRM Exporter reads only keys at time 0 or earlier, and it finds each blend shape by name anywhere in the avatar.
+3. **Add one Custom expression per clip.** Set Expression Name to the ARKit name, set Base Type to AnimationClip, and assign the clip. Leave the preset and Binary Transition options off, and set the blink, look-at, and mouth overrides to None.
 
-The editor script, `mapping.json`, the clips, and `verify.py` live in `Assets/Tools/AnimoviPerfectSync/Editor/` of the author's Unity project rather than this repository because that project contains the avatar's assets. Run these commands from the Unity project folder (without `-nographics`):
-
-```bash
-Unity.exe -batchmode -projectPath <project folder> -executeMethod MokuriPerfectSync.Export -logFile <log file> -quit
-python3 Assets/Tools/AnimoviPerfectSync/Editor/verify.py "Assets/NDMF VRM Exporter/Mokuri/VRM_Chimodemisiki_LesserMokuri_PerfectSync.vrm"
-```
+Lesser Mokuri's 14 clips live in `Assets/AnimoviPerfectSync/` of the author's Unity project rather than in this repository, because that project contains the avatar's assets.
