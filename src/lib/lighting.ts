@@ -3,6 +3,7 @@ export const lightingControls = [
   { key: 'ambient', label: 'Ambient', min: 0, max: 1, step: 0.05, initial: 0, unit: '' },
   { key: 'sunYaw', label: 'Sun yaw', min: -180, max: 180, step: 5, initial: -55, unit: '°' },
   { key: 'sunPitch', label: 'Sun pitch', min: -30, max: 90, step: 5, initial: 40, unit: '°' },
+  { key: 'shadows', label: 'Shadows', min: 0, max: 1, step: 0.05, initial: 0.5, unit: '' },
 ] as const
 export type LightingKey = typeof lightingControls[number]['key']
 type LightingSettings = Record<LightingKey, number>

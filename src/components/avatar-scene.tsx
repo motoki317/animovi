@@ -103,23 +103,37 @@ export function AvatarScene({
     canvas.addEventListener('webglcontextrestored', handleContextRestored)
 
     const directionalLight = new THREE.DirectionalLight(0xffffff)
+    renderer.shadowMap.enabled = true
+    const shadow = directionalLight.shadow
+    shadow.mapSize.set(2048, 2048)
+    shadow.bias = -0.0001
+    shadow.normalBias = 0.002
     scene.add(directionalLight, directionalLight.target)
     let sunDistance = 1
 
     const ambientLight = new THREE.AmbientLight(0xffffff)
     scene.add(ambientLight)
-    const applyLighting = ({ light, ambient, sunYaw, sunPitch }: ReturnType<typeof useSettingsStore.getState>) => {
+    const applyLighting = ({ light, ambient, sunYaw, sunPitch, shadows }: ReturnType<typeof useSettingsStore.getState>) => {
       directionalLight.position.setFromSphericalCoords(sunDistance,
         THREE.MathUtils.degToRad(90 - sunPitch), THREE.MathUtils.degToRad(sunYaw),
       ).add(directionalLight.target.position)
       directionalLight.intensity = lightIntensity(light)
+      directionalLight.castShadow = shadows > 0
+      shadow.intensity = shadows
       ambientLight.intensity = lightIntensity(ambient)
     }
     aimSunRef.current = (avatar) => {
       const bounds = new THREE.Box3()
       if (avatar) bounds.setFromObject(avatar)
       bounds.getCenter(directionalLight.target.position)
-      sunDistance = Math.max(1, bounds.getSize(new THREE.Vector3()).length())
+      sunDistance = bounds.getSize(new THREE.Vector3()).length() || 1
+      // A sphere around the bounds leaves room for motion without refitting as the sun turns.
+      const radius = sunDistance * 0.55
+      Object.assign(shadow.camera, {
+        left: -radius, right: radius, top: radius, bottom: -radius,
+        near: sunDistance - radius, far: sunDistance + radius,
+      })
+      shadow.camera.updateProjectionMatrix()
       applyLighting(useSettingsStore.getState())
     }
     const unsubscribeLighting = useSettingsStore.subscribe(applyLighting)
@@ -210,6 +224,7 @@ export function AvatarScene({
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)
       rig.dispose()
       rigRef.current = null
+      shadow.dispose()
       renderer.dispose()
       // dispose() keeps the WebGL context until garbage collection, and Chrome
       // drops the oldest context when too many are alive.
@@ -255,6 +270,12 @@ export function AvatarScene({
       // VRM 0.x models face -Z and VRM 1.x models face +Z. The camera is on +Z, so
       // rotateVRM0 turns VRM 0.x models 180° to face it.
       VRMUtils.rotateVRM0(vrm)
+      vrm.scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true
+          object.receiveShadow = true
+        }
+      })
       sceneRef.current.add(vrm.scene)
     }
     aimSunRef.current?.(vrm?.scene)
