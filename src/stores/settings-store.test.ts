@@ -46,6 +46,14 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState()).toMatchObject({ sunYaw, sunPitch })
   })
 
+  it.each([[0, 0], [0.65, 0.65], [1, 1], [-0.05, 0.5], [1.05, 0.5], [0.03, 0.5], ['1', 0.5]])(
+    'restores shadow strength %s as %s', async (saved, expected) => {
+      localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state: { shadows: saved } }))
+      await useSettingsStore.persist.rehydrate()
+      expect(useSettingsStore.getState().shadows).toBe(expected)
+    },
+  )
+
   it('should update smoothing', () => {
     useSettingsStore.getState().setSmoothing(0.8)
 

@@ -6,6 +6,7 @@ import { StrictMode, createRef } from 'react'
 import { AvatarScene, type AvatarSceneHandle } from './avatar-scene'
 
 const rendererInstances: {
+  shadowMap: { enabled: boolean }
   render: ReturnType<typeof vi.fn>
   setClearColor: ReturnType<typeof vi.fn>
   dispose: ReturnType<typeof vi.fn>
@@ -33,6 +34,7 @@ vi.mock('three', async (importOriginal) => {
     domElement = Object.assign(document.createElement('canvas'), {
       toBlob: vi.fn((callback: BlobCallback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' }))),
     })
+    shadowMap = { enabled: false }
     setSize = vi.fn()
     setPixelRatio = vi.fn()
     setClearColor = vi.fn()
@@ -120,6 +122,38 @@ describe('AvatarScene', () => {
     expect(sun.target.position).toEqual(new Vector3(-4, 2, 1))
     expect(direction().distanceTo(beforeSwap)).toBeLessThan(1e-10)
     expect(rendererInstances).toHaveLength(1)
+  })
+
+  it.each([1, 0.01])('fits shadows to a nested avatar at scale %s and toggles without a reload', (scale) => {
+    const mesh = new Mesh(new BoxGeometry(2, 2, 2))
+    const scene = new Object3D().add(new Object3D().add(mesh))
+    mesh.scale.setScalar(scale)
+    scene.position.set(5, 2, -3)
+    render(<AvatarScene vrm={{ scene, humanoid: { normalizedRestPose: {} }, update: vi.fn() } as never} />)
+    const sun = sceneInstances.at(-1)!.add.mock.calls.flat().find(o => o instanceof DirectionalLight)!
+    expect(rendererInstances[0].shadowMap.enabled).toBe(true)
+    expect(mesh.castShadow && mesh.receiveShadow).toBe(true)
+    expect(sun.castShadow).toBe(true)
+    expect(sun.shadow.intensity).toBe(0.5)
+    onTestFinished(() => { useSettingsStore.setState(useSettingsStore.getInitialState()) })
+    act(() => useSettingsStore.setState({ shadows: 0 }))
+    expect(sun.castShadow).toBe(false)
+    for (const sunPitch of [90, -30]) {
+      act(() => useSettingsStore.setState({ shadows: 1, sunPitch }))
+      expect(sun.castShadow).toBe(true)
+      expect(sun.shadow.intensity).toBe(1)
+      sun.updateMatrixWorld()
+      sun.target.updateMatrixWorld()
+      sun.shadow.updateMatrices(sun)
+      expect(sun.shadow.camera.matrixWorld.determinant()).toBeCloseTo(1)
+      let span = 0
+      for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+        const clip = new Vector3(x, y, z).multiplyScalar(scale).add(scene.position).project(sun.shadow.camera)
+        span = Math.max(span, Math.abs(clip.x), Math.abs(clip.y))
+        expect(Math.max(...clip.toArray().map(Math.abs))).toBeLessThan(1)
+      }
+      expect(span).toBeGreaterThan(0.5)
+    }
   })
 
   it('should accept background props', () => {

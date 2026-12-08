@@ -44,6 +44,16 @@ Light defaults to 1 and Ambient to 0. Because MToon divides diffuse light by π,
 
 MToon adds emission after lighting, so emissive parts, such as glowing eyes, keep their brightness when you lower Light.
 
+### Shadows
+
+The Shadows slider defaults to 0.5. At 0, the sun stops casting shadows, so the renderer skips the shadow pass.
+
+At the default sun angle, 0.5 separated Neromia's hair strands and shaded the neck without leaving dark patches on the cheeks, whereas 1 made the shadow across the bangs much darker. In the 500 × 450 face crop above, the mean drop from shadows off was 5.9 RGB levels at 0.5 and 13.0 at 1 (averaged over pixels and channels). On Lesser Mokuri, the difference was small at both strengths: 0.2 levels at 0.5 and 0.3 at 1.
+
+The sun uses the default PCF filter in three.js, a 2048 × 2048 shadow map, a depth `bias` of −0.0001, and a `normalBias` of 0.002. Its orthographic camera covers the avatar's bounding sphere with a 10% margin at every sun angle. With both biases at 0, stripes appeared across Neromia's bangs in the close-up (camera Distance 1.6). Setting `bias` to −0.0001 and `normalBias` to 0.002 removed the stripes while keeping the shadow from the bangs on the bridge of the nose. At −0.0005 and 0.02, that shadow nearly disappeared. With the chosen values, Lesser Mokuri showed no visible stripes or detached shadows at either Distance 1.6 or the default 3.4.
+
+On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, and looping tracking footage, the performance overlay (P key) showed 60 drawing fps with shadows off and at 0.5. Five readings of the `render` stage, taken one second apart after warm-up, were 0.6, 0.7, 0.7, 0.6, 0.6 ms with shadows off and 0.8, 0.8, 0.7, 0.8, 0.8 ms at 0.5. This stage times the `renderer.render` call, not GPU completion.
+
 ### lilToon emission under dim light
 
 To choose the emission strength baked into Neromia's VRM ([docs/vrm-export.md](vrm-export.md#glowing-eyes)), the author rendered Neromia's face with lilToon in Unity. The scene had one white directional light, from (1, 1, 1), and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
