@@ -1,3 +1,4 @@
+import { ambientControl, lightControl, savedLightLevel, type LightingKey } from '../lib/lighting'
 import { validFraming, type CameraFraming } from '../lib/camera/framing'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -10,6 +11,10 @@ type CameraFollow = (typeof cameraFollowModes)[number]
 const DEFAULT_CAMERA_FOLLOW: CameraFollow = 'position'
 
 interface SettingsState {
+  light: number
+  ambient: number
+  setLighting: (key: LightingKey, value: number) => void
+
   smoothing: number
   faceTrackingEnabled: boolean
   poseTrackingEnabled: boolean
@@ -54,6 +59,10 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>()(
   persist<SettingsState, [], [], Partial<SettingsState>>(
     (set) => ({
+      light: lightControl.initial,
+      ambient: ambientControl.initial,
+      setLighting: (key, value) => set({ [key]: value }),
+
       smoothing: 0.5,
       faceTrackingEnabled: true,
       poseTrackingEnabled: true,
@@ -110,6 +119,8 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...current,
           ...saved,
+          light: savedLightLevel(saved?.light, lightControl),
+          ambient: savedLightLevel(saved?.ambient, ambientControl),
           cameraFollow: saved?.cameraFollow && cameraFollowModes.includes(saved.cameraFollow)
             ? saved.cameraFollow : DEFAULT_CAMERA_FOLLOW,
           cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,

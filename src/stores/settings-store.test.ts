@@ -9,10 +9,26 @@ describe('useSettingsStore', () => {
   it('should initialize with default values', () => {
     const state = useSettingsStore.getState()
 
+    expect(state.light).toBe(1)
+    expect(state.ambient).toBe(0)
     expect(state.smoothing).toBe(0.5)
     expect(state.faceTrackingEnabled).toBe(true)
     expect(state.poseTrackingEnabled).toBe(true)
     expect(state.handTrackingEnabled).toBe(false)
+  })
+
+  it.each([
+    [{}, 1, 0],
+    [{ light: '1', ambient: null }, 1, 0],
+    [{ light: -0.05, ambient: 1.05 }, 1, 0],
+    [{ light: 2.05, ambient: -0.05 }, 1, 0],
+    [{ light: 0.03, ambient: 0.7 }, 1, 0.7],
+    [{ light: 0, ambient: 1 }, 0, 1],
+    [{ light: 2, ambient: 0.25 }, 2, 0.25],
+  ] as const)('restores valid lighting settings independently: %o', async (state, light, ambient) => {
+    localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState()).toMatchObject({ light, ambient })
   })
 
   it('should update smoothing', () => {
