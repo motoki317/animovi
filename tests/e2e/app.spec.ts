@@ -59,14 +59,21 @@ test.describe('Animovi E2E', () => {
   })
 })
 
-test('keeps both lighting levels across a reload', async ({ page }) => {
+test('keeps lighting levels and sun direction across a reload', async ({ page }) => {
   await page.goto('/')
   const light = page.getByRole('slider', { name: /^Light:/ })
   const ambient = page.getByRole('slider', { name: /^Ambient:/ })
+  const yaw = page.getByRole('slider', { name: /^Sun yaw:/ })
+  const pitch = page.getByRole('slider', { name: /^Sun pitch:/ })
+  await yaw.press('Home')
+  await yaw.press('ArrowRight')
+  await pitch.press('End')
   await light.press('Home')
   await light.press('ArrowRight')
   await ambient.press('End')
   await page.reload()
+  await expect(yaw).toHaveValue('-175')
+  await expect(pitch).toHaveValue('90')
   await expect(light).toHaveValue('0.05')
   await expect(ambient).toHaveValue('1')
 })

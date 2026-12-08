@@ -53,6 +53,7 @@ export function AvatarScene({
   const containerRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
+  const aimSunRef = useRef<((avatar?: THREE.Object3D) => void) | null>(null)
   const rigRef = useRef<CameraRig | null>(null)
 
   // The render loop starts once on mount, so it reads changing props through refs.
@@ -102,16 +103,25 @@ export function AvatarScene({
     canvas.addEventListener('webglcontextrestored', handleContextRestored)
 
     const directionalLight = new THREE.DirectionalLight(0xffffff)
-    directionalLight.position.set(1, 1, 1)
-    scene.add(directionalLight)
+    scene.add(directionalLight, directionalLight.target)
+    let sunDistance = 1
 
     const ambientLight = new THREE.AmbientLight(0xffffff)
     scene.add(ambientLight)
-    const applyLighting = ({ light, ambient }: ReturnType<typeof useSettingsStore.getState>) => {
+    const applyLighting = ({ light, ambient, sunYaw, sunPitch }: ReturnType<typeof useSettingsStore.getState>) => {
+      directionalLight.position.setFromSphericalCoords(sunDistance,
+        THREE.MathUtils.degToRad(90 - sunPitch), THREE.MathUtils.degToRad(sunYaw),
+      ).add(directionalLight.target.position)
       directionalLight.intensity = lightIntensity(light)
       ambientLight.intensity = lightIntensity(ambient)
     }
-    applyLighting(useSettingsStore.getState())
+    aimSunRef.current = (avatar) => {
+      const bounds = new THREE.Box3()
+      if (avatar) bounds.setFromObject(avatar)
+      bounds.getCenter(directionalLight.target.position)
+      sunDistance = Math.max(1, bounds.getSize(new THREE.Vector3()).length())
+      applyLighting(useSettingsStore.getState())
+    }
     const unsubscribeLighting = useSettingsStore.subscribe(applyLighting)
 
     const container = containerRef.current
@@ -192,6 +202,7 @@ export function AvatarScene({
     window.addEventListener('resize', handleResize)
 
     return () => {
+      aimSunRef.current = null
       unsubscribeLighting()
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', handleResize)
@@ -246,6 +257,7 @@ export function AvatarScene({
       VRMUtils.rotateVRM0(vrm)
       sceneRef.current.add(vrm.scene)
     }
+    aimSunRef.current?.(vrm?.scene)
     const metrics = vrm ? avatarMetrics(vrm) : null
     rigRef.current?.setMetrics(metrics)
     onCameraReady?.(!!metrics)

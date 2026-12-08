@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import HomePage from './page'
+import { restoreLighting } from '../lib/lighting'
 import { updateThumbnail } from '../lib/vrm/vrm-storage'
 import type { BackgroundConfig } from '../components/background-settings'
 
@@ -119,8 +120,7 @@ vi.mock('../lib/vrm/vrm-storage', () => ({
 
 vi.mock('../stores/settings-store', () => ({
   useSettingsStore: () => ({
-    light: 1,
-    ambient: 0,
+    ...restoreLighting(),
     smoothing: 0.5,
     faceTrackingEnabled: true,
     poseTrackingEnabled: true,

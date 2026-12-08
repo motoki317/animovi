@@ -1,15 +1,19 @@
-export const lightControl = { key: 'light', label: 'Light', max: 2, initial: 1 } as const
-export const ambientControl = { key: 'ambient', label: 'Ambient', max: 1, initial: 0 } as const
-export const lightingControls = [lightControl, ambientControl] as const
-type LightingControl = typeof lightingControls[number]
-export type LightingKey = LightingControl['key']
+export const lightingControls = [
+  { key: 'light', label: 'Light', min: 0, max: 2, step: 0.05, initial: 1, unit: '' },
+  { key: 'ambient', label: 'Ambient', min: 0, max: 1, step: 0.05, initial: 0, unit: '' },
+  { key: 'sunYaw', label: 'Sun yaw', min: -180, max: 180, step: 5, initial: -55, unit: '°' },
+  { key: 'sunPitch', label: 'Sun pitch', min: -30, max: 90, step: 5, initial: 40, unit: '°' },
+] as const
+export type LightingKey = typeof lightingControls[number]['key']
+type LightingSettings = Record<LightingKey, number>
 
-const stepsPerUnit = 20
-export const lightingStep = 1 / stepsPerUnit
-
-export function savedLightLevel(value: unknown, { max, initial }: LightingControl) {
-  return typeof value === 'number' && value >= 0 && value <= max && Number.isInteger(value * stepsPerUnit)
-    ? value : initial
+export function restoreLighting(saved?: Partial<LightingSettings>): LightingSettings {
+  return Object.fromEntries(lightingControls.map(({ key, min, max, step, initial }) => {
+    const value = saved?.[key]
+    const valid = typeof value === 'number' && value >= min && value <= max
+      && value === Math.round(value / step) / (1 / step)
+    return [key, valid ? value : initial]
+  })) as LightingSettings
 }
 
 // MToon's Lambert term divides diffuse light by π, so a slider value of 1 needs intensity π for full diffuse color.
