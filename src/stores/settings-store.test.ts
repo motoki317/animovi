@@ -54,6 +54,14 @@ describe('useSettingsStore', () => {
     },
   )
 
+  it.each([[0.65, 0.65], [1, 1], [-0.05, 0], [1.05, 0], [0.03, 0]])(
+    'restores AO strength %s as %s', async (saved, expected) => {
+      localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state: { ao: saved } }))
+      await useSettingsStore.persist.rehydrate()
+      expect(useSettingsStore.getState().ao).toBe(expected)
+    },
+  )
+
   it('should update smoothing', () => {
     useSettingsStore.getState().setSmoothing(0.8)
 

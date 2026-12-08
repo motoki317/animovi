@@ -12,7 +12,7 @@ A web-based VTubing app. It tracks your face, upper body, and hands through a ca
 - **VRM 0.x and 1.x models**: import a `.vrm` or `.glb` file. The app stores up to 10 models in the browser and loads the last-used one on startup. When you import an 11th model, the app deletes the least recently used one.
 - **Smoothing**: on every drawn frame, the avatar eases toward the latest tracking result, so motion looks the same at any tracking or drawing frame rate. The setting runs from 0 (off) to 0.9 (strongest). Eyes and mouth use a fixed, faster rate.
 - **Frame-rate limits**: tracking at 10-60 fps and drawing at 15-120 fps.
-- **Lighting**: adjust the sun's yaw and pitch, its brightness, shadow strength, and the ambient light. The sun stays in place when you move the camera.
+- **Lighting**: adjust the sun's yaw and pitch, its brightness, shadow strength, ambient light, and ambient occlusion. The sun stays in place when you move the camera.
 - **Backgrounds**: a solid color, transparent (for an OBS browser source), or an image. The app does not keep the image across reloads. After a reload, it shows the solid color until you choose an image again.
 - **Performance overlay**: time per pipeline stage, frame rate, draw calls, triangles, and textures.
 - **PWA**: you can install the app. After one online visit, the page loads offline, but tracking needs a network connection, because the MediaPipe runtime and models load from a CDN. The service worker registers only in a production build (`npm run build`, then `npm start`).

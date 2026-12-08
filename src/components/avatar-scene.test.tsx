@@ -1,5 +1,8 @@
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
 import { useSettingsStore } from '../stores/settings-store'
-import { AmbientLight, DirectionalLight, Object3D, BoxGeometry, Mesh, Vector3 } from 'three'
+import { AmbientLight, DirectionalLight, Object3D, BoxGeometry, Mesh, Vector2, Vector3 } from 'three'
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { StrictMode, createRef } from 'react'
@@ -34,6 +37,9 @@ vi.mock('three', async (importOriginal) => {
     domElement = Object.assign(document.createElement('canvas'), {
       toBlob: vi.fn((callback: BlobCallback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' }))),
     })
+    info = { reset: vi.fn(), autoReset: true }
+    getPixelRatio = () => 2
+    getSize = (size: Vector2) => size.set(400, 300)
     shadowMap = { enabled: false }
     setSize = vi.fn()
     setPixelRatio = vi.fn()
@@ -246,6 +252,57 @@ describe('AvatarScene', () => {
     expect(canvases).toHaveLength(1)
     const owner = rendererInstances.find((r) => r.domElement === canvases[0])
     expect(owner?.dispose).not.toHaveBeenCalled()
+  })
+
+  it('allocates and resizes multisampled AO buffers only while enabled', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    const composers: EffectComposer[] = []
+    const compose = vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(function (this: EffectComposer) {
+      composers.push(this)
+    })
+    onTestFinished(() => {
+      compose.mockRestore()
+      vi.unstubAllGlobals()
+      useSettingsStore.setState(useSettingsStore.getInitialState())
+    })
+    const { unmount } = render(<AvatarScene />)
+    const frame = (at: number) => frames.shift()!(at)
+    frame(100)
+    expect(rendererInstances[0].render).toHaveBeenCalledTimes(1)
+    expect(compose).not.toHaveBeenCalled()
+    act(() => useSettingsStore.setState({ ao: 0.5 }))
+    frame(200)
+    const composer = composers[0]!
+    const output = composer.passes.find(pass => pass instanceof OutputPass)!
+    expect(output.material.fragmentShader).not.toContain('sRGBTransferOETF( gl_FragColor )')
+    expect(output.material.fragmentShader).toContain('gl_FragColor.rgb / max(gl_FragColor.a,')
+    const target = composer.readBuffer
+    expect([target.width, target.height, target.samples]).toEqual([800, 600, 4])
+    const ao = composer.passes.find(pass => pass instanceof GTAOPass)!
+    expect(ao.depthTexture).toBe(target.depthTexture)
+    expect(ao.blendIntensity).toBe(0.5)
+    const disposed = vi.fn()
+    const container = screen.getByTestId('avatar-scene')
+    Object.defineProperties(container, { clientWidth: { value: 300 }, clientHeight: { value: 200 } })
+    window.dispatchEvent(new Event('resize'))
+    expect([target.width, target.height, ao.width, ao.height]).toEqual([600, 400, 600, 400])
+    target.addEventListener('dispose', disposed)
+    act(() => useSettingsStore.setState({ ao: 1 }))
+    frame(300)
+    expect(composers[1]).toBe(composer)
+    expect(ao.blendIntensity).toBe(1)
+    act(() => useSettingsStore.setState({ ao: 0 }))
+    frame(400)
+    expect(disposed).toHaveBeenCalledOnce()
+    expect(rendererInstances[0].render).toHaveBeenCalledTimes(2)
+    act(() => useSettingsStore.setState({ ao: 0.05 }))
+    frame(500)
+    const nextTarget = composers[2]!.readBuffer
+    expect(nextTarget).not.toBe(target)
+    nextTarget.addEventListener('dispose', disposed)
+    unmount()
+    expect(disposed).toHaveBeenCalledTimes(2)
   })
 
   it('advances the VRM by the Timer delta on each drawn frame', () => {

@@ -19,12 +19,12 @@ const BONES: Array<[string, string | null, [number, number, number]]> = [
   ['rightFoot', 'rightLowerLeg', [0, -0.45, 0]],
 ]
 
-// A mesh-free VRM 1.0 GLB, so that the spec needs no binary fixture.
-function minimalVrm(): Buffer {
+function minimalVrm(withTriangle = false): Buffer {
   const index = new Map(BONES.map(([name], i) => [name, i]))
   const nodes = BONES.map(([name, , translation]) => ({
     name,
     translation,
+    ...(withTriangle && name === 'head' && { mesh: 0 }),
     children: BONES.filter(([, parent]) => parent === name).map(([child]) => index.get(child)!),
   }))
   const json = {
@@ -32,7 +32,16 @@ function minimalVrm(): Buffer {
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes,
-    extensionsUsed: ['VRMC_vrm'],
+    ...(withTriangle && {
+      buffers: [{ byteLength: 36, uri: `data:application/octet-stream;base64,${Buffer.from(
+        new Float32Array([-0.25, 0, 0, 0.25, 0, 0, 0, 0.4, 0]).buffer,
+      ).toString('base64')}` }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.25, 0, 0], max: [0.25, 0.4, 0] }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+      materials: [{ doubleSided: true, extensions: { KHR_materials_unlit: {} }, pbrMetallicRoughness: { baseColorFactor: [0.22, 0.22, 0.22, 1] } }],
+    }),
+    extensionsUsed: withTriangle ? ['VRMC_vrm', 'KHR_materials_unlit'] : ['VRMC_vrm'],
     extensions: {
       VRMC_vrm: {
         specVersion: '1.0',
@@ -181,4 +190,33 @@ test('flushes an orbit when navigation starts at pointerup', async ({ page }) =>
   const last = await page.evaluate(() => JSON.parse(sessionStorage.getItem('last-view')!))
   expect(Math.abs(last.azimuth)).toBeGreaterThan(0.05)
   expect(JSON.parse((await scene.getAttribute('data-camera-framing'))!).azimuth).toBeCloseTo(last.azimuth, 4)
+})
+
+// A flat triangle has no creases: AO must not darken or brighten its antialiased outline.
+test('preserves partial coverage over a transparent background with AO on', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 480 })
+  await page.goto('/')
+  await page.getByTestId('vrm-file-input').setInputFiles({ name: 'triangle.vrm', mimeType: 'application/octet-stream', buffer: minimalVrm(true) })
+  await page.getByRole('radio', { name: 'Transparent (OBS)' }).check()
+  const sample = () => page.getByTestId('avatar-scene').locator('canvas').evaluate((canvas: HTMLCanvasElement) => new Promise<number[]>((resolve) => {
+    requestAnimationFrame(() => {
+      const gl = canvas.getContext('webgl2')!
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4)
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      let count = 0, red = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        const alpha = pixels[i + 3]
+        if (alpha > 0 && alpha < 255) { count++; red += pixels[i] * 255 / alpha }
+      }
+      resolve([pixels[3], count, red / count])
+    })
+  }))
+  let baseline: number[] = []
+  await expect.poll(async () => { baseline = await sample(); return baseline[1] }).toBeGreaterThan(20)
+  const [, count, color] = baseline
+  await page.getByRole('slider', { name: /^Ambient occlusion:/ }).press('ArrowRight')
+  await expect.poll(async () => {
+    const [backgroundAlpha, edgePixels, edgeColor] = await sample()
+    return backgroundAlpha === 0 && edgePixels === count && Math.abs(edgeColor - color) < 4
+  }).toBe(true)
 })
