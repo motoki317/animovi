@@ -30,7 +30,13 @@ Neromia's eyes and parts of its body glow through lilToon emission. Their Emissi
 To reproduce the glow in the VRM, first install [TexTransTool](https://ttt.rs64.net/en/) from its VCC repository, `https://vpm.rs64.net/vpm.json`. Then add a VRM-only object named `VRM Emission` (MA Platform Filter, Include) that holds these TexTransTool components:
 
 - **TextureBlender in Mul mode**: one per emission mask. Each blender multiplies the mask by the material's main texture, so the VRM's emission texture carries the iris colors. During the build, a TextureBlender replaces its target texture, the mask, in every material that uses it, so one blender covers both the face and emote materials.
-- **MaterialModifier**: one per material. Each modifier sets Emission Main Strength to 0 and Emission Color to the brightness that lilToon shows in full light. With Emission Fluorescence at 0.75, lilToon shows a quarter of the emission color in full light, so the face's color (1.414, 1.414, 1.414) becomes (0.354, 0.354, 0.354).
+- **MaterialModifier**: one per material. Each modifier sets Emission Main Strength to 0 and Emission Color to the strength that lilToon shows under dim light. lilToon's Emission Fluorescence (0.75 on Neromia) weakens the emission as the light gets brighter. With that setting, lilToon shows a quarter of the emission color in full light and about half under light between 0.2 and 0.5. A VRM has one emission strength for all light levels, so use half of the emission color, the level at which the glow shows against the skin ([measurement](architecture.md#liltoon-emission-under-dim-light)). For the body material, also multiply by the emission color's alpha (0.8), because lilToon scales the emission by that alpha. NDMF VRM Exporter reads Emission Color as sRGB and converts it to linear, so enter the sRGB values:
+
+  | Material | Emission Color in lilToon | Linear value in the VRM | Value to enter |
+  |---|---|---|---|
+  | Face | 1.414 | 0.707 | 0.858 |
+  | Emote | 1 | 0.5 | 0.735 |
+  | Body | 1.414, alpha 0.8 | 0.566 | 0.777 |
 
 MToon adds emission after lighting, so in animovi the glow shows when you lower Light in the Lighting block.
 
