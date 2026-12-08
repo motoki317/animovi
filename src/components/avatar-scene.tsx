@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
 import { BASE_VIEW, type FollowState, type ViewpointFollower } from '../lib/camera/viewpoint-follower'
+import { createAmbientOcclusion } from '../lib/ambient-occlusion'
 import { lightIntensity } from '../lib/lighting'
 import { CameraRig } from '../lib/camera/camera-rig'
 import { avatarMetrics } from '../lib/avatar/avatar-metrics'
@@ -149,6 +150,7 @@ export function AvatarScene({
     rigRef.current = rig
     rig.resize(container.clientWidth / container.clientHeight)
 
+    let occlusion: ReturnType<typeof createAmbientOcclusion> | undefined
     const timer = new THREE.Timer()
     let animationId: number
     let lastFrameTime = 0
@@ -192,7 +194,15 @@ export function AvatarScene({
       renderProfiler.end('vrm_update')
 
       renderProfiler.begin('render')
-      renderer.render(scene, camera)
+      const { ao } = useSettingsStore.getState()
+      if (ao > 0) {
+        occlusion ??= createAmbientOcclusion(renderer, scene, camera)
+        occlusion.render(ao, deltaTime)
+      } else {
+        occlusion?.dispose()
+        occlusion = undefined
+        renderer.render(scene, camera)
+      }
       renderProfiler.end('render')
 
       if (++rendererInfoCounter >= 60) {
@@ -212,6 +222,7 @@ export function AvatarScene({
       const height = containerRef.current.clientHeight
       rig.resize(width / height)
       renderer.setSize(width, height)
+      occlusion?.resize(width, height)
     }
     window.addEventListener('resize', handleResize)
 
@@ -224,6 +235,7 @@ export function AvatarScene({
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)
       rig.dispose()
       rigRef.current = null
+      occlusion?.dispose()
       shadow.dispose()
       renderer.dispose()
       // dispose() keeps the WebGL context until garbage collection, and Chrome

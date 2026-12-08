@@ -54,6 +54,26 @@ The sun uses the default PCF filter in three.js, a 2048 × 2048 shadow map, a de
 
 On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, and looping tracking footage, the performance overlay (P key) showed 60 drawing fps with shadows off and at 0.5. Five readings of the `render` stage, taken one second apart after warm-up, were 0.6, 0.7, 0.7, 0.6, 0.6 ms with shadows off and 0.8, 0.8, 0.7, 0.8, 0.8 ms at 0.5. This stage times the `renderer.render` call, not GPU completion.
 
+### Ambient occlusion
+
+Ambient occlusion defaults to 0 (off). Setting it to 0.5 adds a little more shade under the chin and where hair overlaps the face. At 0, the renderer draws directly to the canvas without allocating post-processing buffers.
+
+To choose the GTAO radius, the author compared 0.012, 0.025, and 0.05 at strength 0.5 and thickness 0.05, with shadows and sun direction at their defaults. The table counts pixels in the 500 × 450 face and neck crop that darkened by more than 10 RGB levels on average compared with AO off.
+
+| Radius (scene units) | Neromia | Lesser Mokuri |
+|---|---:|---:|
+| 0.012 | 16,108 | 16,347 |
+| 0.025 | 25,860 | 23,916 |
+| 0.05 | 31,634 | 29,061 |
+
+The author chose 0.025 because it shaded the underside of Neromia's chin and separated Mokuri's bangs from the forehead without the broader band of shade at 0.05. At 0.012, shade barely reached beyond the hairline. Neromia's lit skin pixels (RGB 248, 246, 239 with AO off) darkened by just 0.29 levels on average at 0.025. Other GTAO and denoise parameters use the three.js defaults.
+
+GTAOPass reads depth from the same draw as the avatar's color, rather than rendering every mesh with an opaque normal material. This keeps discarded fragments out of the AO depth buffer.
+
+The composer uses four MSAA samples. In a 1200 × 1200 checkerboard comparison on Neromia, all 758,471 fully transparent pixels and all 3,600 partially covered pixels kept exactly the same alpha with AO on. The output pass converts straight RGB to sRGB before premultiplying again. Converting premultiplied RGB directly produced a bright rim.
+
+On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, default shadows, and looping tracking footage, five readings of the `render` stage, taken one second apart after warm-up, were 0.8, 0.8, 0.8, 0.7, 0.8 ms with AO off and 0.9, 0.9, 0.8, 0.9, 0.9 ms at 0.5. Both paths showed 60 drawing fps. These are CPU submission times, not GPU completion times.
+
 ### lilToon emission under dim light
 
 To choose the emission strength baked into Neromia's VRM ([docs/vrm-export.md](vrm-export.md#glowing-eyes)), the author rendered Neromia's face with lilToon in Unity. The scene had one white directional light, from (1, 1, 1), and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
