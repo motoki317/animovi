@@ -34,7 +34,19 @@ The default lighting matches [three-vrm’s reference scene](https://github.com/
 
 In a 1280 × 577 browser screenshot of `test.vrm` at the default framing, pixel (487, 170) inside the left ear on screen measured RGB (181, 180, 176) with the previous lights (directional 1, ambient 0.5 in three.js units). At the new defaults, the same pixel measured RGB (254, 253, 251).
 
-MToon adds emission after lighting, so emissive parts, such as glowing eyes, keep their brightness when you lower Light. In 1280 × 720 browser screenshots at Light 0.2, the left iris of the author's Neromia export with baked emission ([docs/vrm-export.md](vrm-export.md#glowing-eyes)) measured RGB (138, 82, 129), compared with RGB (97, 56, 91) in `test2.vrm`, which has no emission. A cheek pixel measured RGB (83, 81, 78) in both.
+MToon adds emission after lighting, so emissive parts, such as glowing eyes, keep their brightness when you lower Light.
+
+### lilToon emission under dim light
+
+To choose the emission strength baked into Neromia's VRM ([docs/vrm-export.md](vrm-export.md#glowing-eyes)), the author rendered Neromia's face with lilToon in Unity. The scene had one white directional light, from the same direction as animovi's, and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
+
+| Light | 1 | 0.5 | 0.33 | 0.2 | 0.1 | 0.05 |
+|---|---|---|---|---|---|---|
+| Added by lilToon's emission | 0.36 | 0.70 | 0.73 | 0.71 | 0.63 | 0.56 |
+
+At each Light value, cheek pixels in animovi and in the Unity render differed by 1–5 sRGB levels, so animovi's Light slider matches lilToon's light level.
+
+The VRM bakes twice lilToon's full-light emission, so its emission adds 0.71 to the iris under every light. That is within 2% of lilToon from Light 0.2 to 0.5, 13% stronger at 0.1, 27% stronger at 0.05, and twice as strong at Light 1. In a 1200 × 1200 browser screenshot at Light 0, where only emission shows, an iris pixel measured RGB (189, 147, 177), compared with (138, 107, 129) when the VRM baked the full-light level.
 
 ## Camera view
 
