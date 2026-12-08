@@ -34,6 +34,8 @@ The default lighting matches [three-vrm’s reference scene](https://github.com/
 
 In a 1280 × 577 browser screenshot of `test.vrm` at the default framing, pixel (487, 170) inside the left ear on screen measured RGB (181, 180, 176) with the previous lights (directional 1, ambient 0.5 in three.js units). At the new defaults, the same pixel measured RGB (254, 253, 251).
 
+MToon adds emission after lighting, so emissive parts, such as glowing eyes, keep their brightness when you lower Light. In 1280 × 720 browser screenshots at Light 0.2, the left iris of the author's Neromia export with baked emission ([docs/vrm-export.md](vrm-export.md#glowing-eyes)) measured RGB (138, 82, 129), compared with RGB (97, 56, 91) in `test2.vrm`, which has no emission. A cheek pixel measured RGB (83, 81, 78) in both.
+
 ## Camera view
 
 `CameraRig` in `src/lib/camera/camera-rig.ts` owns the camera that the user orbits. The settings store keeps that view as a `CameraFraming` (or `null` for the default), relative to the avatar:
