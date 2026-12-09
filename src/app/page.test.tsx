@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import HomePage from './page'
-import { restoreLighting } from '../lib/lighting'
 import { updateThumbnail } from '../lib/vrm/vrm-storage'
 import type { BackgroundConfig } from '../components/background-settings'
 
@@ -118,36 +117,12 @@ vi.mock('../lib/vrm/vrm-storage', () => ({
   updateThumbnail: vi.fn(() => Promise.resolve()),
 }))
 
-vi.mock('../stores/settings-store', () => ({
-  useSettingsStore: () => ({
-    ...restoreLighting(),
-    smoothing: 0.5,
-    faceTrackingEnabled: true,
-    poseTrackingEnabled: true,
-    handTrackingEnabled: false,
-    setSmoothing: vi.fn(),
-    setFaceTrackingEnabled: vi.fn(),
-    setPoseTrackingEnabled: vi.fn(),
-    setHandTrackingEnabled: vi.fn(),
-    backgroundType: 'solid',
-    backgroundColor: '#1a1a2e',
-    backgroundImageUrl: undefined,
-    setBackgroundType: vi.fn(),
-    setBackgroundColor: vi.fn(),
-    setBackgroundImageUrl: vi.fn(),
-    cameraFraming: null,
-    trackingFps: 30,
-    drawingFps: 60,
-    setTrackingFps: vi.fn(),
-    setDrawingFps: vi.fn(),
-    panelVisible: true,
-    setPanelVisible: vi.fn(),
-    togglePanel: vi.fn(),
-    lastVrmId: null,
-    setLastVrmId: vi.fn(),
-    ...mocks.settings,
-  }),
-}))
+vi.mock(import('../stores/settings-store'), async (importOriginal) => {
+  const { useSettingsStore } = await importOriginal()
+  return { useSettingsStore: Object.assign(
+    () => ({ ...useSettingsStore.getInitialState(), ...mocks.settings }), useSettingsStore,
+  ) }
+})
 
 vi.mock('../stores/tracking-store', () => {
   const state = {

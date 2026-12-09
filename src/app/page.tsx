@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useRef, useState } from 'react'
 import { CameraProvider, useCamera } from '../components/camera-provider'
+import { followControls } from '../lib/camera/follow-controls'
 import { lightingControls } from '../lib/lighting'
 import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
 import { AvatarScene, type AvatarSceneHandle } from '../components/avatar-scene'
@@ -12,7 +13,7 @@ import { TrackingStickfigureOverlay } from '../components/tracking-stickfigure-o
 import { PerformanceOverlay, type RendererInfo } from '../components/performance-overlay'
 import { useVRMLoader } from '../hooks/use-vrm-loader'
 import { useVRMTracking } from '../hooks/use-vrm-tracking'
-import { useSettingsStore } from '../stores/settings-store'
+import { useSettingsStore, type SettingsSlider } from '../stores/settings-store'
 import { useTrackingStore } from '../stores/tracking-store'
 import { checkBrowserSupport, type BrowserSupport } from '../lib/compat/browser-support'
 import { listVRMs, deleteVRM as deleteVRMFromDB, updateThumbnail } from '../lib/vrm/vrm-storage'
@@ -200,6 +201,17 @@ function HomePageContent() {
     }
   }, [setBackgroundType, setBackgroundColor, setBackgroundImageUrl])
 
+  const renderSlider = ({ key, label, min, max, step, unit }: SettingsSlider, disabled = false) => (
+    <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
+      {label}: {settings[key].toFixed(step < 1 ? 2 : 0)}{unit}
+      <input
+        disabled={disabled} type="range" min={min} max={max} step={step} value={settings[key]}
+        onChange={e => settings.setSlider(key, e.target.valueAsNumber)}
+        style={{ display: 'block', width: '100%' }}
+      />
+    </label>
+  )
+
   return (
     <main style={{ height: '100vh', width: '100vw', position: 'relative', overflow: 'hidden' }}>
       <video
@@ -312,22 +324,15 @@ function HomePageContent() {
               <label style={{ display: 'block' }}>
                 <input type="checkbox" disabled={settings.cameraFollow === 'off'} checked={settings.cameraFollow === 'position-and-angle'} onChange={e => settings.setCameraFollow(e.target.checked ? 'position-and-angle' : 'position')} /> Moving camera
               </label>
+              {followControls.map(control => renderSlider(control, control.key === 'angleSmoothing'
+                ? settings.cameraFollow !== 'position-and-angle' : settings.cameraFollow === 'off'))}
               <button onClick={() => follower.recenter()}>Recenter (R)</button>
               <button disabled={!cameraReady} onClick={() => avatarSceneRef.current?.resetView()}>Reset view</button>
             </div>
 
             <div style={{ padding: '1rem', borderBottom: '1px solid #444' }}>
               <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Lighting</h4>
-              {lightingControls.map(({ key, label, min, max, step, unit }) => (
-                <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
-                  {label}: {settings[key].toFixed(step < 1 ? 2 : 0)}{unit}
-                  <input
-                    type="range" min={min} max={max} step={step} value={settings[key]}
-                    onChange={e => settings.setLighting(key, e.target.valueAsNumber)}
-                    style={{ display: 'block', width: '100%' }}
-                  />
-                </label>
-              ))}
+              {lightingControls.map(control => renderSlider(control))}
             </div>
 
             <div style={{ padding: '1rem' }}>

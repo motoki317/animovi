@@ -1,4 +1,6 @@
-import { restoreLighting, type LightingKey } from '../lib/lighting'
+import { followControls } from '../lib/camera/follow-controls'
+import { lightingControls } from '../lib/lighting'
+import { restoreControls } from '../lib/slider-control'
 import { validFraming, type CameraFraming } from '../lib/camera/framing'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -10,8 +12,12 @@ type CameraFollow = (typeof cameraFollowModes)[number]
 
 const DEFAULT_CAMERA_FOLLOW: CameraFollow = 'position'
 
-interface SettingsState extends Record<LightingKey, number> {
-  setLighting: (key: LightingKey, value: number) => void
+const sliderControls = [...lightingControls, ...followControls]
+export type SettingsSlider = typeof sliderControls[number]
+type SliderKey = SettingsSlider['key']
+
+interface SettingsState extends Record<SliderKey, number> {
+  setSlider: (key: SliderKey, value: number) => void
 
   smoothing: number
   faceTrackingEnabled: boolean
@@ -57,8 +63,8 @@ interface SettingsState extends Record<LightingKey, number> {
 export const useSettingsStore = create<SettingsState>()(
   persist<SettingsState, [], [], Partial<SettingsState>>(
     (set) => ({
-      ...restoreLighting(),
-      setLighting: (key, value) => set({ [key]: value }),
+      ...restoreControls(sliderControls),
+      setSlider: (key, value) => set({ [key]: value }),
 
       smoothing: 0.5,
       faceTrackingEnabled: true,
@@ -116,7 +122,7 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...current,
           ...saved,
-          ...restoreLighting(saved),
+          ...restoreControls(sliderControls, saved),
           cameraFollow: saved?.cameraFollow && cameraFollowModes.includes(saved.cameraFollow)
             ? saved.cameraFollow : DEFAULT_CAMERA_FOLLOW,
           cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,

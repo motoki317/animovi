@@ -176,8 +176,9 @@ export function AvatarScene({
       // Damping needs an update on every frame.
       rig.update()
       const now = performance.now()
-      const mode = useSettingsStore.getState().cameraFollow
-      const state = followRef.current.follower?.update(now, deltaTime, mode === 'position-and-angle')
+      const settings = useSettingsStore.getState()
+      const mode = settings.cameraFollow
+      const state = followRef.current.follower?.update(now, deltaTime, mode === 'position-and-angle', settings)
       const follow = mode === 'off' ? BASE_VIEW : state ?? BASE_VIEW
       const { camera, C } = rig.compose(follow)
       followRef.current.onFollow?.(follow, camera.position)
