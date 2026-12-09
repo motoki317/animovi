@@ -56,10 +56,13 @@ describe('SettingsPanel', () => {
     expect(screen.getByTestId('import-vrm-button')).toBeDefined()
   })
 
-  it('shows the loaded avatar’s bound routes in the Avatar section', () => {
+  it.each([true, false])('shows smiling blink in the Avatar section only when bound (%s)', (smilingBlink) => {
     render(<SettingsPanel {...defaultProps} onVRMImport={vi.fn()}
-      capabilities={{ perfectSync: 14, presetBlink: true, presetMouth: false, gaze: 'bone' }} />)
-    expect(screen.getByText('Perfect Sync 14 · preset blink · bone gaze')).toBeVisible()
+      capabilities={{ perfectSync: 14, presetBlink: true, presetMouth: true, smilingBlink, gaze: 'bone' }} />)
+    const expected = smilingBlink
+      ? 'Perfect Sync 14 · preset blink · preset mouth · smiling blink · bone gaze'
+      : 'Perfect Sync 14 · preset blink · preset mouth · bone gaze'
+    expect(screen.getByText(expected)).toBeVisible()
   })
 
   it('should not show import VRM button when onVRMImport not provided', () => {

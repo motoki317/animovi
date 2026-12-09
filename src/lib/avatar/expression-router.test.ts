@@ -73,7 +73,7 @@ it('keeps preset blinks alongside EyeWideLeft and leaves blocking emotions alone
   expect(m.weight('EyeWideLeft')).toBe(0.7)
   expect(m.weight('blinkLeft')).toBe(0)
   expect(m.weight('blinkRight')).toBe(1)
-  expect(m.router.capabilities).toMatchObject({ perfectSync: 1, presetBlink: true, gaze: 'none' })
+  expect(m.router.capabilities).toMatchObject({ perfectSync: 1, presetBlink: true, smilingBlink: false, gaze: 'none' })
 })
 
 it('routes each eye independently and dampens squint by corrected blink', () => {
@@ -191,4 +191,35 @@ it('uses the combined preset only for the side without its own route', () => {
   expect([m.weight('eyeBlinkLeft'), m.weight('blink')]).toEqual([1, 0])
   m.apply({ eyeBlinkLeft: 0, eyeBlinkRight: 1 })
   expect([m.weight('eyeBlinkLeft'), m.weight('blink')]).toEqual([0, 0.5])
+})
+
+it.each([
+  [0.9, 0.8, 1],
+  [0.05, 0.02, 0],
+  [0.7, 0.2, 0.5],
+])('splits both closed lids by the mean smile (%s, %s)', (mouthSmileLeft, mouthSmileRight, joy) => {
+  const m = model(['EyeBlinkLeft', 'blinkRight', 'BlendShape.EYEBLINKSMILELEFT', 'EyeBlinkSmileRight'])
+  m.apply({ eyeBlinkLeft: 0.7, eyeBlinkRight: 0.8, mouthSmileLeft, mouthSmileRight })
+  for (const name of ['BlendShape.EYEBLINKSMILELEFT', 'EyeBlinkSmileRight']) expect(m.weight(name)).toBeCloseTo(joy)
+  for (const name of ['EyeBlinkLeft', 'blinkRight']) expect(m.weight(name)).toBeCloseTo(1 - joy)
+  expect(m.router.capabilities).toMatchObject({ smilingBlink: true, perfectSync: 1, presetBlink: true })
+  m.router.update(null)
+  m.vrm.update(0)
+  expect(m.weight('BlendShape.EYEBLINKSMILELEFT') + m.weight('EyeBlinkSmileRight')).toBe(0)
+})
+
+it('keeps the combined blink intact when a smiling lid has no per-eye blink route', () => {
+  const m = model(['blink', 'EyeBlinkSmileRight'])
+  m.apply({ eyeBlinkLeft: 1, eyeBlinkRight: 1, mouthSmileLeft: 1, mouthSmileRight: 1 })
+  expect([m.weight('blink'), m.weight('EyeBlinkSmileRight'), m.router.capabilities.smilingBlink]).toEqual([1, 0, false])
+})
+
+it('splits only the per-eye route and suppresses squint by the full closure', () => {
+  const m = model(['EyeBlinkSmileRight', 'blinkRight', 'eyeSquintRight', 'blink', 'EyeBlinkSmileLeft'])
+  m.apply({ eyeBlinkLeft: 1, eyeBlinkRight: 0.4, eyeSquintRight: 0.8, mouthSmileLeft: 1, mouthSmileRight: 1 })
+  expect(m.weight('EyeBlinkSmileRight')).toBeCloseTo(0.5)
+  expect(m.weight('blink')).toBe(0.5)
+  expect(m.weight('EyeBlinkSmileLeft')).toBe(0)
+  expect(m.weight('eyeSquintRight')).toBeCloseTo(0.4)
+  expect(m.router.capabilities.smilingBlink).toBe(true)
 })

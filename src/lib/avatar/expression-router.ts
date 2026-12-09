@@ -16,6 +16,12 @@ function blink(raw: number | undefined) {
     : MathUtils.clamp(MathUtils.inverseLerp(blinkRange.open, blinkRange.closed, raw), 0, 1)
 }
 
+function joy(face: Face) {
+  // Mouth smile separates laughs from neutral blinks; eye squint is high in both.
+  const mean = ((face.blendshapes.mouthSmileLeft ?? 0) + (face.blendshapes.mouthSmileRight ?? 0)) / 2
+  return MathUtils.clamp(MathUtils.inverseLerp(0.3, 0.6, mean), 0, 1)
+}
+
 const sides = ['Left', 'Right'] as const
 const channels = [
   'browInnerUp',
@@ -53,7 +59,7 @@ const channels = [
   ].flatMap((stem) => sides.map((side) => stem + side)),
 ]
 
-type RouteKind = 'custom' | 'customGaze' | 'presetBlink' | 'presetVowel' | 'presetGaze'
+type RouteKind = 'custom' | 'customGaze' | 'smilingBlink' | 'presetBlink' | 'presetVowel' | 'presetGaze'
 
 interface Route {
   expression: VRMExpression
@@ -97,20 +103,32 @@ export class ExpressionRouter {
       const eyeLook = channel.startsWith('eyeLook')
       if (eyeLook && applier) continue
       const leftSide = channel.endsWith('Left')
+      const match = custom.get(channel.toLowerCase())
+      if (channel.startsWith('eyeBlink')) {
+        const target = match ?? preset(leftSide ? 'blinkLeft' : 'blinkRight')
+        if (!target) {
+          combinedSides.add(channel)
+          continue
+        }
+        const smile = custom.get(leftSide ? 'eyeblinksmileleft' : 'eyeblinksmileright')
+        add(target, match ? 'custom' : 'presetBlink', (f, l, r) => {
+          const b = leftSide ? l : r
+          return smile && b !== undefined ? b * (1 - joy(f)) : b
+        })
+        if (smile) add(smile, 'smilingBlink', (f, l, r) => {
+          const b = leftSide ? l : r
+          return b === undefined ? undefined : b * joy(f)
+        })
+        continue
+      }
       let read: Route['read'] = (f) => f.blendshapes[channel]
-      if (channel.startsWith('eyeBlink')) read = (_, l, r) => (leftSide ? l : r)
       if (channel.startsWith('eyeSquint'))
         read = (f, l, r) => {
           const raw = f.blendshapes[channel]
           return raw === undefined ? undefined : raw * (1 - ((leftSide ? l : r) ?? 0))
         }
-      const match = custom.get(channel.toLowerCase())
       if (match) {
         add(match, eyeLook ? 'customGaze' : 'custom', read)
-      } else if (channel.startsWith('eyeBlink')) {
-        const side = preset(leftSide ? 'blinkLeft' : 'blinkRight')
-        if (side) add(side, 'presetBlink', read)
-        else combinedSides.add(channel)
       } else {
         const vowel = { jawOpen: 'aa', mouthPucker: 'ou', mouthFunnel: 'oh' }[channel]
         const target = vowel && preset(vowel)
@@ -147,6 +165,7 @@ export class ExpressionRouter {
       perfectSync: kinds.filter((k) => k === 'custom' || k === 'customGaze').length,
       presetBlink: kinds.includes('presetBlink'),
       presetMouth: kinds.includes('presetVowel'),
+      smilingBlink: kinds.includes('smilingBlink'),
       gaze: this.eyes.length
         ? 'bone'
         : kinds.includes('presetGaze')
