@@ -77,6 +77,7 @@ export function SettingsPanel({
             `Perfect Sync ${capabilities.perfectSync}`,
             capabilities.presetBlink && 'preset blink',
             capabilities.presetMouth && 'preset mouth',
+            capabilities.smilingBlink && 'smiling blink',
             capabilities.gaze === 'none' ? 'no gaze' : `${capabilities.gaze} gaze`,
           ].filter(Boolean).join(' · ')}</p>}
           <input
