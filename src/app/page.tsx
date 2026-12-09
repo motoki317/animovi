@@ -200,6 +200,17 @@ function HomePageContent() {
     }
   }, [setBackgroundType, setBackgroundColor, setBackgroundImageUrl])
 
+  const renderSlider = ({ key, label, min, max, step, unit }: typeof lightingControls[number]) => (
+    <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
+      {label}: {settings[key].toFixed(step < 1 ? 2 : 0)}{unit}
+      <input
+        type="range" min={min} max={max} step={step} value={settings[key]}
+        onChange={e => settings.setSlider(key, e.target.valueAsNumber)}
+        style={{ display: 'block', width: '100%' }}
+      />
+    </label>
+  )
+
   return (
     <main style={{ height: '100vh', width: '100vw', position: 'relative', overflow: 'hidden' }}>
       <video
@@ -318,16 +329,7 @@ function HomePageContent() {
 
             <div style={{ padding: '1rem', borderBottom: '1px solid #444' }}>
               <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Lighting</h4>
-              {lightingControls.map(({ key, label, min, max, step, unit }) => (
-                <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
-                  {label}: {settings[key].toFixed(step < 1 ? 2 : 0)}{unit}
-                  <input
-                    type="range" min={min} max={max} step={step} value={settings[key]}
-                    onChange={e => settings.setLighting(key, e.target.valueAsNumber)}
-                    style={{ display: 'block', width: '100%' }}
-                  />
-                </label>
-              ))}
+              {lightingControls.map(control => renderSlider(control))}
             </div>
 
             <div style={{ padding: '1rem' }}>
