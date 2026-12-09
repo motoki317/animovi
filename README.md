@@ -15,12 +15,13 @@ animovi is a VTubing app that runs in your browser. It tracks your face, upper b
 2. In the settings panel, click **Import VRM** and choose a `.vrm` or `.glb` file. animovi remembers the avatar for your next visit.
 3. Move, blink, and talk. Press H to hide the settings panel.
 
-To use a VRChat avatar, export it to VRM first, as [Export a VRChat avatar](docs/vrm-export.md) describes.
+To use a VRChat avatar, export it to VRM first, as [Export a VRChat avatar](docs/vrm-export.md) describes. If the avatar has face-tracking blendshapes, add Perfect Sync expressions before you export it, as [Perfect Sync avatars](docs/perfect-sync.md) describes.
 
 ## Docs
 
 - [User guide](docs/user-guide.md): every setting and keyboard shortcut.
 - [Export a VRChat avatar](docs/vrm-export.md): turn a VRChat avatar into a VRM for animovi.
+- [Perfect Sync avatars](docs/perfect-sync.md): add Perfect Sync expressions to a VRChat avatar.
 - [Development](docs/development.md): run animovi yourself, run the tests, and see how it works.
 
 animovi uses the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) credits the projects behind it.

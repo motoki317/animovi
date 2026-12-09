@@ -8,9 +8,9 @@ Click **Import VRM** in the settings panel and choose a `.vrm` or `.glb` file. a
 
 animovi keeps up to 10 avatars in your browser and loads the last-used one on startup. Click a thumbnail to switch avatars, and click its **X** to delete it. When you import an 11th avatar, animovi deletes the one you used least recently.
 
-Under **Avatar**, a line shows how animovi drives the loaded avatar's face, for example "Perfect Sync 14 · bone gaze":
+Under **Avatar**, a line shows how animovi drives the loaded avatar's face, for example "Perfect Sync 16 · bone gaze":
 
-- **Perfect Sync N**: the avatar has N expressions named after the camera's face movements, such as `EyeBlinkLeft` or `JawOpen`, and animovi drives each one.
+- **Perfect Sync N**: the avatar has N expressions named after the camera's face movements, such as `EyeBlinkLeft` or `JawOpen`, and animovi drives each one. To add these expressions to a VRChat avatar, see [Perfect Sync avatars](perfect-sync.md).
 - **preset blink** and **preset mouth**: for movements without a Perfect Sync expression, animovi uses the avatar's standard blink expressions and its `aa`, `ou`, and `oh` mouth expressions.
 - **bone gaze**: the eyes follow your gaze by rotating the eye bones.
 

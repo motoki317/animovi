@@ -1,6 +1,40 @@
 # Perfect Sync avatars
 
-animovi drives a VRM custom expression with each MediaPipe face blendshape score of the same name. This page explains what the VRM needs and how the author exported one from a VRChat avatar (Lesser Mokuri) with NDMF VRM Exporter.
+animovi drives a VRM custom expression with each MediaPipe face blendshape score of the same name. If your VRChat avatar has face-tracking blendshapes, the **animovi Perfect Sync** Unity package adds these expressions before you export the VRM.
+
+## Add the expressions in Unity
+
+1. In VCC (VRChat Creator Companion), open **Settings → Packages → Add Repository** and add `https://animovi.ns.toki317.dev/vpm.json`. Then add **animovi Perfect Sync** to the avatar's project. The package requires NDMF VRM Exporter 1.5.0 or a later 1.x version.
+2. On the avatar root, open the **⋮** menu of the **VRM Export Description** component and choose **Add Perfect Sync Expressions…**.
+
+   ![The VRM Export Description menu with Add Perfect Sync Expressions…](images/perfect-sync-menu.png)
+
+3. Review the 52 ARKit expression names and their matched blendshapes in the window. Uncheck any row you do not want, then press **Add N Expressions**.
+
+   ![The review window for an avatar with face tracking: 47 to add, 5 not found](images/perfect-sync-window.png)
+
+4. Export the VRM as [Export a VRChat avatar](vrm-export.md) describes. After you import it into animovi, the Avatar block of the settings panel shows "Perfect Sync" and the number of expressions that animovi drives.
+
+The window matches each expression by its ARKit name, such as `JawOpen`, or by the name that VRCFaceTracking modules use, such as `EyeClosedLeft` for `EyeBlinkLeft`. Case does not matter. A greyed row shows why the window skips that expression. When the avatar has only a combined `MouthPress` or `NoseSneer`, the left and right expressions share an animation clip saved in `Assets/Perfect Sync/` at 50% weight.
+
+### Change what was added
+
+The added rows are ordinary Custom expressions on the **VRM Export Description** component. Edit them there:
+
+![Custom expressions after adding](images/perfect-sync-custom.png)
+
+- To use a different blendshape, choose it in the row.
+- To drop an expression, delete its row.
+- To add expressions after you add a face-tracking module, run **Add Perfect Sync Expressions…** again. The window adds only the expressions that are still missing, so uncheck any rows you previously deleted if you do not want them back.
+
+## Avatars without face-tracking blendshapes
+
+If the avatar's blendshapes use other names, the window finds nothing to add. Map the expressions by hand in the same Custom list. For example, Lesser Mokuri uses Japanese blendshape names and has 16 hand-made expressions.
+
+1. **Map each ARKit name to one or more blendshapes** with a weight from 0 to 100. Before you add a blendshape, check whether it moves any of the same vertices as another mapped blendshape ([Lesser Mokuri's smile](architecture.md#perfect-sync-export)).
+2. **Add one Custom expression per ARKit name.** Set Expression Name to the ARKit name. For one blendshape at 100, set Base Type to BlendShape and choose the blendshape. Otherwise, create an AnimationClip with one key at time 0 for each blendshape at its target weight, set Base Type to AnimationClip, and assign the clip. NDMF VRM Exporter reads only keys at time 0 or earlier.
+
+Lesser Mokuri's clips live in `Assets/AnimoviPerfectSync/` of the author's Unity project rather than in this repository, because that project contains the avatar's assets.
 
 ## What the VRM needs
 
@@ -11,14 +45,4 @@ For animovi to drive a custom expression, the expression must have both:
 
 animovi routes each channel separately, so a partial set works. When a channel has no custom expression, animovi falls back to the `blinkLeft` and `blinkRight` presets (or `blink`) for blinks, and to `aa`, `ou`, and `oh` for the mouth. Other channels, such as brows, have no preset fallback. animovi never drives emotion presets such as `happy`. When the VRM has a lookAt setup, animovi drives gaze from the iris landmarks and ignores `eyeLook*` custom expressions.
 
-After you import the VRM, the Avatar block of the settings panel shows the result, for example "Perfect Sync 14 · bone gaze". The number counts the custom expressions that animovi drives. To try channels that your camera footage does not exercise, see [Face channels the clips do not show](browser-testing.md#face-channels-the-clips-do-not-show).
-
-## Adding the expressions with NDMF VRM Exporter
-
-The author adds Lesser Mokuri's Perfect Sync expressions in the Custom expression list of NDMF VRM Exporter's VRM Export Description component. For the rest of the export setup, see [docs/vrm-export.md](vrm-export.md).
-
-1. **Map ARKit names to the avatar's blend shapes.** Map each ARKit name to one or more blend shapes with a weight from 0 to 100. Before adding a blend shape, check whether it moves any of the same vertices as another mapped blend shape. Because of a vertex overlap, [the Lesser Mokuri export](architecture.md#perfect-sync-export) omits `MouthSmileLeft` and `MouthSmileRight`.
-2. **Make one AnimationClip per expression.** Give each clip one key at time 0 for each blend shape, with the weight as its value. NDMF VRM Exporter reads only keys at time 0 or earlier, and it finds each blend shape by name anywhere in the avatar.
-3. **Add one Custom expression per clip.** Set Expression Name to the ARKit name, set Base Type to AnimationClip, and assign the clip. Leave the preset and Binary Transition options off, and set the blink, look-at, and mouth overrides to None.
-
-Lesser Mokuri's 14 clips live in `Assets/AnimoviPerfectSync/` of the author's Unity project rather than in this repository, because that project contains the avatar's assets.
+To try channels that your camera footage does not exercise, see [Face channels the clips do not show](browser-testing.md#face-channels-the-clips-do-not-show).
