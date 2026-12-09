@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { createElement, useEffect } from 'react'
 import { render, renderHook, act } from '@testing-library/react'
 import { BufferGeometry, Group, Mesh, Texture } from 'three'
-import { MToonMaterial, VRMUtils, type VRM } from '@pixiv/three-vrm'
+import { MToonMaterial, VRMExpressionManager, VRMUtils, type VRM } from '@pixiv/three-vrm'
 import { useVRMLoader, type UseVRMLoaderResult } from './use-vrm-loader'
+import { ExpressionRouter } from '../lib/avatar/expression-router'
 import type { StoredVRM } from '../lib/vrm/vrm-storage'
 
 const createMockVRM = () => ({
@@ -101,6 +102,25 @@ describe('useVRMLoader', () => {
     expect(URL.createObjectURL).toHaveBeenCalled()
     expect(result.current.vrm).toBe(mockVRM)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(mockObjectURL)
+  })
+
+  it('leaves unbound wink morphs alone when tracking a blink', async () => {
+    const mesh = new Mesh()
+    mesh.morphTargetDictionary = { ウィンク: 0, ウィンク右: 1 }
+    mesh.morphTargetInfluences = [0, 0]
+    const expressionManager = new VRMExpressionManager()
+    const vrm = { scene: new Group().add(mesh), expressionManager, meta: { metaVersion: '1' } }
+    mockGLTFLoad.mockImplementation((_url, onLoad) => onLoad({ userData: { vrm } }))
+    const { result } = renderHook(() => useVRMLoader())
+    await act(async () => {
+      await result.current.loadFromFile(vrmFile())
+    })
+
+    const router = new ExpressionRouter(result.current.vrm!)
+    router.update({ blendshapes: { eyeBlinkLeft: 1, eyeBlinkRight: 1 }, gaze: { x: 0, y: 0 } })
+    expressionManager.update()
+    expect.soft(router.capabilities.presetBlink).toBe(false)
+    expect(mesh.morphTargetInfluences).toEqual([0, 0])
   })
 
   it('should report loading progress (0-100%)', async () => {
