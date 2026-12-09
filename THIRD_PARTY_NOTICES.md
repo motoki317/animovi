@@ -9,3 +9,4 @@ animovi builds on these projects:
 - [Three.js](https://github.com/mrdoob/three.js) (MIT): quaternion-to-Euler math reference
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache-2.0): face, pose, and hand landmark detection
 - [@pixiv/three-vrm](https://github.com/pixiv/three-vrm) (MIT): VRM loading and rendering
+- [VRCFaceTracking ARKit comparison](https://docs.vrcft.io/docs/tutorial-avatars/tutorial-avatars-extras/compatibility/arkit): the Unity add-on uses its ARKit–Unified Expressions correspondences. Target spellings follow [UnifiedExpressions.cs](https://github.com/benaclejames/VRCFaceTracking/blob/master/VRCFaceTracking.Core/Params/Expressions/UnifiedExpressions.cs) (Apache-2.0).

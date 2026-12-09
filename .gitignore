@@ -26,6 +26,7 @@ coverage/
 *.swp
 *.swo
 *~
+!/unity/*/Tests~/
 
 # OS
 .DS_Store
