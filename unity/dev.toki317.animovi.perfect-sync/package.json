@@ -1,0 +1,15 @@
+{
+  "name": "dev.toki317.animovi.perfect-sync",
+  "displayName": "animovi Perfect Sync",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "license": "MIT",
+  "description": "Review matching blendshapes and add Perfect Sync expressions to NDMF VRM Exporter.",
+  "vpmDependencies": {
+    "com.github.hkrn.ndmf-vrm-exporter": ">=1.5.0 <2.0.0"
+  },
+  "author": {
+    "name": "motoki317",
+    "url": "https://github.com/motoki317"
+  }
+}

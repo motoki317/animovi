@@ -34,6 +34,21 @@ Write a failing test before you change behavior. Unit tests sit next to their so
 
 To check the app in a browser without a camera, see [Browser testing](browser-testing.md). [Architecture](architecture.md) records the library choices, the left-right convention, and performance measurements.
 
+## Unity package
+
+The Unity package `unity/dev.toki317.animovi.perfect-sync` adds the **Add Perfect Sync Expressions…** menu item that [Perfect Sync avatars](perfect-sync.md) describes.
+
+Run `dotnet test unity/dev.toki317.animovi.perfect-sync/Tests~` with the .NET 10 SDK, or `nix run nixpkgs#dotnet-sdk_10 -- test unity/dev.toki317.animovi.perfect-sync/Tests~` with Nix. These tests compile the same matching code as Unity without starting the editor. The Perfect Sync checks workflow runs these tests and the listing checks on pushes and pull requests that change `unity/**`, `public/vpm.json`, `scripts/check-vpm*.mjs`, or `.github/workflows/perfect-sync*.yml`.
+
+To test the package in Unity, install it in a Unity 2022.3 avatar project that has NDMF VRM Exporter. Add `dev.toki317.animovi.perfect-sync` to `testables` in `Packages/manifest.json`, then run `Animovi.PerfectSync.Editor.Tests` in the EditMode tab of the Test Runner.
+
+To release a version:
+
+1. Raise `version` in `unity/dev.toki317.animovi.perfect-sync/package.json`. Add the same manifest under `packages["dev.toki317.animovi.perfect-sync"].versions[<version>]` in `public/vpm.json` with `url` set to `https://github.com/motoki317/animovi/releases/download/perfect-sync-v<version>/dev.toki317.animovi.perfect-sync-<version>.zip`. Run `node scripts/check-vpm.mjs` to verify that `public/vpm.json` matches `package.json` and has valid release zip URLs.
+2. Merge the change, then tag the merged commit `perfect-sync-v<version>` and push the tag. The Publish Perfect Sync workflow packages the directory without `Tests~` and attaches `dev.toki317.animovi.perfect-sync-<version>.zip` to a GitHub release named `perfect-sync-v<version>`. VCC reads the listing from https://animovi.ns.toki317.dev/vpm.json.
+
+Never replace a released zip. Ship every change as a new version, because VCC may keep a cached copy of a version it has already downloaded.
+
 ## How it works
 
 ```

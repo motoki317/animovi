@@ -1,0 +1,1 @@
+{"name":"Animovi.PerfectSync.Editor.Tests","references":["Animovi.PerfectSync.Editor","Animovi.PerfectSync.Core","NDMFVRMExporter"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}

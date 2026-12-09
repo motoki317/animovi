@@ -1,0 +1,24 @@
+name: Publish Perfect Sync
+on:
+  push:
+    tags: ['perfect-sync-v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check listing and package tagged sources
+        run: |
+          asset=$(node scripts/check-vpm.mjs "$GITHUB_REF_NAME")
+          git archive --format=zip -o "$asset" HEAD:unity/dev.toki317.animovi.perfect-sync -- . ':(exclude)Tests~'
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+        id: package
+      - name: Create release with package asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ steps.package.outputs.asset }}
+        run: gh release create "$GITHUB_REF_NAME" "$ASSET" --verify-tag --title "$GITHUB_REF_NAME" --notes "animovi Perfect Sync for VCC."

@@ -1,0 +1,71 @@
+using System;
+using System.Linq;
+using com.github.hkrn;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Animovi.PerfectSync.Tests
+{
+    public class ExportTests
+    {
+        [Test]
+        public void ApplyAppendsEditableEntriesWithoutChangingPresetsAndSupportsUndo()
+        {
+            var avatar = new GameObject("Avatar");
+            var mesh = new Mesh { vertices = new[] { Vector3.zero } };
+            var inherited = new AnimationClip { name = "blendShape.JawOpen" };
+            var folder = "Assets/PerfectSyncTest-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                var component = avatar.AddComponent<NdmfVrmExporterComponent>();
+                var body = new GameObject("Face");
+                body.transform.SetParent(avatar.transform);
+                var renderer = body.AddComponent<SkinnedMeshRenderer>();
+                renderer.sharedMesh = mesh;
+                foreach (var shape in new[] { "JawOpen", "EyeClosedLeft", "TongueOut", "NoseSneer" })
+                    mesh.AddBlendShapeFrame(shape, 100, new[] { Vector3.up }, null, null);
+                using var so = new SerializedObject(component);
+                var list = so.FindProperty("expressionCustomBlendShapes");
+                list.arraySize = 1;
+                var first = list.GetArrayElementAtIndex(0);
+                first.FindPropertyRelative("baseType").intValue = 1;
+                first.FindPropertyRelative("blendShapeAnimationClip").objectReferenceValue = inherited;
+                first.FindPropertyRelative("isBinary").boolValue = true;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var original = EditorJsonUtility.ToJson(component);
+                var rows = CustomExpressions.Plan(component);
+                Assert.That(rows.Single(r => r.Channel == "JawOpen").Status, Is.EqualTo(State.AlreadySet));
+                rows.Single(r => r.Channel == "TongueOut").Selected = false;
+                CustomExpressions.Apply(component, rows, folder);
+                so.Update();
+                Assert.That(list.arraySize, Is.EqualTo(4));
+                var eye = list.GetArrayElementAtIndex(1);
+                Assert.That(eye.FindPropertyRelative("skinnedMeshRenderer").objectReferenceValue, Is.EqualTo(renderer));
+                Assert.That(eye.FindPropertyRelative("blendShapeName").stringValue, Is.EqualTo("EyeClosedLeft"));
+                Assert.That(eye.FindPropertyRelative("isBinary").boolValue, Is.False);
+                Assert.That(so.FindProperty("expressionPresetBlinkLeftBlendShape.blendShapeName").stringValue, Is.Empty);
+                AnimationClip Clip(int i) => (AnimationClip)list.GetArrayElementAtIndex(i).FindPropertyRelative("blendShapeAnimationClip").objectReferenceValue;
+                var clip = Clip(2);
+                Assert.That(Clip(3), Is.EqualTo(clip));
+                Assert.That(AssetDatabase.GetAssetPath(clip), Is.EqualTo(folder + "/NoseSneer 50%.anim"));
+                var binding = AnimationUtility.GetCurveBindings(clip).Single();
+                Assert.That(binding.path, Is.EqualTo("Face"));
+                Assert.That(binding.propertyName, Is.EqualTo("blendShape.NoseSneer"));
+                Assert.That(AnimationUtility.GetEditorCurve(clip, binding).Evaluate(0), Is.EqualTo(50));
+                Assert.That(CustomExpressions.Plan(component).Single(r => r.Selected).Channel, Is.EqualTo("TongueOut"));
+                Undo.FlushUndoRecordObjects();
+                Undo.PerformUndo();
+                Assert.That(EditorJsonUtility.ToJson(component), Is.EqualTo(original));
+            }
+            finally
+            {
+                Object.DestroyImmediate(avatar);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(inherited);
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+    }
+}
