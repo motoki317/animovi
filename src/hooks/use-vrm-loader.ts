@@ -3,7 +3,6 @@ import type { VRM } from '@pixiv/three-vrm'
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { saveVRM, loadVRM as loadVRMFromDB, updateLastUsed } from '../lib/vrm/vrm-storage'
-import { ensureEyelidExpressions } from '../lib/vrm/ensure-eye-expressions'
 
 export interface UseVRMLoaderResult {
   /** Disposed when a new VRM replaces it or when the hook unmounts. */
@@ -76,10 +75,6 @@ export function useVRMLoader(): UseVRMLoaderResult {
               reject(noVrmError)
               return
             }
-
-            // Fill in blink expressions for MMD-imported VRMs that ship eyelid
-            // morphs but never bind them to the preset expressions.
-            ensureEyelidExpressions(loadedVrm)
 
             setVrm(loadedVrm)
 

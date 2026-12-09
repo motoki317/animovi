@@ -14,10 +14,9 @@ import {
   type VRMHumanBones,
 } from '@pixiv/three-vrm'
 import { loadFixture } from '../test-utils/tracking-fixture'
-import { ensureEyelidExpressions } from '../vrm/ensure-eye-expressions'
 import { ExpressionRouter } from './expression-router'
 
-function model(names: string[], gaze?: 'bone' | 'preset', synthesize = false, version: '0' | '1' = '1') {
+function model(names: string[], gaze?: 'bone' | 'preset', version: '0' | '1' = '1') {
   const scene = new Group()
   const bones = Object.fromEntries(
     [...Object.values(VRMRequiredHumanBoneName), 'leftEye', 'rightEye'].map((name) => {
@@ -30,7 +29,6 @@ function model(names: string[], gaze?: 'bone' | 'preset', synthesize = false, ve
   const manager = new VRMExpressionManager()
   const mesh = new Mesh()
   scene.add(mesh)
-  mesh.morphTargetDictionary = {}
   mesh.morphTargetInfluences = names.map(() => 0)
   names.forEach((name, index) => {
     const expression = new VRMExpression(name)
@@ -53,7 +51,6 @@ function model(names: string[], gaze?: 'bone' | 'preset', synthesize = false, ve
     lookAt,
     meta: { metaVersion: version, name: '', authors: [], licenseUrl: '' },
   })
-  if (synthesize) ensureEyelidExpressions(vrm)
   const router = new ExpressionRouter(vrm)
   function apply(blendshapes: Record<string, number>, x = 0, y = 0) {
     router.update({ blendshapes, gaze: { x, y } })
@@ -89,14 +86,10 @@ it('routes each eye independently and dampens squint by corrected blink', () => 
   expect(m.weight('blink')).toBe(0)
 })
 
-it.each([false, true])('averages blink once, including synthesized sides: %s', (synthesized) => {
-  const m = model(['blink'], undefined, synthesized)
+it('averages the eyes when only the combined blink preset exists', () => {
+  const m = model(['blink'])
   m.apply({ eyeBlinkLeft: 0.8, eyeBlinkRight: 0.1 })
   expect(m.weight('blink')).toBe(0.5)
-  if (synthesized) {
-    expect(m.manager.getValue('blinkLeft')).toBe(1)
-    expect(m.manager.getValue('blink')).toBe(0)
-  }
   m.apply({ eyeBlinkLeft: 0.8, eyeBlinkRight: 0.8 })
   expect(m.weight('blink')).toBe(1)
 })
@@ -132,7 +125,7 @@ it('passes custom mouth scores unchanged and releases only previously driven exp
 it.each(['0', '1'] as const)(
   'writes bone gaze with the VRM %s pitch sign instead of eyeLook customs',
   (version) => {
-    const m = model(['eyeLookUpLeft'], 'bone', false, version)
+    const m = model(['eyeLookUpLeft'], 'bone', version)
     m.apply({ eyeLookUpLeft: 1 }, 0.6, 0.3)
     m.apply({ eyeLookUpLeft: 1 }, 0.6, 0.3)
     for (const side of ['leftEye', 'rightEye'] as const) {
