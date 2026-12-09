@@ -3,6 +3,7 @@ import { timeAlpha, lerpScalar } from '../math/exponential-smoother'
 import { estimators } from '../estimation'
 import type { PlacementEstimator, PlacementSample } from '../estimation/placement'
 import type { ViewpointEstimator, ViewSample } from '../estimation/viewpoint'
+import type { FollowSmoothing } from './follow-controls'
 
 export interface FollowState {
   k: number
@@ -140,12 +141,12 @@ export class ViewpointFollower {
     }
   }
 
-  update(now: number, dt: number, moving = false): Readonly<FollowState> {
-    const p = this.positionLoss.alpha(now, dt, 0.15)
+  update(now: number, dt: number, moving: boolean, smoothing: FollowSmoothing): Readonly<FollowState> {
+    const p = this.positionLoss.alpha(now, dt, smoothing.positionSmoothing)
     const position = this.positionLoss.strength === 1 ? this.target : BASE_VIEW
     for (const key of ['k', 'x', 'y'] as const)
       this.state[key] = lerpScalar(this.state[key], position[key], p)
-    const a = this.angleLoss.alpha(now, dt, 0.4)
+    const a = this.angleLoss.alpha(now, dt, smoothing.angleSmoothing)
     const angle = this.angleLoss.strength === 1 ? this.target : BASE_VIEW
     for (const key of ['azimuth', 'elevation'] as const)
       this.state[key] = moving ? lerpScalar(this.state[key], angle[key], a) : 0

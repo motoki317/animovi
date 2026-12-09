@@ -1,3 +1,4 @@
+import { followControls } from '../lib/camera/follow-controls'
 import { lightingControls } from '../lib/lighting'
 import { restoreControls } from '../lib/slider-control'
 import { validFraming, type CameraFraming } from '../lib/camera/framing'
@@ -11,8 +12,9 @@ type CameraFollow = (typeof cameraFollowModes)[number]
 
 const DEFAULT_CAMERA_FOLLOW: CameraFollow = 'position'
 
-export const sliderControls = lightingControls
-type SliderKey = typeof sliderControls[number]['key']
+const sliderControls = [...lightingControls, ...followControls]
+export type SettingsSlider = typeof sliderControls[number]
+type SliderKey = SettingsSlider['key']
 
 interface SettingsState extends Record<SliderKey, number> {
   setSlider: (key: SliderKey, value: number) => void

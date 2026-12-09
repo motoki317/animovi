@@ -26,12 +26,23 @@ test.describe('Animovi E2E', () => {
     await expect(page.locator('output')).toContainText('az 0.0° · el 0.0° · confidence 0.00')
     const moving = page.getByLabel('Moving camera')
     await expect(moving).not.toBeChecked()
+    const position = page.getByRole('slider', { name: /^Position smoothing:/ })
+    const angle = page.getByRole('slider', { name: /^Angle smoothing:/ })
+    await expect(position).toHaveAccessibleName('Position smoothing: 0.30 s')
+    await expect(angle).toHaveAccessibleName('Angle smoothing: 0.80 s')
+    await expect(angle).toBeDisabled()
+    await position.press('Home')
     await moving.check()
+    await angle.press('End')
     await page.reload()
+    await expect(position).toHaveValue('0')
+    await expect(angle).toHaveValue('2')
     await expect(moving).toBeChecked()
     await page.getByLabel('Tracking debug (D)').check()
     await toggle.uncheck()
     await expect(moving).toBeDisabled()
+    await expect(position).toBeDisabled()
+    await expect(angle).toBeDisabled()
     await expect(page.locator('output')).toContainText('Follow: off')
     await page.reload()
     await expect(toggle).not.toBeChecked()
@@ -44,7 +55,7 @@ test.describe('Animovi E2E', () => {
 
     await page.locator('#smoothing').fill('0.8')
 
-    await expect(page.getByText('Smoothing: 0.80')).toBeVisible()
+    await expect(page.getByText('Smoothing: 0.80', { exact: true })).toBeVisible()
   })
 
   test('should toggle tracking checkboxes', async ({ page }) => {

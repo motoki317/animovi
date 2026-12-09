@@ -117,6 +117,16 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().cameraFollow).toBe(cameraFollow)
   })
 
+  it.each([
+    [0.65, 1.25, 0.65, 1.25],
+    [1.05, 0.81, 0.30, 0.80],
+    [0.11, -1, 0.30, 0.80],
+  ])('restores saved follow smoothing (%s, %s) only on the slider scale', async (positionSmoothing, angleSmoothing, position, angle) => {
+    localStorage.setItem('animovi-settings', JSON.stringify({ version: 1, state: { positionSmoothing, angleSmoothing } }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState()).toMatchObject({ positionSmoothing: position, angleSmoothing: angle })
+  })
+
   it('should toggle panel visibility', () => {
     useSettingsStore.getState().setPanelVisible(false)
     expect(useSettingsStore.getState().panelVisible).toBe(false)
