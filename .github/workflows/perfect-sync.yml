@@ -1,14 +1,19 @@
-name: Perfect Sync resolver
+name: Perfect Sync checks
 on:
   push:
-    paths: ['unity/**', '.github/workflows/perfect-sync.yml']
+    branches: ['**']
+    paths: &inputs ['unity/**', 'public/vpm.json', 'scripts/check-vpm*.mjs', '.github/workflows/perfect-sync*.yml']
   pull_request:
-    paths: ['unity/**', '.github/workflows/perfect-sync.yml']
+    paths: *inputs
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - run: node --test scripts/check-vpm.test.mjs
+      - run: node scripts/check-vpm.mjs
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
