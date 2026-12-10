@@ -1,0 +1,89 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preserves every camera draw of test 1`] = `
+{
+  "off": {
+    "count": 2508,
+    "projections": [
+      29.293174,
+      18.831982,
+      7.8807255,
+      -44.635368,
+      25.525601,
+      -6.8081617,
+    ],
+    "sum": 845.41161,
+    "sumSquares": 2077.7528,
+  },
+  "position": {
+    "count": 2508,
+    "projections": [
+      29.916601,
+      18.947105,
+      8.3848109,
+      -43.881565,
+      26.003657,
+      -6.7493149,
+    ],
+    "sum": 851.69437,
+    "sumSquares": 2107.7609,
+  },
+  "position-and-angle": {
+    "count": 2508,
+    "projections": [
+      31.098435,
+      18.990139,
+      8.0905973,
+      -43.283779,
+      26.301981,
+      -6.9811133,
+    ],
+    "sum": 845.86944,
+    "sumSquares": 2105.7056,
+  },
+}
+`;
+
+exports[`preserves every camera draw of test2 1`] = `
+{
+  "off": {
+    "count": 4818,
+    "projections": [
+      40.941884,
+      -12.181733,
+      19.432202,
+      -2.0185143,
+      -7.5130799,
+      -41.525854,
+    ],
+    "sum": 1624.0802,
+    "sumSquares": 3991.4725,
+  },
+  "position": {
+    "count": 4818,
+    "projections": [
+      39.030882,
+      -12.694121,
+      18.167587,
+      -6.4614997,
+      -3.7029005,
+      -38.282412,
+    ],
+    "sum": 1640.5903,
+    "sumSquares": 3834.1806,
+  },
+  "position-and-angle": {
+    "count": 4818,
+    "projections": [
+      34.359589,
+      -21.294264,
+      20.377929,
+      -12.484044,
+      -3.6393737,
+      -33.498079,
+    ],
+    "sum": 1767.269,
+    "sumSquares": 4336.9485,
+  },
+}
+`;

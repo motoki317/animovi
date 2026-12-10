@@ -79,8 +79,8 @@ export class AvatarDriverCore {
   }
 
   // Only the newest detection between draws contributes samples to the filters.
-  observe(frame: TrackingFrame, seq = 0) {
-    if (frame.timestamp < this.timestamp || (frame.timestamp === this.timestamp && seq <= this.seq)) return
+  observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
+    if (!newEpoch && (frame.timestamp < this.timestamp || (frame.timestamp === this.timestamp && seq <= this.seq))) return
     this.pending = frame
     this.timestamp = frame.timestamp
     this.seq = seq

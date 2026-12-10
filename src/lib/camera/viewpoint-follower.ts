@@ -1,4 +1,4 @@
-import { MathUtils } from 'three'
+import { clamp } from 'three/src/math/MathUtils.js'
 import { timeAlpha, lerpScalar } from '../math/exponential-smoother'
 import { estimators } from '../estimation'
 import type { PlacementEstimator, PlacementSample } from '../estimation/placement'
@@ -21,10 +21,9 @@ export const BASE_VIEW: Readonly<FollowState> = {
   elevation: 0,
   confidence: 0,
 }
-const { clamp } = MathUtils
 
 class Neutral<T> {
-  private window: T[] = []
+  private samples: T[] = []
   private previous?: PlacementSample['anchor']
   value?: T
 
@@ -37,20 +36,20 @@ class Neutral<T> {
       !sample ||
       (this.previous && Math.hypot(anchor.x - this.previous.x, anchor.y - this.previous.y) >= 0.02)
     )
-      this.window.length = 0
+      this.samples.length = 0
     this.previous = anchor
     if (!anchor || !sample) return
-    this.window.push(sample)
-    if (this.window.length === 15) {
+    this.samples.push(sample)
+    if (this.samples.length === 15) {
       this.value = this.average(
-        (get) => this.window.reduce((sum, s) => sum + get(s), 0) / this.window.length,
+        (get) => this.samples.reduce((sum, s) => sum + get(s), 0) / this.samples.length,
       )
-      this.window.length = 0
+      this.samples.length = 0
     }
     return this.value
   }
   reset() {
-    this.window.length = 0
+    this.samples.length = 0
     this.previous = undefined
     this.value = undefined
   }

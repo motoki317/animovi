@@ -14,7 +14,7 @@ function joy(face: Face) {
 }
 
 const sides = ['Left', 'Right'] as const
-const channels = [
+export const blendshapeNames = [
   'browInnerUp',
   'cheekPuff',
   'jawForward',
@@ -96,7 +96,7 @@ export class ExpressionRouterCore {
       this.routes.push({ target, kind, read })
     }
     const combinedSides = new Set<string>()
-    for (const channel of channels) {
+    for (const channel of blendshapeNames) {
       const eyeLook = channel.startsWith('eyeLook')
       if (eyeLook && lookAt !== 'none') continue
       const leftSide = channel.endsWith('Left')

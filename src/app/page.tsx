@@ -231,7 +231,6 @@ function HomePageContent() {
       <div style={{ position: 'absolute', inset: 0 }}>
         <AvatarScene
           updateAvatar={updateAvatar}
-          follower={follower}
           onFollow={debugEnabled ? ({ k, x, y, azimuth, elevation, confidence }, position) => {
             if (!followReadout.current) return
             const ready = follower.ready && (settings.cameraFollow !== 'position-and-angle' || follower.angleReady)

@@ -1,3 +1,4 @@
+import { replayFingerprint } from '../test-utils/replay-fingerprint'
 import { describe, it, expect, vi } from 'vitest'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
 import { TrackingPipeline } from '../tracking/pipeline'
@@ -695,25 +696,6 @@ it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(channel === 'faceTracking' ? 0 : 1)
   },
 )
-
-function replayFingerprint() {
-  let count = 0, sum = 0, sumSquares = 0, seed = 1
-  const projections = [0, 0, 0, 0, 0, 0]
-  // Round the aggregate projections, not individual values: CPU math differences must not invalidate a replay.
-  const rounded = (v: number) => Number(v.toPrecision(8))
-  return {
-    add(v: number) {
-      count++
-      sum += v
-      sumSquares += v * v
-      for (let k = 0; k < projections.length; k++) {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-        projections[k] += v * (seed / 0x80000000 - 1)
-      }
-    },
-    result: () => ({ count, sum: rounded(sum), sumSquares: rounded(sumSquares), projections: projections.map(rounded) }),
-  }
-}
 
 describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
   it.each(['test', 'test2'] as const)('matches every draw of %s', async (clip) => {

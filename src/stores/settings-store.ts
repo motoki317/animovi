@@ -1,4 +1,4 @@
-import { followControls } from '../lib/camera/follow-controls'
+import { followControls, cameraFollowModes, DEFAULT_CAMERA_FOLLOW, type CameraFollow } from '../lib/camera/follow-controls'
 import { lightingControls } from '../lib/lighting'
 import { restoreControls } from '../lib/slider-control'
 import { validFraming, type CameraFraming } from '../lib/camera/framing'
@@ -6,11 +6,6 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type BackgroundType = 'solid' | 'transparent' | 'image'
-
-const cameraFollowModes = ['off', 'position', 'position-and-angle'] as const
-type CameraFollow = (typeof cameraFollowModes)[number]
-
-const DEFAULT_CAMERA_FOLLOW: CameraFollow = 'position'
 
 const sliderControls = [...lightingControls, ...followControls]
 export type SettingsSlider = typeof sliderControls[number]

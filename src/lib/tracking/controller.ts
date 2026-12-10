@@ -23,7 +23,7 @@ const ladder = [
 const mainGPU = ladder.findIndex(([transport]) => transport === 'main')
 let nextId = 0
 
-export function startPipeline(landmarker: Landmarker, streamEpoch: number, callbacks: Callbacks) {
+export function startPipeline(landmarker: Landmarker, streamEpoch: number, callbacks: Callbacks, sequence = { current: 0 }) {
   let submit:
     ((video: HTMLVideoElement, timestamp: number, includeRaw: boolean) => void) | undefined
   let dispose: (() => void) | undefined
@@ -83,7 +83,8 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
     submit = (video, timestamp, includeRaw) => {
       if (!ready || busy) return
       busy = true
-      const request: FrameRequest = { sessionId, streamEpoch, seq: ++seq, timestamp, includeRaw }
+      seq = ++sequence.current
+      const request: FrameRequest = { sessionId, streamEpoch, seq, timestamp, includeRaw }
       if (worker) {
         const target = worker
         watch()
