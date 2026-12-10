@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`expression replay on VRM 0 > matches every draw of test 1`] = `"b09c4729a9da88036e9ec27cf2bdf633589927da4a96b8ba04c03a22c4cddd9e"`;
+
+exports[`expression replay on VRM 0 > matches every draw of test2 1`] = `"08ae0f68434008942a1a92e4d946caf5ae3c9fe209f626311c54a6ea05d9245f"`;
+
+exports[`expression replay on VRM 1 > matches every draw of test 1`] = `"3b318bdde051dea980c7ee8f0fb5116b6e4292a9a1557a65d20499973e47a35f"`;
+
+exports[`expression replay on VRM 1 > matches every draw of test2 1`] = `"17b312f13fc98301c25d52450bd325772866788322df42ccc2f7fa273e44d83e"`;
