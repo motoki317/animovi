@@ -53,3 +53,45 @@ it.each([[false, true], [true, false]])('samples torso=%s independently of arms=
   expect(!!rotations[0]).toBe(torso)
   expect(!!rotations[1]).toBe(arms)
 })
+
+it('calibrates the filtered camera-space head before applying orbit and parent rotation', () => {
+  const bones = ['spine', 'head']
+  const control = new AvatarDriverCore(bones, bindings)
+  const calibrated = new AvatarDriverCore(bones, bindings)
+  const identity = new AvatarDriverCore(bones, bindings)
+  const headFront = new Quaternion().setFromEuler(new Euler(-0.1, 0.5, 0.4))
+  const camera = new Quaternion().setFromEuler(new Euler(0.3, 0.1, -0.3))
+  const body = { torso: camera.toArray(), leftArm: null, rightArm: null }
+  for (const core of [control, calibrated, identity]) {
+    core.observe({ ...blank, body, face: { ...face, rotation: orbit.toArray() } })
+    core.update(0, 1 / 30, settings, camera)
+    core.observe({ ...blank, timestamp: 30, face, body })
+  }
+  const smooth = { ...settings, smoothing: 0.5 }
+  const before = control.update(30, 1 / 30, smooth, camera)
+  const after = calibrated.update(30, 1 / 30, { ...smooth, headFront }, camera)
+  const unchanged = identity.update(30, 1 / 30, { ...smooth, headFront: new Quaternion() }, camera)
+  expect(unchanged.rotations.map((q) => q?.toArray())).toEqual(before.rotations.map((q) => q?.toArray()))
+  const detected = orbit.clone().slerp(turned, 0.5)
+  expect(calibrated.detectedHead!.angleTo(detected)).toBeLessThan(1e-6)
+  expect(calibrated.detectedHead!.toArray()).toEqual(control.detectedHead!.toArray())
+  const expected = camera.clone().multiply(headFront.clone().invert()).multiply(detected)
+  expect(after.rotations[0]!.clone().multiply(after.rotations[1]!).angleTo(expected)).toBeLessThan(1e-6)
+})
+
+it('can capture current head as front, but cannot capture a held or expired face', () => {
+  const core = new AvatarDriverCore(['head'], bindings)
+  expect(core.detectedHead).toBeNull()
+  core.observe({ ...blank, face })
+  core.update(0, 1, settings)
+  const headFront = core.detectedHead!
+  expect(core.update(1, 1, { ...settings, headFront }).rotations[0]!.angleTo(orbit)).toBeLessThan(1e-6)
+  core.observe({ ...blank, timestamp: 2 })
+  expect(core.update(2, 1, settings).rotations[0]!.angleTo(turned)).toBeLessThan(1e-6)
+  expect(core.detectedHead).toBeNull()
+  core.observe({ ...blank, timestamp: 3, face })
+  core.update(3, 1, settings)
+  expect(core.detectedHead).not.toBeNull()
+  core.update(1003, 1, settings)
+  expect(core.detectedHead).toBeNull()
+})

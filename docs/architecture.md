@@ -160,7 +160,7 @@ MediaPipe does not report every quantity that the avatar and camera follow need.
 
 ### Avatar driver
 
-`AvatarDriverCore` samples only the newest detection between draws and returns solver-space local rotations for the avatar’s present bones. The three-vrm adapter applies the file-version sign and writes the rotations, expressions, and gaze.
+`AvatarDriverCore` samples only the newest detection between draws and returns solver-space local rotations for the avatar’s present bones, with an optional head-front offset relative to the filtered head reading. The three-vrm adapter applies the file-version sign and writes the rotations, expressions, and gaze.
 
 - **Smoothing.** `AvatarDriver` keeps the latest target for each channel and moves toward it on every drawn frame by `α = 1 - exp(-dt/τ)`. In each 1/30 s, the filter closes the fraction `max(0.1, 1 - s)` of the remaining gap, where `s` is the Smoothing setting, regardless of the tracking or drawing rate. Eyes and mouth close 90% of the gap in each 1/30 s (`τ` of about 14 ms). On every frame, the driver filters the camera-space targets first and computes bone rotations from the filtered values.
 - **Arms.** Each arm follows only while the hand model finds that hand. The solver uses the hand wrist’s image position and the pose wrist’s depth, even if the elbow is out of view. It ignores an upper arm angled more than 60° away from the image plane toward the back, because pose depth can be unreliable.

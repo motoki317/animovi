@@ -52,6 +52,7 @@ const armsDown = {
 }
 
 export interface DriverSettings {
+  headFront?: Quaternion
   smoothing: number
   parts: { face: boolean; torso: boolean; arms: boolean; hands: boolean }
 }
@@ -61,6 +62,7 @@ export class AvatarDriverCore {
   private slots: Map<string, number>
   private raw: (Quaternion | undefined)[]
   private filtered: (Quaternion | undefined)[]
+  private seesFace = false
   private pending?: TrackingFrame
   private timestamp = -Infinity
   private seq = -Infinity
@@ -84,9 +86,14 @@ export class AvatarDriverCore {
     this.seq = seq
   }
 
+  get detectedHead() {
+    return this.seesFace ? this.rotations.get('head')!.filtered.clone() : null
+  }
+
   private sample(f: TrackingFrame, parts: DriverSettings['parts']) {
     const { timestamp: t, body } = f
     const face = parts.face && f.face
+    this.seesFace = !!face
     if (face) {
       this.rotations.sample('head', new Quaternion(...face.rotation), t)
       this.values.sample('gazeX', face.gaze.x, t)
@@ -116,10 +123,14 @@ export class AvatarDriverCore {
       this.sample(this.pending, settings.parts)
       this.pending = undefined
     }
+    if (!settings.parts.face || !remainingWeight(now - this.timestamp)) this.seesFace = false
+    const headCorrection = settings.headFront && !settings.headFront.equals(rest)
+      ? settings.headFront.clone().invert()
+      : undefined
     const alpha = timeAlpha(dt, responseTime(clamp(1 - settings.smoothing, 0.1, 1)))
     const faceAlpha = timeAlpha(dt, fast)
-    this.retarget(now, alpha, cameraOrbit, 'raw')
-    this.retarget(now, alpha, cameraOrbit, 'filtered')
+    this.retarget(now, alpha, cameraOrbit, 'raw', headCorrection)
+    this.retarget(now, alpha, cameraOrbit, 'filtered', headCorrection)
     const gazeAxis = (key: string) => {
       const c = this.values.read(key, now, faceAlpha)
       return c ? c.filtered * c.weight : 0
@@ -134,7 +145,7 @@ export class AvatarDriverCore {
     return { raw: this.raw, rotations: this.filtered, expressions, blendshapes }
   }
 
-  private retarget(now: number, alpha: number, orbit: Quaternion, mode: 'raw' | 'filtered') {
+  private retarget(now: number, alpha: number, orbit: Quaternion, mode: 'raw' | 'filtered', headCorrection?: Quaternion) {
     const target = <T,>(targets: HeldTargets<T>, key: string) => {
       const c = mode === 'raw' ? targets.get(key) : targets.read(key, now, alpha)
       return c && { value: c[mode], weight: mode === 'raw' ? remainingWeight(now - c.time) : c.weight }
@@ -152,7 +163,8 @@ export class AvatarDriverCore {
     const world = (key: string, parent: Quaternion, fallback: Quaternion, maxWeight = 1) => {
       const c = target(this.rotations, key)
       const weight = Math.min(c?.weight ?? 0, maxWeight)
-      const desired = c ? orbit.clone().multiply(c.value).slerp(fallback, 1 - weight) : fallback
+      const value = c && key === 'head' && headCorrection ? headCorrection.clone().multiply(c.value) : c?.value
+      const desired = value ? orbit.clone().multiply(value).slerp(fallback, 1 - weight) : fallback
       const local = write(key, parent.clone().invert().multiply(desired))
       return { rotation: parent.clone().multiply(local), weight }
     }
