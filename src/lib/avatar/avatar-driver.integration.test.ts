@@ -179,9 +179,17 @@ function neutralLandmarks(): Detection {
   }
 }
 
-function envelope(d: Detection, timestamp = 0) {
-  // The square, orthographic pose fixtures preserve world shoulder deltas in image x and z.
-  const obs = observe({ ...d, poseWorld: d.poseWorld.length ? d.poseWorld : d.pose })
+function envelope(d: Detection, timestamp = 0, handsDetected = true) {
+  const fixtureHand = (wrist: number) =>
+    handsDetected && d.pose[wrist] ? Array.from({ length: 21 }, () => d.pose[wrist]) : []
+  const detection = {
+    ...d,
+    // The square, orthographic pose fixtures preserve world shoulder deltas in image x and z.
+    poseWorld: d.poseWorld.length ? d.poseWorld : d.pose,
+    leftHand: d.leftHand.length ? d.leftHand : fixtureHand(LANDMARKS.LEFT_WRIST),
+    rightHand: d.rightHand.length ? d.rightHand : fixtureHand(LANDMARKS.RIGHT_WRIST),
+  }
+  const obs = observe(detection)
   return {
     sessionId: 1,
     seq: timestamp,
@@ -190,8 +198,8 @@ function envelope(d: Detection, timestamp = 0) {
     counts: {
       face: d.face.length,
       pose: d.pose.length,
-      leftHand: d.leftHand.length,
-      rightHand: d.rightHand.length,
+      leftHand: detection.leftHand.length,
+      rightHand: detection.rightHand.length,
     },
     frame: { ...solveFaceFrame(obs), ...solveBodyFrame(obs), source: d.source, timestamp, view: null },
   }
@@ -458,8 +466,7 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
     tick(0, Math.PI / 2.5)
     buffer.publish(envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 100))
     tick(100, 0)
-    const lost = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 200)
-    lost.frame.body!.leftArm = lost.frame.body!.rightArm = null
+    const lost = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 200, false)
     lost.frame.body!.torso = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.25).toArray()
     buffer.publish(lost)
     tick(600, 0)

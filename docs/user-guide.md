@@ -18,7 +18,7 @@ animovi never drives emotion expressions such as `happy`, because they can block
 
 ## Tracking
 
-- **Face Tracking**, **Pose Tracking**, and **Hand Tracking** turn each part of the tracking on or off. Pose Tracking moves the spine, shoulders, and elbows. Hand Tracking moves the wrists and fingers. **Hand Tracking** is off by default, and wrist rotation also needs Pose Tracking.
+- **Face Tracking**, **Pose Tracking**, and **Hand Tracking** turn each part of the tracking on or off. Pose Tracking moves the spine and follows each arm while the camera sees its hand, even with Hand Tracking off. Hand Tracking moves the wrists and fingers. **Hand Tracking** is off by default, and wrist rotation also needs Pose Tracking.
 - **Smoothing** runs from 0 (off) to 0.9 (strongest). On every drawn frame, the avatar eases toward the latest tracking result, so motion looks the same at any frame rate. The eyes and mouth use a fixed, faster rate.
 - **Tracking FPS** (10–60) limits how often animovi reads the camera. **Drawing FPS** (15–120) limits how often it draws the avatar.
 
