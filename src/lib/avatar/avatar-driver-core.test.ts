@@ -54,6 +54,19 @@ it.each([[false, true], [true, false]])('samples torso=%s independently of arms=
   expect(!!rotations[1]).toBe(arms)
 })
 
+it('holds the last good spine pose then eases to rest through repeated torso misreads', () => {
+  const core = new AvatarDriverCore(['spine'], bindings)
+  const body = { torso: turned.toArray(), leftArm: null, rightArm: null }
+  core.observe({ ...blank, body })
+  const draw = (time: number) => core.update(time, 1 / 30, settings).rotations[0]!.angleTo(orbit)
+  const initial = draw(0)
+  expect(initial).toBeGreaterThan(0)
+  for (const [time, weight] of [[250, 1], [750, 0.5], [1000, 0]]) {
+    core.observe({ ...blank, timestamp: time, body: { ...body, torso: null } })
+    expect(draw(time)).toBeCloseTo(initial * weight, 6)
+  }
+})
+
 it('calibrates the filtered camera-space head before applying orbit and parent rotation', () => {
   const bones = ['spine', 'head']
   const control = new AvatarDriverCore(bones, bindings)

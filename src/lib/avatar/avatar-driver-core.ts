@@ -100,7 +100,7 @@ export class AvatarDriverCore {
       this.values.sample('gazeY', face.gaze.y, t)
       for (const [name, v] of Object.entries(face.blendshapes)) this.scores.sample(name, v, t)
     }
-    if (parts.torso && body) this.rotations.sample('spine', new Quaternion(...body.torso), t)
+    if (parts.torso && body?.torso) this.rotations.sample('spine', new Quaternion(...body.torso), t)
     for (const side of sides) {
       const arm = parts.arms && body?.[`${side}Arm`],
         hand = parts.hands ? f[`${side}Hand`] : null

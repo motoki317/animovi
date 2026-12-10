@@ -33,9 +33,13 @@ function arm(pose: Observation['pose'], handWrist: Point | undefined, side: Hand
   return { upper, elbowFlex: Math.min(2.6, upperAxis.angleTo(forearmAxis)), visibility: shoulder.visibility! }
 }
 
+function trackedTorso(heading: number, lean: number) {
+  return Math.abs(lean) > 0.5 || Math.abs(heading) >= Math.PI / 2 ? null : headingLeanToQuat(heading, lean)
+}
+
 function torso(dx: number, dy: number, poseWorld: Observation['poseWorld']) {
   const left = poseWorld[11], right = poseWorld[12]
-  if (!left || !right) return headingLeanToQuat(0, Math.atan2(dy, Math.abs(dx)))
+  if (!left || !right) return trackedTorso(0, Math.atan2(dy, Math.abs(dx)))
 
   const line = sub(left, right)
   const heading = Math.atan2(line.z, line.x)
@@ -45,7 +49,7 @@ function torso(dx: number, dy: number, poseWorld: Observation['poseWorld']) {
   const span = Math.hypot(dx, dy)
   // Near profile or when the cues disagree on shoulder order, the image slope is unreliable.
   const weight = span ? Math.max(0, cosHeading * dx / span) ** 2 : 0
-  return headingLeanToQuat(heading, weight * imageLean + (1 - weight) * worldLean)
+  return trackedTorso(heading, weight * imageLean + (1 - weight) * worldLean)
 }
 
 function body({ pose, poseWorld, leftHand, rightHand }: Observation) {

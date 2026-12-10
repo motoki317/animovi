@@ -53,7 +53,7 @@ it.each([16 / 9, 9 / 16])(
     const torso = new Quaternion().setFromEuler(
       new Euler(0, -Math.PI / 4, Math.atan2(-0.2, Math.hypot(0.4, 0.4)), 'YXZ'),
     )
-    expect(new Quaternion(...body!.torso).angleTo(torso)).toBeLessThan(1e-6)
+    expect(new Quaternion(...body!.torso!).angleTo(torso)).toBeLessThan(1e-6)
     const up = new Quaternion(...body!.leftArm!.upper)
     expect(new Vector3(-1, 0, 0).applyQuaternion(up).distanceTo(new Vector3(0, 1, 0))).toBeLessThan(
       1e-6,
@@ -138,13 +138,13 @@ function shoulders(heading: number, lean: number, offsetX = 0, pinhole = true) {
 
 function elevation(d: Detection) {
   const q = solveBodyFrame(observe(d)).body!.torso
-  const { x, y, z } = new Vector3(1, 0, 0).applyQuaternion(new Quaternion(...q))
+  const { x, y, z } = new Vector3(1, 0, 0).applyQuaternion(new Quaternion(...q!))
   return Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI
 }
 
-it.each([0, 10])('keeps a %s° lean bounded and continuous through profile under perspective', lean => {
+it.each([0, 10])('keeps a %s° lean bounded and continuous up to profile under perspective', lean => {
   let previous = elevation(shoulders(0, lean))
-  for (let yaw = 0; yaw <= 105; yaw++) {
+  for (let yaw = 0; yaw < 90; yaw++) {
     const angle = elevation(shoulders(yaw, lean))
     expect(Math.abs(angle - lean), `yaw ${yaw}`).toBeLessThan(8)
     expect(Math.abs(angle - previous), `step at ${yaw}`).toBeLessThan(1)
@@ -152,9 +152,25 @@ it.each([0, 10])('keeps a %s° lean bounded and continuous through profile under
   }
 })
 
-it('keeps a ten-degree lean on the same side past profile', () => {
-  for (let yaw = 120; yaw <= 180; yaw++)
-    expect(elevation(shoulders(yaw, 10, 0, false))).toBeCloseTo(10, 6)
+it.each([-120, -90, 90, 120])('rejects a %s° camera-space heading', heading => {
+  const d = shoulders(heading, 0)
+  if (Math.abs(heading) === 90) d.poseWorld[11].x = d.poseWorld[12].x
+  expect(solveBodyFrame(observe(d)).body!.torso).toBeNull()
+})
+
+it.each([-0.6, 0.6])('drops only the torso at %s rad of lean', lean => {
+  const d = shoulders(0, lean * 180 / Math.PI)
+  d.pose[14].z = d.pose[12].z
+  for (const poseWorld of [d.poseWorld, []]) {
+    const { body } = solveBodyFrame(observe({ ...d, poseWorld }))
+    expect(body!.torso).toBeNull()
+    expect(body!.leftArm).not.toBeNull()
+    expect(body!.rightArm).not.toBeNull()
+  }
+})
+
+it('keeps a 0.45 rad lean', () => {
+  expect(elevation(shoulders(0, 0.45 * 180 / Math.PI))).toBeCloseTo(0.45 * 180 / Math.PI)
 })
 
 it('rejects image lean when off-centre perspective hides or reverses the shoulder span', () => {
@@ -171,13 +187,13 @@ it('suppresses vertical jitter when the projected shoulder span is almost zero',
 })
 
 it('uses world lean for coincident image shoulders and uses image lean without world shoulders', () => {
-  const d = shoulders(120, 10, 0, false)
+  const d = shoulders(80, 10, 0, false)
   d.pose[11] = { ...d.pose[12] }
   expect(elevation(d)).toBeCloseTo(10)
   d.poseWorld = []
   d.pose[11].x -= 0.1
-  d.pose[11].y += 0.1
-  expect(elevation(d)).toBeCloseTo(45)
+  d.pose[11].y += 0.1 * Math.tan(Math.PI / 8)
+  expect(elevation(d)).toBeCloseTo(22.5)
 })
 
 it.each([
