@@ -152,6 +152,8 @@ In both the worker and the main thread, `TrackingPipeline` calls `trackingFrameF
 
 A native host can pass an [iFacialMocap UDP packet](https://www.ifacialmocap.com/for-developer/) to `observePhone(text, hostTimestampMs)`. `hostTimestampMs` must use the same monotonic clock as `draw`. If `observePhone` returns `false`, the engine discarded the packet without updating the face. For 500 ms after an accepted packet's timestamp, `draw` uses the phone face. After 500 ms, `draw` falls back to the latest webcam face at its original capture time, so the normal tracking-loss fade still applies. Body, hands, and camera follow always use webcam samples. The phone's head position does not move the camera.
 
+The browser app does not receive iFacialMocap. The phone sends UDP to the computer on port 49983, and a browser cannot open a UDP socket, so it would need a relay installed on the computer. That breaks the rule that animovi works from the hosted page alone, so browser support is on hold. Native hosts, such as [vutusi](https://github.com/kataomoi-zone/vutusi), receive the UDP themselves.
+
 ### Estimators
 
 MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix (mediapipe#5268), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The app estimates these quantities in `src/lib/estimation/`. Each quantity has an interface, and `estimators` in `index.ts` is the single registry that the pipeline uses. A new source, such as FaceLandmarker's matrix or an iPhone ARKit feed, plugs in as another implementation of the same interface.
