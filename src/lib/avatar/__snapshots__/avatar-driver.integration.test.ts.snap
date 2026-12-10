@@ -1,9 +1,281 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`expression replay on VRM 0 > matches every draw of test 1`] = `"b09c4729a9da88036e9ec27cf2bdf633589927da4a96b8ba04c03a22c4cddd9e"`;
+exports[`expression replay on VRM 0 > matches every draw of test 1`] = `
+{
+  "all": {
+    "count": 33288,
+    "projections": [
+      -63.055225,
+      -4.3077545,
+      17.685573,
+      79.32005,
+      2.6761161,
+      11.883731,
+    ],
+    "sum": 5502.962,
+    "sumSquares": 5332.726,
+  },
+  "faceTracking": {
+    "count": 33288,
+    "projections": [
+      -59.521625,
+      -11.499464,
+      22.902202,
+      76.346719,
+      -0.11868226,
+      20.368111,
+    ],
+    "sum": 5163.051,
+    "sumSquares": 5244,
+  },
+  "handTracking": {
+    "count": 33288,
+    "projections": [
+      -63.055225,
+      -4.3077545,
+      17.685573,
+      79.32005,
+      2.6761161,
+      11.883731,
+    ],
+    "sum": 5502.962,
+    "sumSquares": 5332.726,
+  },
+  "noEyes": {
+    "count": 31464,
+    "projections": [
+      -29.680032,
+      -2.6677684,
+      19.040285,
+      -0.83844428,
+      2.9013861,
+      -22.70494,
+    ],
+    "sum": 5034.3102,
+    "sumSquares": 4876.726,
+  },
+  "poseTracking": {
+    "count": 33288,
+    "projections": [
+      -63.549086,
+      -4.4460045,
+      17.219117,
+      77.71325,
+      4.7767994,
+      12.258659,
+    ],
+    "sum": 5495.8275,
+    "sumSquares": 5332.726,
+  },
+}
+`;
 
-exports[`expression replay on VRM 0 > matches every draw of test2 1`] = `"08ae0f68434008942a1a92e4d946caf5ae3c9fe209f626311c54a6ea05d9245f"`;
+exports[`expression replay on VRM 0 > matches every draw of test2 1`] = `
+{
+  "all": {
+    "count": 63948,
+    "projections": [
+      -54.47992,
+      22.781231,
+      19.504603,
+      36.324861,
+      -2.7531081,
+      -27.167872,
+    ],
+    "sum": 10622.298,
+    "sumSquares": 10290.937,
+  },
+  "faceTracking": {
+    "count": 63948,
+    "projections": [
+      -59.386415,
+      15.913898,
+      8.2130325,
+      32.384293,
+      -0.94715135,
+      -6.9129422,
+    ],
+    "sum": 9915.4926,
+    "sumSquares": 10074,
+  },
+  "handTracking": {
+    "count": 63948,
+    "projections": [
+      -54.47992,
+      22.781231,
+      19.504603,
+      36.324861,
+      -2.7531081,
+      -27.167872,
+    ],
+    "sum": 10622.298,
+    "sumSquares": 10290.937,
+  },
+  "noEyes": {
+    "count": 60444,
+    "projections": [
+      -84.572206,
+      60.912463,
+      24.012338,
+      6.0956097,
+      53.861405,
+      -32.225749,
+    ],
+    "sum": 9706.3396,
+    "sumSquares": 9414.9371,
+  },
+  "poseTracking": {
+    "count": 63948,
+    "projections": [
+      -54.31365,
+      21.390739,
+      20.780094,
+      35.017571,
+      -2.8864534,
+      -26.349913,
+    ],
+    "sum": 10613.361,
+    "sumSquares": 10290.937,
+  },
+}
+`;
 
-exports[`expression replay on VRM 1 > matches every draw of test 1`] = `"3b318bdde051dea980c7ee8f0fb5116b6e4292a9a1557a65d20499973e47a35f"`;
+exports[`expression replay on VRM 1 > matches every draw of test 1`] = `
+{
+  "all": {
+    "count": 33288,
+    "projections": [
+      -42.062396,
+      29.492495,
+      10.762888,
+      86.070757,
+      28.188815,
+      24.587357,
+    ],
+    "sum": 5450.0338,
+    "sumSquares": 5332.726,
+  },
+  "faceTracking": {
+    "count": 33288,
+    "projections": [
+      -38.80573,
+      21.129422,
+      17.426809,
+      85.434265,
+      28.764996,
+      31.556538,
+    ],
+    "sum": 5153.5852,
+    "sumSquares": 5244,
+  },
+  "handTracking": {
+    "count": 33288,
+    "projections": [
+      -42.062396,
+      29.492495,
+      10.762888,
+      86.070757,
+      28.188815,
+      24.587357,
+    ],
+    "sum": 5450.0338,
+    "sumSquares": 5332.726,
+  },
+  "noEyes": {
+    "count": 31464,
+    "projections": [
+      -27.550371,
+      -15.356122,
+      10.814717,
+      -12.218534,
+      1.9121516,
+      -17.315327,
+    ],
+    "sum": 5009.3853,
+    "sumSquares": 4876.726,
+  },
+  "poseTracking": {
+    "count": 33288,
+    "projections": [
+      -42.284126,
+      30.402223,
+      10.641988,
+      86.52323,
+      26.89039,
+      24.195305,
+    ],
+    "sum": 5451.8075,
+    "sumSquares": 5332.726,
+  },
+}
+`;
 
-exports[`expression replay on VRM 1 > matches every draw of test2 1`] = `"17b312f13fc98301c25d52450bd325772866788322df42ccc2f7fa273e44d83e"`;
+exports[`expression replay on VRM 1 > matches every draw of test2 1`] = `
+{
+  "all": {
+    "count": 63948,
+    "projections": [
+      -34.270634,
+      48.249615,
+      -2.0865173,
+      39.952508,
+      35.032978,
+      -30.628053,
+    ],
+    "sum": 10558.576,
+    "sumSquares": 10290.937,
+  },
+  "faceTracking": {
+    "count": 63948,
+    "projections": [
+      -38.043023,
+      46.525305,
+      -17.515561,
+      41.658399,
+      36.361562,
+      -15.59347,
+    ],
+    "sum": 9890.6511,
+    "sumSquares": 10074,
+  },
+  "handTracking": {
+    "count": 63948,
+    "projections": [
+      -34.270634,
+      48.249615,
+      -2.0865173,
+      39.952508,
+      35.032978,
+      -30.628053,
+    ],
+    "sum": 10558.576,
+    "sumSquares": 10290.937,
+  },
+  "noEyes": {
+    "count": 60444,
+    "projections": [
+      -88.065989,
+      26.698957,
+      5.7326806,
+      -5.868396,
+      5.5557887,
+      -22.600585,
+    ],
+    "sum": 9734.6319,
+    "sumSquares": 9414.9371,
+  },
+  "poseTracking": {
+    "count": 63948,
+    "projections": [
+      -35.565014,
+      49.511637,
+      -1.5984132,
+      41.280536,
+      36.337612,
+      -30.357389,
+    ],
+    "sum": 10573.064,
+    "sumSquares": 10290.937,
+  },
+}
+`;

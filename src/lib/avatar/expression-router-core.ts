@@ -57,13 +57,13 @@ interface Target {
   readonly name: string
 }
 
-interface Bindings {
+export interface Bindings {
   presets: readonly string[]
   customs: readonly string[]
   lookAt: 'bone' | 'expression' | 'none' | 'unavailable'
 }
 
-interface ExpressionFrame {
+export interface ExpressionFrame {
   /** Indexed by targets; consume before the next update reuses this array. */
   weights: readonly (number | undefined)[]
   gaze: { pitch: number; yaw: number } | undefined

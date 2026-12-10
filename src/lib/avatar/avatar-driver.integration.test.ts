@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createHash } from 'node:crypto'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
 import { TrackingPipeline } from '../tracking/pipeline'
 import { LandmarkerSession } from '../mediapipe/landmarker-session'
@@ -52,7 +51,7 @@ const FIXTURES: PoseFixture[] = [T_POSE, ARMS_FORWARD, ARMS_DOWN, ARMS_UP, ELBOW
 // arm and forearm (0.27 and 0.25) have another length ratio than the fixture's.
 const DRIFT_TOLERANCE_DEG = 1
 
-function buildProceduralVRM(metaVersion: '0' | '1', names = ['blinkLeft', 'blinkRight']) {
+function buildProceduralVRM(metaVersion: '0' | '1', names = ['blinkLeft', 'blinkRight'], eyes = true) {
   const scene = new THREE.Group()
   const raw: Partial<Record<VRMHumanBoneName, THREE.Object3D>> = {}
   function bone(name: VRMHumanBoneName, parent: THREE.Object3D, x: number, y: number, z: number) {
@@ -68,7 +67,7 @@ function buildProceduralVRM(metaVersion: '0' | '1', names = ['blinkLeft', 'blink
   const forward = metaVersion === '0' ? -1 : 1
   for (const side of ['left', 'right'] as const) {
     const sign = side === 'left' ? forward : -forward
-    bone(`${side}Eye`, head, sign * 0.04, 0.06, forward * 0.08)
+    if (eyes) bone(`${side}Eye`, head, sign * 0.04, 0.06, forward * 0.08)
     const shoulder = bone(`${side}Shoulder`, spine, sign * 0.18, 0.15, 0)
     const upper = bone(`${side}UpperArm`, shoulder, sign * 0.05, 0, 0)
     const lower = bone(`${side}LowerArm`, upper, sign * 0.27, 0, 0)
@@ -697,6 +696,25 @@ it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
   },
 )
 
+function replayFingerprint() {
+  let count = 0, sum = 0, sumSquares = 0, seed = 1
+  const projections = [0, 0, 0, 0, 0, 0]
+  // Round the aggregate projections, not individual values: CPU math differences must not invalidate a replay.
+  const rounded = (v: number) => Number(v.toPrecision(8))
+  return {
+    add(v: number) {
+      count++
+      sum += v
+      sumSquares += v * v
+      for (let k = 0; k < projections.length; k++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        projections[k] += v * (seed / 0x80000000 - 1)
+      }
+    },
+    result: () => ({ count, sum: rounded(sum), sumSquares: rounded(sumSquares), projections: projections.map(rounded) }),
+  }
+}
+
 describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
   it.each(['test', 'test2'] as const)('matches every draw of %s', async (clip) => {
     using init = vi.spyOn(LandmarkerSession.prototype, 'initialize').mockResolvedValue(undefined)
@@ -713,10 +731,12 @@ describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
       'EyeBlinkSmileLeft',
       'happy',
     ]
-    const { vrm } = buildProceduralVRM(version, names)
-    const buffer = new TrackingFrameBuffer(),
-      driver = new AvatarDriver(vrm, buffer)
-    const digest = createHash('sha256')
+    const rigs = (['all', 'noEyes', 'faceTracking', 'poseTracking', 'handTracking'] as const).map((mode) => {
+      const { vrm } = buildProceduralVRM(version, names, mode !== 'noEyes')
+      const buffer = new TrackingFrameBuffer()
+      const bones = Object.values(vrm.humanoid.normalizedHumanBones).map(({ node }) => node)
+      return { mode, vrm, bones, buffer, driver: new AvatarDriver(vrm, buffer), fingerprint: replayFingerprint() }
+    })
     const image = document.createElement('video'),
       orbit = new THREE.Quaternion()
     let seq = 0
@@ -736,18 +756,16 @@ describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
         })),
       })
       const timestamp = f.time * 1000
-      buffer.publish(
-        pipeline.process(image, { timestamp, seq: seq++, sessionId: 1, streamEpoch: 1, includeRaw: false }),
-      )
-      driver.update(timestamp, 1 / 15, orbit)
-      vrm.update(1 / 15)
-      const weights = vrm.expressionManager!.expressions.map((e) => e.weight)
-      digest.update(Buffer.from(new Float64Array(weights).buffer))
-      for (const eye of ['leftEye', 'rightEye'] as const) {
-        const { x, y, z, order } = vrm.humanoid.getNormalizedBoneNode(eye)!.rotation
-        digest.update(Buffer.from(new Float64Array([x, y, z]).buffer)).update(order)
+      const envelope = pipeline.process(image, { timestamp, seq: seq++, sessionId: 1, streamEpoch: 1, includeRaw: false })
+      for (const { mode, vrm, bones, buffer, driver, fingerprint } of rigs) {
+        buffer.publish(envelope)
+        driver.update(timestamp, 1 / 15, orbit, { [mode]: false })
+        vrm.update(1 / 15)
+        const values = bones.flatMap((bone) => bone.quaternion.toArray())
+        values.push(...vrm.expressionManager!.expressions.map((e) => e.weight))
+        values.forEach(fingerprint.add)
       }
     }
-    expect(digest.digest('hex')).toMatchSnapshot()
+    expect(Object.fromEntries(rigs.map(({ mode, fingerprint }) => [mode, fingerprint.result()]))).toMatchSnapshot()
   })
 })
