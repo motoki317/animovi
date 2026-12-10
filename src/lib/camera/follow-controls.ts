@@ -4,3 +4,8 @@ export const followControls = [
 ] as const
 
 export type FollowSmoothing = Record<typeof followControls[number]['key'], number>
+
+export const cameraFollowModes = ['off', 'position', 'position-and-angle'] as const
+export type CameraFollow = (typeof cameraFollowModes)[number]
+
+export const DEFAULT_CAMERA_FOLLOW: CameraFollow = 'position'
