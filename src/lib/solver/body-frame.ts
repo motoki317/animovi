@@ -9,20 +9,18 @@ import { solveHand, type HandSide } from './hand-solver'
 
 const direction = (a: Point, b: Point) => new Vector3().copy(solverAxes(sub(b, a))).normalize()
 
-function arm(pose: Observation['pose'], side: HandSide) {
+const MAX_BACKWARD_Z = Math.sin(Math.PI / 3)
+
+function arm(pose: Observation['pose'], handWrist: Point | undefined, side: HandSide) {
   const i = side === 'left' ? 11 : 12
   const shoulder = pose[i],
     elbow = pose[i + 2],
     wrist = pose[i + 4]
-  if (!shoulder || !elbow || !wrist) return null
-  const visibility = Math.min(
-    shoulder.visibility ?? 0,
-    elbow.visibility ?? 0,
-    wrist.visibility ?? 0,
-  )
-  if (visibility < 0.5) return null
+  if (!shoulder || !elbow || !wrist || !handWrist) return null
   const upperAxis = direction(shoulder, elbow)
-  const forearmAxis = direction(elbow, wrist)
+  if (upperAxis.z > MAX_BACKWARD_Z) return null
+  // Hand depth is relative to the wrist, not to the body.
+  const forearmAxis = direction(elbow, { x: handWrist.x, y: handWrist.y, z: wrist.z })
   if (!upperAxis.lengthSq() || !forearmAxis.lengthSq()) return null
   const sign = side === 'left' ? -1 : 1
   const rest = new Vector3(sign, 0, 0)
@@ -32,7 +30,7 @@ function arm(pose: Observation['pose'], side: HandSide) {
     hinge.length() < 0.01
       ? new Quaternion().setFromUnitVectors(rest, upperAxis).toArray()
       : rotationFromTwoPairs(rest, { x: 0, y: sign, z: 0 }, upperAxis, hinge.normalize())
-  return { upper, elbowFlex: Math.min(2.6, upperAxis.angleTo(forearmAxis)), visibility }
+  return { upper, elbowFlex: Math.min(2.6, upperAxis.angleTo(forearmAxis)), visibility: shoulder.visibility! }
 }
 
 function torso(dx: number, dy: number, poseWorld: Observation['poseWorld']) {
@@ -50,14 +48,14 @@ function torso(dx: number, dy: number, poseWorld: Observation['poseWorld']) {
   return headingLeanToQuat(heading, weight * imageLean + (1 - weight) * worldLean)
 }
 
-function body({ pose, poseWorld }: Observation) {
+function body({ pose, poseWorld, leftHand, rightHand }: Observation) {
   const left = pose[11],
     right = pose[12]
   if ((left?.visibility ?? 0) < 0.5 || (right?.visibility ?? 0) < 0.5) return null
   return {
     torso: torso(left.x - right.x, right.y - left.y, poseWorld),
-    leftArm: arm(pose, 'left'),
-    rightArm: arm(pose, 'right'),
+    leftArm: arm(pose, leftHand[0], 'left'),
+    rightArm: arm(pose, rightHand[0], 'right'),
   }
 }
 
