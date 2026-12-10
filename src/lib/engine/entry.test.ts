@@ -5,7 +5,7 @@ import { rolldown } from 'rolldown'
 import { expect, it } from 'vitest'
 import { Quaternion, Matrix4, Vector3 } from 'three'
 import { Engine } from './engine'
-import type * as Entry from './entry'
+import * as Entry from './entry'
 import type { TrackingFrame } from '../tracking/frame-buffer'
 import { DEFAULT_FRAMING } from '../camera/framing'
 
@@ -152,4 +152,35 @@ it('keeps calibrating position but not angle while pose tracking is disabled', (
     })
   expect(engine.follower.ready).toBe(true)
   expect(engine.follower.angleReady).toBe(false)
+})
+
+it('recenters the packed camera and resumes position follow after recalibration', () => {
+  const { offsets }: Entry.Layout = JSON.parse(Entry.create(JSON.stringify({
+    bones: [], bindings: { presets: [], customs: [], lookAt: 'none' }, metrics: { anchor: [0, 1, 0], unit: 1 },
+  })))
+  let seq = 0
+  function observe(x: number) {
+    const frame: TrackingFrame = {
+      timestamp: ++seq, source: { width: 1, height: 1 }, placement: { anchor: { x, y: 0 }, scale: 1 },
+      face: null, view: null, body: null, leftHand: null, rightHand: null,
+    }
+    expect(Entry.observe(1, seq, JSON.stringify(frame))).toBe(true)
+  }
+  function camera(cameraFollow?: 'off' | 'position') {
+    const packed = Entry.draw(seq, 1 / 30, cameraFollow && JSON.stringify({
+      cameraFollow, smoothing: 0, positionSmoothing: 0, angleSmoothing: 0, aspect: 1, framing: DEFAULT_FRAMING,
+      parts: { face: true, torso: true, arms: false, hands: false },
+    } satisfies Entry.PackedSettings))
+    return packed.slice(offsets.position, offsets.quaternion + 4)
+  }
+  const base = camera('off')
+  for (let i = 0; i < 15; i++) observe(0)
+  observe(0.25)
+  expect(camera('position')).not.toEqual(base)
+  Entry.recenter()
+  expect(camera()).toEqual(base)
+  for (let i = 0; i < 15; i++) observe(0.25)
+  expect(camera()).toEqual(base)
+  observe(0)
+  expect(camera()).not.toEqual(base)
 })
