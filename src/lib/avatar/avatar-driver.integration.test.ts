@@ -606,17 +606,18 @@ it('fades the applied spine, not the unclamped shoulder angle', () => {
   const { vrm, node } = buildProceduralVRM('1')
   const d = neutralLandmarks()
   d.pose = structuredClone(T_POSE.landmarks)
-  d.poseWorld[11] = { x: -0.1, y: 0, z: Math.sqrt(3) * 0.1 }
-  d.poseWorld[12] = { x: 0.1, y: 0, z: -Math.sqrt(3) * 0.1 }
+  d.poseWorld[11] = { x: 0.1, y: 0, z: Math.sqrt(3) * 0.1 }
+  d.poseWorld[12] = { x: -0.1, y: 0, z: -Math.sqrt(3) * 0.1 }
   const buffer = new TrackingFrameBuffer(),
     driver = new AvatarDriver(vrm, buffer, 0)
+  const orbit = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 3)
   buffer.publish(envelope(d))
   for (const [now, expected] of [
     [0, Math.PI / 4],
     [750, Math.PI / 8],
     [1000, 0],
   ]) {
-    driver.update(now, 0.016, new THREE.Quaternion())
+    driver.update(now, 0.016, orbit)
     vrm.update(0.016)
     expect(
       node('spine').getWorldQuaternion(new THREE.Quaternion()).angleTo(new THREE.Quaternion()),
