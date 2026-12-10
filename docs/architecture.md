@@ -146,7 +146,7 @@ Measured on 2026-12-07 on an M4 Max in headless Chrome 156, with 1920x1080 30 fp
 
 ## Tracking to avatar
 
-`TrackingPipeline` turns each detection into a `TrackingFrame` (`src/lib/tracking/frame-buffer.ts`) in the worker or on the main thread. A frame holds camera-space targets (head rotation, torso, arms, and hands), gaze, raw blendshape scores, and the placement and viewpoint samples described below. `Engine.observe` calibrates the follower on each new `(epoch, seq)` but keeps only the latest detection for the driver. Before each `vrm.update`, `Engine.draw` advances follow, composes the camera, then gives that draw’s corrective orbit to the driver; a JavaScriptCore host can read the same results from one reusable float buffer. As a result, the avatar moves at the drawing rate (60 fps), while detections arrive at 18-28 fps on the test clips.
+In both the worker and the main thread, `TrackingPipeline` calls `trackingFrameFromDetection` (`src/lib/tracking/tracking-frame.ts`) to turn each detection into a `TrackingFrame`. A frame holds camera-space targets (head rotation, torso, arms, and hands), gaze, raw blendshape scores, and the placement and viewpoint samples described below. `Engine.observe` calibrates the follower on each new `(epoch, seq)` but keeps only the latest detection for the driver. Before each `vrm.update`, `Engine.draw` advances follow, composes the camera, then gives that draw’s corrective orbit to the driver; a JavaScriptCore host can read the same results from one reusable float buffer. As a result, the avatar moves at the drawing rate (60 fps), while detections arrive at 18-28 fps on the test clips.
 
 ### Estimators
 

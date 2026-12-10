@@ -1,5 +1,5 @@
 // MediaPipe normalizes x and z by image width but y by height. Geometry needs one unit on all three axes.
-import type { Detection } from '../mediapipe/landmarker-session'
+import type { Detection } from '../tracking/detection'
 import type { RawLandmark } from '../worker/protocol'
 
 /** Solver space faces −Z: change observation axes by a half turn about Y. */

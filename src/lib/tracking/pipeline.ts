@@ -5,10 +5,7 @@ import {
   type Landmarker,
 } from '../mediapipe/landmarker-session'
 import { PipelineProfiler, type StageTimings } from '../perf/pipeline-profiler'
-import { observe } from '../estimation/observation'
-import { estimators } from '../estimation'
-import { solveFaceFrame } from '../solver/face-frame'
-import { solveBodyFrame } from '../solver/body-frame'
+import { trackingFrameFromDetection } from './tracking-frame'
 import type { TrackingFrame } from './frame-buffer'
 import type { RawLandmarks } from '../worker/protocol'
 
@@ -45,14 +42,7 @@ export class TrackingPipeline {
     const detection = this.session.detect(image, request.timestamp)
     this.profiler.end('mediapipe')
     this.profiler.begin('solver')
-    const obs = observe(detection)
-    const frame = {
-      timestamp: request.timestamp,
-      source: obs.source,
-      ...solveFaceFrame(obs),
-      ...solveBodyFrame(obs),
-      view: estimators.viewpoint.sample(obs),
-    }
+    const frame = trackingFrameFromDetection(detection, request.timestamp)
     this.profiler.end('solver')
     const { face, pose, leftHand, rightHand } = detection
     const { sessionId, seq, streamEpoch } = request
