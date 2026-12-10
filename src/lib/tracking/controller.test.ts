@@ -86,7 +86,7 @@ it('skips a silent worker after 15 seconds, including during inference', async (
   expect(run.result.mock.lastCall?.[0]).toMatchObject({
     streamEpoch: 4,
     counts: { face: 0 },
-    seq: 1,
+    seq: 2,
   })
   run.close()
 })

@@ -321,7 +321,7 @@ describe('AvatarScene', () => {
     render(<AvatarScene vrm={mockVRM as never} drawingFps={60} updateAvatar={updateAvatar} />)
     frames.splice(0).forEach((cb) => cb(100))
 
-    expect(updateAvatar).toHaveBeenCalledExactlyOnceWith(12345, 0.016, expect.objectContaining({ x: 0, y: 0, z: 0, w: 1 }))
+    expect(updateAvatar).toHaveBeenCalledExactlyOnceWith(12345, 0.016, expect.objectContaining({ camera: expect.objectContaining({ isPerspectiveCamera: true }) }), expect.any(Function))
     expect(updateAvatar).toHaveBeenCalledBefore(mockVRM.update)
     expect(mockVRM.update).toHaveBeenCalledBefore(rendererInstances[0].render)
     expect(timerInstances[0].update).toHaveBeenCalledWith(100)

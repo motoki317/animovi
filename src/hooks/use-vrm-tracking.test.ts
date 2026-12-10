@@ -1,4 +1,6 @@
-import { Quaternion, Object3D } from 'three'
+import { Vector3, Object3D } from 'three'
+import { baseCamera } from '../lib/camera/compose-camera'
+import { DEFAULT_FRAMING } from '../lib/camera/framing'
 import { useTrackingStore } from '../stores/tracking-store'
 import type { WorkerInMessage, WorkerOutMessage } from '../lib/worker/protocol'
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
@@ -477,7 +479,7 @@ describe('useVRMTracking', () => {
           timings: {},
         },
       } })
-      result.current.updateAvatar(time, 1 / 30, new Quaternion())
+      result.current.updateAvatar(time, 1 / 30, baseCamera(DEFAULT_FRAMING, { anchor: new Vector3(), unit: 1 }, 1))
       return request
     }
     return { head, publish }

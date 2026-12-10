@@ -1,10 +1,11 @@
 import { useEffect, useRef, useCallback, useMemo } from 'react'
 import type { VRM } from '@pixiv/three-vrm'
 import { startPipeline } from '../lib/tracking/controller'
-import type { Quaternion } from 'three'
-import { AvatarDriver, type TrackingChannels } from '../lib/avatar/avatar-driver'
+import type { CameraBase } from '../lib/camera/compose-camera'
+import { Engine, type OnCamera } from '../lib/engine/engine'
+import { useSettingsStore } from '../stores/settings-store'
+import { AvatarAdapter, trackingParts, type TrackingChannels } from '../lib/avatar/avatar-driver'
 import { ViewpointFollower } from '../lib/camera/viewpoint-follower'
-import { TrackingFrameBuffer } from '../lib/tracking/frame-buffer'
 import { isVideoReady, waitForVideoReady } from '../lib/capture/video-readiness'
 import { useTrackingStore } from '../stores/tracking-store'
 import { trackingProfiler } from '../lib/perf/profiler-instances'
@@ -23,8 +24,8 @@ export interface UseVRMTrackingOptions extends TrackingChannels {
 
 export interface UseVRMTrackingResult {
   follower: ViewpointFollower
-  capabilities?: AvatarDriver['expressions']['capabilities']
-  updateAvatar: (now: number, dt: number, orbit: Quaternion) => void
+  capabilities?: AvatarAdapter['expressions']['capabilities']
+  updateAvatar: (now: number, dt: number, base: CameraBase, onCamera?: OnCamera) => void
   isTracking: boolean
   isInitializing: boolean
   isWaitingForVideo: boolean
@@ -50,13 +51,15 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   settings.current = options
   const controls = useRef<{ start(): void; stop(): void } | null>(null)
   const follower = useMemo(() => new ViewpointFollower(), [])
-  const buffer = useMemo(() => new TrackingFrameBuffer(), [vrm])
-  const driver = useMemo(() => vrm ? new AvatarDriver(vrm, buffer) : null, [vrm, buffer])
-  const updateAvatar = useCallback((now: number, dt: number, orbit: Quaternion) => {
-    if (!driver) return
-    driver.smoothing = settings.current.smoothing ?? 0.5
-    driver.update(now, dt, orbit, settings.current)
-  }, [driver])
+  const driver = useMemo(() => vrm ? new AvatarAdapter(vrm, follower) : null, [vrm, follower])
+  const engine = useMemo(() => driver?.engine ?? new Engine([], { presets: [], customs: [], lookAt: 'none' }, null, follower), [driver, follower])
+  const updateAvatar = useCallback((now: number, dt: number, base: CameraBase, onCamera?: OnCamera) => {
+    const { cameraFollow, positionSmoothing, angleSmoothing } = useSettingsStore.getState()
+    const frame = engine.draw(now, dt, { base, cameraFollow, positionSmoothing, angleSmoothing,
+      smoothing: settings.current.smoothing ?? 0.5, parts: trackingParts(settings.current) }, onCamera)
+    driver?.apply(frame.driver)
+  }, [driver, engine])
+  const sequence = useRef(0)
   const epoch = useRef(0)
   useEffect(() => {
     if (enabled) epoch.current++
@@ -144,9 +147,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           if (process.env.NODE_ENV === 'development' && envelope.frame.face) {
             Object.assign(envelope.frame.face.blendshapes, window.animoviBlendshapes)
           }
-          const { timestamp, placement, body, view } = envelope.frame
-          follower.observe(envelope.streamEpoch, timestamp, placement, poseTracking && body ? view : null)
-          buffer.publish(envelope)
+          if (!driver.engine.observe(envelope.streamEpoch, envelope.seq, envelope.frame, poseTracking)) return
           trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))
             trackingProfiler.record(stage, timing.lastMs)
@@ -165,6 +166,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
             })
         },
       },
+      sequence,
     )
     return () => {
       active = false
@@ -173,7 +175,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       controls.current = null
       set({ pipelineState: 'idle', pipelineStatus: null, error: null, debugData: null })
     }
-  }, [enabled, source, videoRef, driver, buffer, follower, poseTracking, handTracking])
+  }, [enabled, source, videoRef, driver, poseTracking, handTracking])
 
   const start = useCallback(() => controls.current?.start(), [])
   const stop = useCallback(() => controls.current?.stop(), [])

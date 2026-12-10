@@ -2,9 +2,11 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
-import { BASE_VIEW, type FollowState, type ViewpointFollower } from '../lib/camera/viewpoint-follower'
+import { BASE_VIEW, type FollowState } from '../lib/camera/viewpoint-follower'
 import { createAmbientOcclusion } from '../lib/ambient-occlusion'
 import { lightIntensity } from '../lib/lighting'
+import type { OnCamera } from '../lib/engine/engine'
+import type { UseVRMTrackingResult } from '../hooks/use-vrm-tracking'
 import { CameraRig } from '../lib/camera/camera-rig'
 import { avatarMetrics } from '../lib/avatar/avatar-metrics'
 import { useSettingsStore } from '../stores/settings-store'
@@ -23,9 +25,8 @@ export interface AvatarSceneHandle {
 }
 
 interface AvatarSceneProps {
-  follower?: ViewpointFollower
   onFollow?: (state: Readonly<FollowState>, position: THREE.Vector3) => void
-  updateAvatar?: (now: number, dt: number, orbit: THREE.Quaternion) => void
+  updateAvatar?: UseVRMTrackingResult['updateAvatar']
   vrm?: VRM | null
   backgroundType?: BackgroundType
   backgroundColor?: string
@@ -40,7 +41,6 @@ interface AvatarSceneProps {
 export function AvatarScene({
   vrm,
   updateAvatar,
-  follower,
   onFollow,
   backgroundType = 'solid',
   backgroundColor = '#1a1a2e',
@@ -62,8 +62,8 @@ export function AvatarScene({
   vrmRef.current = vrm ?? null
   const updateAvatarRef = useRef(updateAvatar)
   updateAvatarRef.current = updateAvatar
-  const followRef = useRef({ follower, onFollow })
-  followRef.current = { follower, onFollow }
+  const followRef = useRef(onFollow)
+  followRef.current = onFollow
   const drawingFpsRef = useRef(drawingFps)
   drawingFpsRef.current = drawingFps
   const onRendererInfoRef = useRef(onRendererInfo)
@@ -155,6 +155,12 @@ export function AvatarScene({
     let animationId: number
     let lastFrameTime = 0
     let rendererInfoCounter = 0
+    const onCamera: OnCamera = (pose, follow) => {
+      rig.applyPose(pose)
+      followRef.current?.(follow, rig.camera.position)
+      renderProfiler.end('controls')
+      renderProfiler.begin('driver')
+    }
     function animate(timestamp = 0) {
       animationId = requestAnimationFrame(animate)
 
@@ -175,17 +181,9 @@ export function AvatarScene({
       renderProfiler.begin('controls')
       // Damping needs an update on every frame.
       rig.update()
-      const now = performance.now()
-      const settings = useSettingsStore.getState()
-      const mode = settings.cameraFollow
-      const state = followRef.current.follower?.update(now, deltaTime, mode === 'position-and-angle', settings)
-      const follow = mode === 'off' ? BASE_VIEW : state ?? BASE_VIEW
-      const { camera, C } = rig.compose(follow)
-      followRef.current.onFollow?.(follow, camera.position)
-      renderProfiler.end('controls')
-
-      renderProfiler.begin('driver')
-      updateAvatarRef.current?.(now, deltaTime, C)
+      if (updateAvatarRef.current) updateAvatarRef.current(performance.now(), deltaTime, rig.cameraBase, onCamera)
+      else onCamera(rig.base, BASE_VIEW)
+      const camera = rig.camera
       renderProfiler.end('driver')
 
       renderProfiler.begin('vrm_update')
