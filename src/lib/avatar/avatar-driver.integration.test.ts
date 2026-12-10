@@ -1,4 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { createHash } from 'node:crypto'
+import { loadFixture, replay } from '../test-utils/tracking-fixture'
+import { TrackingPipeline } from '../tracking/pipeline'
+import { LandmarkerSession } from '../mediapipe/landmarker-session'
 import * as THREE from 'three'
 import {
   VRMExpression,
@@ -48,7 +52,7 @@ const FIXTURES: PoseFixture[] = [T_POSE, ARMS_FORWARD, ARMS_DOWN, ARMS_UP, ELBOW
 // arm and forearm (0.27 and 0.25) have another length ratio than the fixture's.
 const DRIFT_TOLERANCE_DEG = 1
 
-function buildProceduralVRM(metaVersion: '0' | '1') {
+function buildProceduralVRM(metaVersion: '0' | '1', names = ['blinkLeft', 'blinkRight']) {
   const scene = new THREE.Group()
   const raw: Partial<Record<VRMHumanBoneName, THREE.Object3D>> = {}
   function bone(name: VRMHumanBoneName, parent: THREE.Object3D, x: number, y: number, z: number) {
@@ -83,8 +87,8 @@ function buildProceduralVRM(metaVersion: '0' | '1') {
 
   const expressionManager = new VRMExpressionManager()
   const mesh = new THREE.Mesh()
-  mesh.morphTargetInfluences = [0, 0]
-  for (const [index, name] of ['blinkLeft', 'blinkRight'].entries()) {
+  mesh.morphTargetInfluences = names.map(() => 0)
+  for (const [index, name] of names.entries()) {
     const e = new VRMExpression(name)
     e.addBind(new VRMExpressionMorphTargetBind({ primitives: [mesh], index, weight: 1 }))
     expressionManager.registerExpression(e)
@@ -692,3 +696,58 @@ it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(channel === 'faceTracking' ? 0 : 1)
   },
 )
+
+describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
+  it.each(['test', 'test2'] as const)('matches every draw of %s', async (clip) => {
+    using init = vi.spyOn(LandmarkerSession.prototype, 'initialize').mockResolvedValue(undefined)
+    using detect = vi.spyOn(LandmarkerSession.prototype, 'detect')
+    const pipeline = await TrackingPipeline.open('holistic', 'CPU')
+    const fixture = loadFixture(clip)
+    const fallbacks = ['eyeBlinkRight', 'mouthFunnel', 'jawOpen', 'mouthPucker']
+    const names = [
+      ...fixture.channels.filter((n) => !fallbacks.includes(n)),
+      'blinkRight',
+      'oh',
+      'aa',
+      'ou',
+      'EyeBlinkSmileLeft',
+      'happy',
+    ]
+    const { vrm } = buildProceduralVRM(version, names)
+    const buffer = new TrackingFrameBuffer(),
+      driver = new AvatarDriver(vrm, buffer)
+    const digest = createHash('sha256')
+    const image = document.createElement('video'),
+      orbit = new THREE.Quaternion()
+    let seq = 0
+    for (const f of replay(fixture)) {
+      detect.mockReturnValue({
+        source: f.source,
+        face: f.face ?? [],
+        pose: f.pose ?? [],
+        poseWorld: f.poseWorld ?? [],
+        leftHand: [],
+        rightHand: [],
+        blendshapes: Object.entries(f.blendshapes ?? {}).map(([categoryName, score], index) => ({
+          categoryName,
+          score,
+          index,
+          displayName: '',
+        })),
+      })
+      const timestamp = f.time * 1000
+      buffer.publish(
+        pipeline.process(image, { timestamp, seq: seq++, sessionId: 1, streamEpoch: 1, includeRaw: false }),
+      )
+      driver.update(timestamp, 1 / 15, orbit)
+      vrm.update(1 / 15)
+      const weights = vrm.expressionManager!.expressions.map((e) => e.weight)
+      digest.update(Buffer.from(new Float64Array(weights).buffer))
+      for (const eye of ['leftEye', 'rightEye'] as const) {
+        const { x, y, z, order } = vrm.humanoid.getNormalizedBoneNode(eye)!.rotation
+        digest.update(Buffer.from(new Float64Array([x, y, z]).buffer)).update(order)
+      }
+    }
+    expect(digest.digest('hex')).toMatchSnapshot()
+  })
+})
