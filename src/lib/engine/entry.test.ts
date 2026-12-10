@@ -120,6 +120,8 @@ it('decodes every packed draw in a bare host across loss and source restart', as
   expect(api.draw(hostTime + 500, 0.5)[jaw]).toBeCloseTo(1)
   expect(api.draw(hostTime + 750, 0.25)[jaw]).toBeCloseTo(0.5)
   expect(api.draw(hostTime + 1000, 0.25)[jaw]).toBeNaN()
+  expect(api.observePhone('jawOpen&75|=head#0,0,0,0,0,0|rightEye#0,0,0|leftEye#0,0,0|', hostTime + 1001)).toBe(true)
+  expect(api.draw(hostTime + 1001, 1)[jaw]).toBeCloseTo(0.75)
 })
 
 it('keeps calibrating position but not angle while pose tracking is disabled', () => {
@@ -183,4 +185,38 @@ it('recenters the packed camera and resumes position follow after recalibration'
   expect(camera()).toEqual(base)
   observe(0)
   expect(camera()).not.toEqual(base)
+})
+
+it('selects the phone on draw without refreshing webcam arms or hands', () => {
+  const { offsets }: Entry.Layout = JSON.parse(
+    Entry.create(
+      JSON.stringify({
+        bones: ['leftLowerArm', 'leftIndexProximal'],
+        bindings: { presets: [], customs: [], lookAt: 'bone' },
+        metrics: { anchor: [0, 1, 0], unit: 1 },
+      }),
+    ),
+  )
+  const finger = { curl: 1, spread: 0 }
+  const webcam: TrackingFrame = {
+    timestamp: 0, source: { width: 640, height: 480 }, view: null, placement: null, rightHand: null,
+    body: { leftArm: { upper: [0, 0, 0, 1], elbowFlex: 1, visibility: 1 }, torso: null, rightArm: null },
+    leftHand: { wrist: null, fingers: { index: finger, thumb: finger, middle: finger, ring: finger, pinky: finger } },
+    face: { rotation: [0, 0, 0, 1], gaze: { x: 0, y: 0 }, blendshapes: { jawOpen: 0.8 } },
+  }
+  const phone = 'eyeWide_L&50|jawOpen&20|=head#0,0,0,0,0,0|rightEye#0,19,0|leftEye#0,19,0|'
+  expect(Entry.observePhone(phone, 0)).toBe(true)
+  expect(Entry.draw(0, 1)[offsets.blendshapes.jawOpen]).toBeCloseTo(0.2)
+  Entry.observe(0, 1, JSON.stringify(webcam))
+  expect(Entry.observePhone(phone, 100)).toBe(true)
+  expect(Entry.observePhone(phone, 99)).toBe(false)
+  expect(Entry.observePhone('', 600)).toBe(false)
+  const fresh = Entry.draw(600, 1)
+  expect(fresh[offsets.blendshapes.jawOpen]).toBeCloseTo(0.2)
+  expect(fresh[offsets.gaze + 1]).toBeCloseTo(-Math.PI / 6)
+  expect(fresh[offsets.bones.leftLowerArm + 1]).toBeCloseTo(Math.sin(-0.8 / 2))
+  expect(fresh[offsets.bones.leftIndexProximal + 2]).toBeCloseTo(Math.sin((0.8 * Math.PI) / 4))
+  const fallback = Entry.draw(601, 1)
+  expect(fallback[offsets.blendshapes.jawOpen]).toBeCloseTo((0.8 * (1000 - 601)) / 500)
+  expect(fallback[offsets.blendshapes.eyeWideLeft]).toBeNaN()
 })

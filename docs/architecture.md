@@ -148,6 +148,10 @@ Measured on 2026-12-07 on an M4 Max in headless Chrome 156, with 1920x1080 30 fp
 
 In both the worker and the main thread, `TrackingPipeline` calls `trackingFrameFromDetection` (`src/lib/tracking/tracking-frame.ts`) to turn each detection into a `TrackingFrame`. A frame holds camera-space targets (head rotation, torso, arms, and hands), gaze, raw blendshape scores, and the placement and viewpoint samples described below. `Engine.observe` calibrates the follower on each new `(epoch, seq)` but keeps only the latest detection for the driver. Before each `vrm.update`, `Engine.draw` advances follow, composes the camera, then gives that draw’s corrective orbit to the driver; a JavaScriptCore host can read the same results from one reusable float buffer. As a result, the avatar moves at the drawing rate (60 fps), while detections arrive at 18-28 fps on the test clips.
 
+### iPhone face input
+
+A native host can pass an [iFacialMocap UDP packet](https://www.ifacialmocap.com/for-developer/) to `observePhone(text, hostTimestampMs)`. `hostTimestampMs` must use the same monotonic clock as `draw`. If `observePhone` returns `false`, the engine discarded the packet without updating the face. For 500 ms after an accepted packet's timestamp, `draw` uses the phone face. After 500 ms, `draw` falls back to the latest webcam face at its original capture time, so the normal tracking-loss fade still applies. Body, hands, and camera follow always use webcam samples. The phone's head position does not move the camera.
+
 ### Estimators
 
 MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix (mediapipe#5268), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The app estimates these quantities in `src/lib/estimation/`. Each quantity has an interface, and `estimators` in `index.ts` is the single registry that the pipeline uses. A new source, such as FaceLandmarker's matrix or an iPhone ARKit feed, plugs in as another implementation of the same interface.

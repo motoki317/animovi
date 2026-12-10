@@ -108,3 +108,41 @@ it('can capture current head as front, but cannot capture a held or expired face
   core.update(1003, 1, settings)
   expect(core.detectedHead).toBeNull()
 })
+
+it.each([0, 1200])('restores the webcam loss state after phone expiry (last webcam face at %i ms)', lastGood => {
+  const webcam = new AvatarDriverCore(['head'], bindings)
+  const mixed = new AvatarDriverCore(['head'], bindings)
+  const phone = { timestamp: 1100, face }
+  const smooth = { ...settings, smoothing: 0.8 }
+  const draw = (now: number) => [webcam.update(now, 0.016, smooth), mixed.update(now, 0.016, smooth, orbit, phone)]
+  const observeBoth = (timestamp: number, sample: TrackingFrame['face']) => {
+    for (const core of [webcam, mixed]) core.observe({ ...blank, timestamp, face: sample })
+  }
+  observeBoth(0, face)
+  draw(0)
+  observeBoth(1000, null)
+  draw(1000)
+  draw(1100)
+  if (lastGood === 1200) {
+    observeBoth(lastGood, { rotation: turned.clone().invert().toArray(), gaze: { x: -1, y: 1 }, blendshapes: { jawOpen: 0.25 } })
+    draw(lastGood)
+  }
+  observeBoth(1300, null)
+  draw(1300)
+  const [hidden, visible] = draw(1600)
+  expect(visible.blendshapes.jawOpen).toBeGreaterThan(hidden.blendshapes.jawOpen ?? 0)
+  for (const now of [1601, 1950, 2300]) {
+    const [control, fallback] = draw(now)
+    if (now === 1601 && lastGood === 0) {
+      expect(fallback.expressions.weights[0]).toBe(0)
+      expect(fallback.expressions.gaze).toEqual({ pitch: 0, yaw: 0 })
+    }
+    expect(fallback.blendshapes).toEqual(control.blendshapes)
+    expect(fallback.raw).toEqual(control.raw)
+    expect(fallback.rotations).toEqual(control.rotations)
+    expect(fallback.expressions.gaze?.pitch ?? 0).toBe(control.expressions.gaze?.pitch ?? 0)
+    expect(fallback.expressions.gaze?.yaw ?? 0).toBe(control.expressions.gaze?.yaw ?? 0)
+    expect(fallback.expressions.weights[0] ?? 0).toBe(control.expressions.weights[0] ?? 0)
+    expect(mixed.detectedHead).toEqual(webcam.detectedHead)
+  }
+})
