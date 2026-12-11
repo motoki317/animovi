@@ -116,5 +116,3 @@ export const ELBOWS_BENT: PoseFixture = {
     rightWrist: { x: 0.35, y: 0.45, z: -0.20 },
   }),
 }
-
-export const ALL_FIXTURES: PoseFixture[] = [T_POSE, ARMS_FORWARD, ARMS_DOWN, ARMS_UP, ELBOWS_BENT]

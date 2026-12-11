@@ -1,10 +1,13 @@
-import type { VRM } from '@pixiv/three-vrm'
+import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm'
 import * as THREE from 'three'
 import type { RawLandmarks, RawLandmark } from '../worker/protocol'
 import type { AppliedRotations } from '../avatar/avatar-driver'
 import {
   AXIS_JOINTS,
-  HAND_INDICES,
+  HAND_JOINTS,
+  HAND_MIDDLE_MCP_INDEX,
+  HAND_SIDES,
+  HAND_WRIST_INDEX,
   POSE_INDICES,
   type Skeleton,
   type SkeletonPoint,
@@ -53,11 +56,6 @@ function normalizeLandmark(p: RawLandmark, frame: Frame): Vec3 {
   }
 }
 
-function isVisible(p: RawLandmark | undefined): boolean {
-  if (!p) return false
-  return (p.visibility ?? 1) >= VISIBILITY_THRESHOLD
-}
-
 function addPosePoints(
   out: Record<string, SkeletonPoint>,
   pose: RawLandmark[],
@@ -68,7 +66,7 @@ function addPosePoints(
     if (!lm) continue
     out[name] = {
       position: normalizeLandmark(lm, frame),
-      visible: isVisible(lm),
+      visible: (lm.visibility ?? 1) >= VISIBILITY_THRESHOLD,
     }
   }
 }
@@ -77,16 +75,14 @@ function addHandPoints(
   out: Record<string, SkeletonPoint>,
   hand: RawLandmark[],
   frame: Frame,
-  side: 'left' | 'right',
+  side: (typeof HAND_SIDES)[number],
 ): void {
-  const wristPoint = out[side === 'left' ? 'leftWrist' : 'rightWrist']
-  if (!wristPoint || !hand[HAND_INDICES.wrist]) return
-
+  const wristPoint = out[`${side}Wrist`]
   // Anchor the hand at the pose wrist and draw every hand at the same palm
   // size (wrist to middle MCP), whatever its size in the image.
-  const handWrist = hand[HAND_INDICES.wrist]
-  const middleMCP = hand[HAND_INDICES.middleMCP]
-  if (!middleMCP) return
+  const handWrist = hand[HAND_WRIST_INDEX]
+  const middleMCP = hand[HAND_MIDDLE_MCP_INDEX]
+  if (!wristPoint || !handWrist || !middleMCP) return
 
   const dx = middleMCP.x - handWrist.x
   const dy = middleMCP.y - handWrist.y
@@ -97,16 +93,15 @@ function addHandPoints(
   // In shoulder widths.
   const targetPalmSize = 0.25
 
-  for (const [partName, idx] of Object.entries(HAND_INDICES) as Array<[keyof typeof HAND_INDICES, number]>) {
-    const lm = hand[idx]
+  for (const [partName, index] of HAND_JOINTS) {
+    const lm = hand[index]
     if (!lm) continue
-    if (partName === 'wrist') continue // The pose supplies the wrist point.
 
     const localX = (lm.x - handWrist.x) / palmSize * targetPalmSize
     const localY = (lm.y - handWrist.y) / palmSize * targetPalmSize
     const localZ = (lm.z - handWrist.z) / palmSize * targetPalmSize
 
-    const fullName = `${side}${partName.charAt(0).toUpperCase()}${partName.slice(1)}`
+    const fullName = `${side}${partName}`
     out[fullName] = {
       position: {
         x: wristPoint.position.x - localX,
@@ -127,11 +122,9 @@ export function buildRawSkeleton(raw: RawLandmarks): Skeleton | null {
   const points: Record<string, SkeletonPoint> = {}
   addPosePoints(points, raw.pose, frame)
 
-  if (raw.leftHand && raw.leftHand.length > 0) {
-    addHandPoints(points, raw.leftHand, frame, 'left')
-  }
-  if (raw.rightHand && raw.rightHand.length > 0) {
-    addHandPoints(points, raw.rightHand, frame, 'right')
+  for (const side of HAND_SIDES) {
+    const hand = raw[`${side}Hand`]
+    if (hand && hand.length > 0) addHandPoints(points, hand, frame, side)
   }
 
   return { points, axes: [] }
@@ -139,10 +132,8 @@ export function buildRawSkeleton(raw: RawLandmarks): Skeleton | null {
 
 const _tmpVec = new THREE.Vector3()
 
-function sampleBonePosition(vrm: VRM, boneName: string, frame: Frame): Vec3 | null {
-  // The names come from string tables, so `as never` bypasses the
-  // VRMHumanBoneName union. An unknown name returns null.
-  const bone = vrm.humanoid.getNormalizedBoneNode(boneName as never)
+function sampleBonePosition(vrm: VRM, boneName: VRMHumanBoneName, frame: Frame): Vec3 | null {
+  const bone = vrm.humanoid.getNormalizedBoneNode(boneName)
   if (!bone) return null
   bone.getWorldPosition(_tmpVec)
   return {
@@ -152,11 +143,26 @@ function sampleBonePosition(vrm: VRM, boneName: string, frame: Frame): Vec3 | nu
   }
 }
 
+// MediaPipe shoulders align with the upper arms. VRM shoulder bones are optional clavicles.
+const VRM_BONE_FOR_POINT = {
+  leftShoulder: 'leftUpperArm',
+  rightShoulder: 'rightUpperArm',
+  leftElbow: 'leftLowerArm',
+  rightElbow: 'rightLowerArm',
+  leftWrist: 'leftHand',
+  rightWrist: 'rightHand',
+  leftHip: 'leftUpperLeg',
+  rightHip: 'rightUpperLeg',
+  nose: 'head',
+  spine: 'spine',
+  head: 'head',
+} as const
+
 // Uses the same bones as the leftShoulder and rightShoulder points, so the
 // drawn shoulder width is 1 as on the raw side.
 function shoulderFrameFromVRM(vrm: VRM): Frame | null {
-  const ls = vrm.humanoid.getNormalizedBoneNode('leftUpperArm')
-  const rs = vrm.humanoid.getNormalizedBoneNode('rightUpperArm')
+  const ls = vrm.humanoid.getNormalizedBoneNode(VRM_BONE_FOR_POINT.leftShoulder)
+  const rs = vrm.humanoid.getNormalizedBoneNode(VRM_BONE_FOR_POINT.rightShoulder)
   if (!ls || !rs) return null
 
   const lPos = ls.getWorldPosition(new THREE.Vector3())
@@ -168,48 +174,6 @@ function shoulderFrameFromVRM(vrm: VRM): Frame | null {
     origin: { x: (lPos.x + rPos.x) / 2, y: (lPos.y + rPos.y) / 2, z: (lPos.z + rPos.z) / 2 },
     scale: width,
   }
-}
-
-/**
- * Pose landmarks 11 and 12 mark the shoulder joints, where the upper-arm bones
- * start. The VRM `leftShoulder` and `rightShoulder` bones are the optional
- * clavicles. The spine and head points anchor the AXIS_JOINTS triads.
- */
-const VRM_BONE_FOR_POINT: Record<string, string[]> = {
-  leftShoulder: ['leftUpperArm'],
-  rightShoulder: ['rightUpperArm'],
-  leftElbow: ['leftLowerArm'],
-  rightElbow: ['rightLowerArm'],
-  leftWrist: ['leftHand'],
-  rightWrist: ['rightHand'],
-  leftHip: ['leftUpperLeg'],
-  rightHip: ['rightUpperLeg'],
-  nose: ['head'],
-  spine: ['spine'],
-  head: ['head'],
-}
-
-const VRM_HAND_BONE_MAP: Record<string, string> = {
-  ThumbCMC: 'ThumbMetacarpal',
-  ThumbMCP: 'ThumbProximal',
-  ThumbIP: 'ThumbDistal',
-  ThumbTip: 'ThumbDistal', // VRM has no fingertip bones.
-  IndexMCP: 'IndexProximal',
-  IndexPIP: 'IndexIntermediate',
-  IndexDIP: 'IndexDistal',
-  IndexTip: 'IndexDistal',
-  MiddleMCP: 'MiddleProximal',
-  MiddlePIP: 'MiddleIntermediate',
-  MiddleDIP: 'MiddleDistal',
-  MiddleTip: 'MiddleDistal',
-  RingMCP: 'RingProximal',
-  RingPIP: 'RingIntermediate',
-  RingDIP: 'RingDistal',
-  RingTip: 'RingDistal',
-  PinkyMCP: 'LittleProximal',
-  PinkyPIP: 'LittleIntermediate',
-  PinkyDIP: 'LittleDistal',
-  PinkyTip: 'LittleDistal',
 }
 
 /**
@@ -230,33 +194,22 @@ export function buildAppliedSkeleton(
 
   const points: Record<string, SkeletonPoint> = {}
 
-  for (const [pointName, candidates] of Object.entries(VRM_BONE_FOR_POINT)) {
-    for (const boneName of candidates) {
-      const pos = sampleBonePosition(vrm, boneName, frame)
-      if (pos) {
-        points[pointName] = { position: pos, visible: true }
-        break
-      }
-    }
+  for (const [pointName, boneName] of Object.entries(VRM_BONE_FOR_POINT)) {
+    const pos = sampleBonePosition(vrm, boneName, frame)
+    if (pos) points[pointName] = { position: pos, visible: true }
   }
 
   // VRM 1.0 hand-bone names. three-vrm also exposes VRM 0.x models under them.
-  for (const side of ['left', 'right'] as const) {
-    const wristPoint = points[side === 'left' ? 'leftWrist' : 'rightWrist']
-    if (!wristPoint) continue
-    for (const [partName, vrmBaseName] of Object.entries(VRM_HAND_BONE_MAP)) {
-      const fullVrmName = `${side}${vrmBaseName}`
-      const pos = sampleBonePosition(vrm, fullVrmName, frame)
-      if (pos) {
-        const pointName = `${side}${partName}`
-        points[pointName] = { position: pos, visible: true }
-      }
+  for (const side of HAND_SIDES) {
+    if (!points[`${side}Wrist`]) continue
+    for (const [partName, , boneSuffix] of HAND_JOINTS) {
+      const pos = sampleBonePosition(vrm, `${side}${boneSuffix}`, frame)
+      if (pos) points[`${side}${partName}`] = { position: pos, visible: true }
     }
   }
 
   const axes = AXIS_JOINTS.flatMap((joint) => {
-    const boneNameForApplied = APPLIED_KEY_FOR_JOINT[joint] ?? joint
-    const rot = applied[boneNameForApplied]
+    const rot = applied[VRM_BONE_FOR_POINT[joint]]
     if (!rot) return []
     if (!points[joint]) return []
     return [{
@@ -266,14 +219,4 @@ export function buildAppliedSkeleton(
   })
 
   return { points, axes }
-}
-
-/** The driver keys AppliedRotations by VRM bone name, not by skeleton point name. */
-const APPLIED_KEY_FOR_JOINT: Record<string, string> = {
-  leftShoulder: 'leftUpperArm',
-  rightShoulder: 'rightUpperArm',
-  leftElbow: 'leftLowerArm',
-  rightElbow: 'rightLowerArm',
-  spine: 'spine',
-  head: 'head',
 }

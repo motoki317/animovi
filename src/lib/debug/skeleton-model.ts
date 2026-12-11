@@ -32,6 +32,48 @@ export interface Skeleton {
   axes: SkeletonAxes[]
 }
 
+export const HAND_SIDES = ['left', 'right'] as const
+
+export const HAND_WRIST_INDEX = 0
+export const HAND_MIDDLE_MCP_INDEX = 9
+
+// Each row pairs a MediaPipe landmark index with its VRM bone suffix.
+// VRM has no fingertip bones, so tips use the corresponding distal bones.
+const FINGER_CHAINS = [
+  [
+    ['ThumbCMC', 1, 'ThumbMetacarpal'],
+    ['ThumbMCP', 2, 'ThumbProximal'],
+    ['ThumbIP', 3, 'ThumbDistal'],
+    ['ThumbTip', 4, 'ThumbDistal'],
+  ],
+  [
+    ['IndexMCP', 5, 'IndexProximal'],
+    ['IndexPIP', 6, 'IndexIntermediate'],
+    ['IndexDIP', 7, 'IndexDistal'],
+    ['IndexTip', 8, 'IndexDistal'],
+  ],
+  [
+    ['MiddleMCP', HAND_MIDDLE_MCP_INDEX, 'MiddleProximal'],
+    ['MiddlePIP', 10, 'MiddleIntermediate'],
+    ['MiddleDIP', 11, 'MiddleDistal'],
+    ['MiddleTip', 12, 'MiddleDistal'],
+  ],
+  [
+    ['RingMCP', 13, 'RingProximal'],
+    ['RingPIP', 14, 'RingIntermediate'],
+    ['RingDIP', 15, 'RingDistal'],
+    ['RingTip', 16, 'RingDistal'],
+  ],
+  [
+    ['PinkyMCP', 17, 'LittleProximal'],
+    ['PinkyPIP', 18, 'LittleIntermediate'],
+    ['PinkyDIP', 19, 'LittleDistal'],
+    ['PinkyTip', 20, 'LittleDistal'],
+  ],
+] as const
+
+export const HAND_JOINTS = FINGER_CHAINS.flat()
+
 export const BONE_CONNECTIONS: ReadonlyArray<readonly [string, string]> = [
   // Torso
   ['leftShoulder', 'rightShoulder'],
@@ -49,60 +91,25 @@ export const BONE_CONNECTIONS: ReadonlyArray<readonly [string, string]> = [
   ['leftShoulder', 'nose'],
   ['rightShoulder', 'nose'],
 
-  // Left hand: one chain per finger, from the wrist.
-  ['leftWrist', 'leftThumbCMC'],
-  ['leftThumbCMC', 'leftThumbMCP'],
-  ['leftThumbMCP', 'leftThumbIP'],
-  ['leftThumbIP', 'leftThumbTip'],
-  ['leftWrist', 'leftIndexMCP'],
-  ['leftIndexMCP', 'leftIndexPIP'],
-  ['leftIndexPIP', 'leftIndexDIP'],
-  ['leftIndexDIP', 'leftIndexTip'],
-  ['leftWrist', 'leftMiddleMCP'],
-  ['leftMiddleMCP', 'leftMiddlePIP'],
-  ['leftMiddlePIP', 'leftMiddleDIP'],
-  ['leftMiddleDIP', 'leftMiddleTip'],
-  ['leftWrist', 'leftRingMCP'],
-  ['leftRingMCP', 'leftRingPIP'],
-  ['leftRingPIP', 'leftRingDIP'],
-  ['leftRingDIP', 'leftRingTip'],
-  ['leftWrist', 'leftPinkyMCP'],
-  ['leftPinkyMCP', 'leftPinkyPIP'],
-  ['leftPinkyPIP', 'leftPinkyDIP'],
-  ['leftPinkyDIP', 'leftPinkyTip'],
-
-  // Right hand
-  ['rightWrist', 'rightThumbCMC'],
-  ['rightThumbCMC', 'rightThumbMCP'],
-  ['rightThumbMCP', 'rightThumbIP'],
-  ['rightThumbIP', 'rightThumbTip'],
-  ['rightWrist', 'rightIndexMCP'],
-  ['rightIndexMCP', 'rightIndexPIP'],
-  ['rightIndexPIP', 'rightIndexDIP'],
-  ['rightIndexDIP', 'rightIndexTip'],
-  ['rightWrist', 'rightMiddleMCP'],
-  ['rightMiddleMCP', 'rightMiddlePIP'],
-  ['rightMiddlePIP', 'rightMiddleDIP'],
-  ['rightMiddleDIP', 'rightMiddleTip'],
-  ['rightWrist', 'rightRingMCP'],
-  ['rightRingMCP', 'rightRingPIP'],
-  ['rightRingPIP', 'rightRingDIP'],
-  ['rightRingDIP', 'rightRingTip'],
-  ['rightWrist', 'rightPinkyMCP'],
-  ['rightPinkyMCP', 'rightPinkyPIP'],
-  ['rightPinkyPIP', 'rightPinkyDIP'],
-  ['rightPinkyDIP', 'rightPinkyTip'],
+  ...HAND_SIDES.flatMap((side) =>
+    FINGER_CHAINS.flatMap((chain) =>
+      chain.map(([joint], index) => [
+        `${side}${chain[index - 1]?.[0] ?? 'Wrist'}`,
+        `${side}${joint}`,
+      ] as const),
+    ),
+  ),
 ]
 
 /** Points whose bones the driver rotates. The applied pane draws an axis triad on each. */
-export const AXIS_JOINTS: readonly string[] = [
+export const AXIS_JOINTS = [
   'spine',
   'head',
   'leftShoulder',
   'leftElbow',
   'rightShoulder',
   'rightElbow',
-]
+] as const
 
 /** MediaPipe Pose landmark indices. */
 export const POSE_INDICES = {
@@ -115,29 +122,4 @@ export const POSE_INDICES = {
   rightWrist: 16,
   leftHip: 23,
   rightHip: 24,
-} as const
-
-/** MediaPipe Hand landmark indices (21 per hand). */
-export const HAND_INDICES = {
-  wrist: 0,
-  thumbCMC: 1,
-  thumbMCP: 2,
-  thumbIP: 3,
-  thumbTip: 4,
-  indexMCP: 5,
-  indexPIP: 6,
-  indexDIP: 7,
-  indexTip: 8,
-  middleMCP: 9,
-  middlePIP: 10,
-  middleDIP: 11,
-  middleTip: 12,
-  ringMCP: 13,
-  ringPIP: 14,
-  ringDIP: 15,
-  ringTip: 16,
-  pinkyMCP: 17,
-  pinkyPIP: 18,
-  pinkyDIP: 19,
-  pinkyTip: 20,
 } as const
