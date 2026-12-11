@@ -45,20 +45,24 @@ function openDB(): Promise<IDBDatabase> {
 // abort, after every request in the transaction already succeeded.
 function transact<T>(
   mode: IDBTransactionMode,
-  run: (store: IDBObjectStore) => () => T
+  run: (store: IDBObjectStore, abort: (reason: unknown) => void) => () => T
 ): Promise<T> {
   return openDB().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, mode)
-        const readResult = run(tx.objectStore(STORE_NAME))
+        let abortReason: unknown
+        const readResult = run(tx.objectStore(STORE_NAME), (reason) => {
+          abortReason = reason
+          tx.abort()
+        })
         tx.oncomplete = () => {
           db.close()
           resolve(readResult())
         }
         tx.onabort = () => {
           db.close()
-          reject(tx.error ?? new Error('IndexedDB transaction aborted'))
+          reject(abortReason ?? tx.error ?? new Error('IndexedDB transaction aborted'))
         }
       })
   )
@@ -70,17 +74,26 @@ export async function saveVRM(
   name: string,
   size: number
 ): Promise<number> {
-  // No excludeId: the VRM being saved is the active one and is not stored yet,
-  // so eviction cannot remove the active VRM.
-  if ((await getVRMCount()) >= MAX_STORED_VRMS) {
-    await evictOldest()
-  }
+  return transact('readwrite', (store, abort) => {
+    let addRequest: IDBRequest<IDBValidKey>
+    const add = () => {
+      const now = Date.now()
+      try {
+        addRequest = store.add({ data, thumbnail, name, size, createdAt: now, lastUsedAt: now })
+      } catch (error) {
+        abort(error)
+      }
+    }
 
-  const now = Date.now()
-  const entry = { data, thumbnail, name, size, createdAt: now, lastUsedAt: now }
-  return transact('readwrite', (store) => {
-    const request = store.add(entry)
-    return () => request.result as number
+    const count = store.count()
+    count.onsuccess = () => {
+      if (count.result < MAX_STORED_VRMS) {
+        add()
+        return
+      }
+      deleteOldestEntry(store, undefined, add)
+    }
+    return () => addRequest.result as number
   })
 }
 
@@ -140,16 +153,27 @@ export function getVRMCount(): Promise<number> {
 
 export function evictOldest(excludeId?: number): Promise<void> {
   return transact('readwrite', (store) => {
-    const request = store.index('lastUsedAt').openCursor()
-    request.onsuccess = () => {
-      const cursor = request.result
-      if (!cursor) return
-      if ((cursor.value as StoredVRM).id === excludeId) {
-        cursor.continue()
-        return
-      }
-      cursor.delete()
-    }
+    deleteOldestEntry(store, excludeId)
     return () => undefined
   })
+}
+
+function deleteOldestEntry(
+  store: IDBObjectStore,
+  excludeId?: number,
+  onComplete?: () => void
+): void {
+  const request = store.index('lastUsedAt').openKeyCursor()
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) {
+      onComplete?.()
+      return
+    }
+    if (cursor.primaryKey === excludeId) {
+      cursor.continue()
+      return
+    }
+    store.delete(cursor.primaryKey).onsuccess = onComplete ?? null
+  }
 }

@@ -167,6 +167,20 @@ describe('vrm-storage', () => {
       expect(await loadVRM(ids[0])).toBeNull()
     })
 
+    it('should respect capacity when concurrent imports vie for the last slot', async () => {
+      const ids: number[] = []
+      for (let i = 0; i < MAX_STORED_VRMS - 1; i++) {
+        ids.push(await saveVRM(createBuffer(100), createThumbnail(), `vrm-${i}.vrm`, 100))
+      }
+
+      const importedIds = await Promise.all([
+        saveVRM(createBuffer(100), createThumbnail(), 'concurrent-a.vrm', 100),
+        saveVRM(createBuffer(100), createThumbnail(), 'concurrent-b.vrm', 100),
+      ])
+
+      expect((await listVRMs()).map(({ id }) => id)).toEqual([...ids.slice(1), ...importedIds])
+    })
+
     it('should keep MAX_STORED_VRMS constant at 10', () => {
       expect(MAX_STORED_VRMS).toBe(10)
     })
@@ -185,7 +199,12 @@ describe('vrm-storage', () => {
     })
 
     // A quota error aborts the transaction after the add request succeeded.
-    it('rejects saveVRM when the transaction aborts after the add succeeded', async () => {
+    it('rejects a save aborted after add succeeds and preserves the full gallery', async () => {
+      for (let i = 0; i < MAX_STORED_VRMS; i++) {
+        await saveVRM(createBuffer(100), createThumbnail(), `vrm-${i}.vrm`, 100)
+      }
+      const entriesBefore = await listVRMs()
+
       const add = IDBObjectStore.prototype.add
       vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
         this: IDBObjectStore,
@@ -197,6 +216,7 @@ describe('vrm-storage', () => {
       })
 
       await expect(saveVRM(createBuffer(100), createThumbnail(), 'a.vrm', 100)).rejects.toThrow()
+      expect(await listVRMs()).toEqual(entriesBefore)
     })
   })
 })
