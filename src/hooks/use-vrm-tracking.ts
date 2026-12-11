@@ -14,6 +14,7 @@ export interface UseVRMTrackingOptions extends TrackingChannels {
   vrm: VRM | null
   videoRef: React.RefObject<HTMLVideoElement | null>
   source?: MediaStream | string | null
+  captureFailed?: boolean
   /** Default: true. */
   enabled?: boolean
   /** 0 to 1. Default: 0.5. */
@@ -35,11 +36,14 @@ export interface UseVRMTrackingResult {
   stop: () => void
 }
 
+class VideoReadinessError extends Error {}
+
 export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingResult {
   const {
     vrm,
     videoRef,
     source,
+    captureFailed,
     enabled = true,
     poseTracking = true,
     handTracking = true,
@@ -50,6 +54,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   const settings = useRef(options)
   settings.current = options
   const controls = useRef<{ start(): void; stop(): void } | null>(null)
+  const stopForCaptureFailure = useRef<(() => void) | null>(null)
   const follower = useMemo(() => new ViewpointFollower(), [])
   const driver = useMemo(() => vrm ? new AvatarAdapter(vrm, follower) : null, [vrm, follower])
   const engine = useMemo(() => driver?.engine ?? new Engine([], { presets: [], customs: [], lookAt: 'none' }, null, follower), [driver, follower])
@@ -67,9 +72,10 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
 
   useEffect(() => {
     const video = videoRef.current
-    if (!enabled || !driver || !video) return
+    if (!enabled || !driver || !video || settings.current.captureFailed) return
     let active = true
     let paused = false
+    let videoWait: AbortController | undefined
     let generation = 0
     let raf: number | undefined
     let lastSubmit = 0
@@ -95,11 +101,20 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
         raf = requestAnimationFrame(loop)
       }
     }
-    function fail(reason: string) {
+    function fail(error: Error) {
       active = false
       stopLoop()
       controls.current = null
-      set({ pipelineState: 'error', error: new Error(reason) })
+      set({ pipelineState: 'error', error })
+    }
+    function dispose() {
+      active = false
+      controller.close()
+      videoWait?.abort()
+      stopLoop()
+      controls.current = null
+      stopForCaptureFailure.current = null
+      set({ pipelineState: 'idle', pipelineStatus: null, error: null, debugData: null })
     }
     const controller = startPipeline(
       poseTracking || handTracking ? 'holistic' : 'face',
@@ -107,20 +122,26 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       {
         status(pipelineStatus) {
           generation++
+          videoWait?.abort()
           stopLoop()
           controls.current = null
           set({ pipelineState: 'initializing', pipelineStatus, error: null, debugData: null })
         },
         async ready() {
+          if (settings.current.captureFailed) {
+            dispose()
+            return
+          }
           const owner = generation
           if (!isVideoReady(video)) {
+            videoWait = new AbortController()
             set({ pipelineState: 'waiting-video' })
             try {
-              await waitForVideoReady(video, { timeout: 30000 })
+              await waitForVideoReady(video, { timeout: 30000, signal: videoWait.signal })
             } catch (err) {
               if (active && owner === generation) {
                 controller.close()
-                fail(String(err))
+                fail(new VideoReadinessError(String(err)))
               }
               return
             }
@@ -140,7 +161,9 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           if (paused) set({ pipelineState: 'idle' })
           else startLoop()
         },
-        error: fail,
+        error(reason) {
+          fail(new Error(reason))
+        },
         result(envelope) {
           if (!active || paused) return
           const { counts, raw, timings } = envelope
@@ -168,14 +191,17 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       },
       sequence,
     )
-    return () => {
-      active = false
-      controller.close()
-      stopLoop()
-      controls.current = null
-      set({ pipelineState: 'idle', pipelineStatus: null, error: null, debugData: null })
+    stopForCaptureFailure.current = () => {
+      const { pipelineState, error } = useTrackingStore.getState()
+      if (pipelineState === 'initializing' || (error && !(error instanceof VideoReadinessError))) return
+      dispose()
     }
+    return dispose
   }, [enabled, source, videoRef, driver, poseTracking, handTracking])
+
+  useEffect(() => {
+    if (captureFailed) stopForCaptureFailure.current?.()
+  }, [captureFailed])
 
   const start = useCallback(() => controls.current?.start(), [])
   const stop = useCallback(() => controls.current?.stop(), [])
@@ -186,7 +212,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     isTracking: state === 'tracking',
     isInitializing: state === 'initializing',
     isWaitingForVideo: state === 'waiting-video',
-    error,
+    error: captureFailed && error instanceof VideoReadinessError ? null : error,
     start,
     stop,
   }

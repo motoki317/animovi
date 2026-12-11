@@ -6,12 +6,15 @@ import type { WorkerInMessage, WorkerOutMessage } from '../lib/worker/protocol'
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useVRMTracking } from './use-vrm-tracking'
-const { detect } = vi.hoisted(() => ({ detect: vi.fn(() => ({
-  source: { width: 640, height: 480 }, blendshapes: [], face: [], pose: [], poseWorld: [], leftHand: [], rightHand: [],
-})) }))
+const { initialize, detect } = vi.hoisted(() => ({
+  initialize: vi.fn().mockResolvedValue(undefined),
+  detect: vi.fn(() => ({
+    source: { width: 640, height: 480 }, blendshapes: [], face: [], pose: [], poseWorld: [], leftHand: [], rightHand: [],
+  })),
+}))
 vi.mock('../lib/mediapipe/landmarker-session', () => ({
   LandmarkerSession: class {
-    initialize = vi.fn().mockResolvedValue(undefined)
+    initialize = initialize
     detect = detect
     dispose = vi.fn()
   },
@@ -121,6 +124,79 @@ describe('useVRMTracking', () => {
 
     expect(result.current.isTracking).toBe(false)
     expect(result.current.isInitializing).toBe(false)
+  })
+
+  it('does not start a new session when capture has already failed', () => {
+    const workers = mockWorkers()
+    renderHook(() => useVRMTracking({
+      vrm: mockVRM as never,
+      videoRef: mockVideoRef,
+      captureFailed: true,
+    }))
+
+    expect(workers).toHaveLength(0)
+  })
+
+  it.each([false, true])('preserves an initialization failure (capture fails first: %s)', async (captureFailsFirst) => {
+    const workers = mockWorkers()
+    const failure = new Error('MediaPipe could not initialize')
+    initialize.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure)
+    const { rerender, result } = renderHook(
+      ({ captureFailed }) => useVRMTracking({ vrm: mockVRM as never, videoRef: mockVideoRef, captureFailed }),
+      { initialProps: { captureFailed: false } },
+    )
+    if (captureFailsFirst) rerender({ captureFailed: true })
+
+    await act(async () => {
+      for (let i = 0; i < 2; i++) {
+        workers[i].onmessage({ data: { type: 'error', message: failure.message } })
+      }
+    })
+    if (!captureFailsFirst) rerender({ captureFailed: true })
+
+    expect(result.current.error?.message).toBe(failure.message)
+  })
+
+  it.each([false, true])('closes the session on capture failure (capture fails before ready: %s)', async (captureFailsFirst) => {
+    const workers = mockWorkers()
+    const video = document.createElement('video')
+    const removeListener = vi.spyOn(video, 'removeEventListener')
+    const videoRef = { current: video }
+    const { rerender, result } = renderHook(
+      ({ captureFailed }) => useVRMTracking({ vrm: mockVRM as never, videoRef, captureFailed }),
+      { initialProps: { captureFailed: false } },
+    )
+    if (captureFailsFirst) rerender({ captureFailed: true })
+    await act(async () => workers[0].onmessage({ data: { type: 'ready' } }))
+    if (!captureFailsFirst) {
+      expect(result.current.isWaitingForVideo).toBe(true)
+      rerender({ captureFailed: true })
+      expect(removeListener).toHaveBeenCalledWith('loadeddata', expect.any(Function))
+    }
+
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1)
+    expect(result.current.isWaitingForVideo).toBe(false)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('clears a video readiness timeout when capture failure arrives later', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const workers = mockWorkers()
+    const videoRef = { current: document.createElement('video') }
+    const { rerender, result } = renderHook(
+      ({ captureFailed }) => useVRMTracking({ vrm: mockVRM as never, videoRef, captureFailed }),
+      { initialProps: { captureFailed: false } },
+    )
+    await act(async () => workers[0].onmessage({ data: { type: 'ready' } }))
+    await act(async () => vi.advanceTimersByTimeAsync(30000))
+    expect(result.current.error?.message).toContain('Video did not become ready')
+
+    rerender({ captureFailed: true })
+
+    expect(result.current.error).toBeNull()
   })
 
   it('should not initialize when VRM is null', () => {

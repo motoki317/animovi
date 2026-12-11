@@ -132,6 +132,8 @@ Some GPU failures appear only after initialization. On MediaPipe 0.10.35, Holist
 
 Each attempt starts a new session, and the controller ignores results from older sessions, so a late result from a replaced worker never reaches the avatar.
 
+A camera failure prevents new tracking sessions and closes a session once it reaches video readiness. Initialization already in progress can finish its fallback attempts so the page can report a MediaPipe failure alongside the camera error.
+
 ### Cost of face blendshapes
 
 MediaPipe 1.3.0 with face blendshapes adds 0.8-3.2 ms to the median `detectForVideo` call compared with 0.10.35 without them (across four paired runs). Most of that difference comes from the version upgrade rather than blendshapes. On 1.3.0, enabling blendshapes changed the median by -0.5 to +1.3 ms. Repeated runs of the same configuration varied by up to 2.2 ms. In the runs where FPS was recorded, the performance overlay read 17-21 fps across all three configurations.

@@ -39,7 +39,7 @@ function HomePageContent() {
   const [cameraReady, setCameraReady] = useState(false)
   const framing = settings.cameraFraming ?? DEFAULT_FRAMING
   const backgroundObjectUrlRef = useRef<string | null>(null)
-  const { stream } = useCamera()
+  const { stream, error: cameraError } = useCamera()
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
   const setDebugEnabled = useTrackingStore((s) => s.setDebugEnabled)
   const stickFigureEnabled = useTrackingStore((s) => s.stickFigureEnabled)
@@ -54,6 +54,7 @@ function HomePageContent() {
   // GPU A/B measurements comparable.
   const footage = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('footage')
   const source = footage || stream
+  const captureError = footage ? null : cameraError
   useEffect(() => {
     if (!videoRef.current) return
     if (typeof source === 'string') {
@@ -76,6 +77,7 @@ function HomePageContent() {
     vrm,
     videoRef,
     source,
+    captureFailed: Boolean(captureError),
     enabled: settings.faceTrackingEnabled || settings.poseTrackingEnabled || settings.handTrackingEnabled,
     smoothing: settings.smoothing,
     targetFps: settings.trackingFps,
@@ -420,23 +422,30 @@ function HomePageContent() {
 
       <TrackingStickfigureOverlay vrm={vrm} />
 
-      {(isInitializing || isWaitingForVideo || trackingError) && (
+      {(captureError || isInitializing || isWaitingForVideo || trackingError) && (
         <div
+          role={captureError ? 'alert' : undefined}
           style={{
             position: 'absolute',
             bottom: 10,
             left: 10,
+            maxWidth: captureError ? 'min(34rem, calc(100% - 20px))' : undefined,
+            boxSizing: 'border-box',
             padding: '0.5rem 1rem',
-            background: trackingError ? 'rgba(255, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.7)',
+            background: captureError ? '#991b1b' : trackingError ? 'rgba(255, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.7)',
             color: 'white',
             borderRadius: 4,
             fontSize: '0.875rem',
-            zIndex: 5,
+            zIndex: captureError ? 11 : 5,
+            pointerEvents: 'none',
           }}
         >
-          {isInitializing && 'Initializing tracking...'}
-          {isWaitingForVideo && 'Waiting for camera...'}
-          {trackingError && `Tracking error: ${trackingError.message}`}
+          {captureError && (
+            <div>Camera error: {captureError.message} Check your browser's camera permissions and make sure the camera is connected and available, then reload the page.</div>
+          )}
+          {!captureError && isInitializing && 'Initializing tracking...'}
+          {!captureError && isWaitingForVideo && 'Waiting for camera...'}
+          {trackingError && <div>{`Tracking error: ${trackingError.message}`}</div>}
         </div>
       )}
 
