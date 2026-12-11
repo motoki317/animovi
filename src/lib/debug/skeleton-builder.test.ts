@@ -24,7 +24,7 @@ function mockVRM(bonePositions: Record<string, [number, number, number]>): VRM {
   } as unknown as VRM
 }
 
-const NO_ROTATION = { applied: { x: 0, y: 0, z: 0 }, raw: { x: 0, y: 0, z: 0 } }
+const rotation = (x: number) => ({ applied: { x, y: 0, z: 0 }, raw: { x: 0, y: 0, z: 0 } })
 
 describe('buildAppliedSkeleton', () => {
   it('scales by upper-arm width even when the VRM has clavicle bones', () => {
@@ -43,7 +43,7 @@ describe('buildAppliedSkeleton', () => {
     expect(Math.hypot(l.x - r.x, l.y - r.y, l.z - r.z)).toBeCloseTo(1, 5)
   })
 
-  it('emits axis triads for every AXIS_JOINTS joint that the driver rotated', () => {
+  it('emits axis triads in overlay order with the rotation of each VRM bone', () => {
     const vrm = mockVRM({
       leftUpperArm: [0.15, 1.4, 0],
       rightUpperArm: [-0.15, 1.4, 0],
@@ -54,18 +54,23 @@ describe('buildAppliedSkeleton', () => {
     })
 
     const skel = buildAppliedSkeleton(vrm, {
-      spine: NO_ROTATION,
-      head: NO_ROTATION,
-      leftUpperArm: NO_ROTATION,
-      rightUpperArm: NO_ROTATION,
-      leftLowerArm: NO_ROTATION,
-      rightLowerArm: NO_ROTATION,
+      spine: rotation(1),
+      head: rotation(2),
+      leftUpperArm: rotation(3),
+      leftLowerArm: rotation(4),
+      rightUpperArm: rotation(5),
+      rightLowerArm: rotation(6),
     })
     expect(skel).not.toBeNull()
 
-    expect(skel!.axes.map((a) => a.point).sort()).toEqual(
-      ['head', 'leftElbow', 'leftShoulder', 'rightElbow', 'rightShoulder', 'spine'],
-    )
+    expect(skel!.axes).toEqual([
+      { point: 'spine', rotation: { x: 1, y: 0, z: 0 } },
+      { point: 'head', rotation: { x: 2, y: 0, z: 0 } },
+      { point: 'leftShoulder', rotation: { x: 3, y: 0, z: 0 } },
+      { point: 'leftElbow', rotation: { x: 4, y: 0, z: 0 } },
+      { point: 'rightShoulder', rotation: { x: 5, y: 0, z: 0 } },
+      { point: 'rightElbow', rotation: { x: 6, y: 0, z: 0 } },
+    ])
   })
 })
 
