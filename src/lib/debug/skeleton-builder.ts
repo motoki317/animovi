@@ -11,8 +11,7 @@ import {
   type Vec3,
 } from './skeleton-model'
 
-// Lower than the 0.5 that body-frame.ts uses to drive the VRM, so that the
-// overlay also draws the noisy detections that the solver drops.
+// Draw low-visibility detections that the pose solver drops.
 const VISIBILITY_THRESHOLD = 0.1
 
 interface Frame {
@@ -221,8 +220,7 @@ export function buildAppliedSkeleton(
   applied: AppliedRotations,
 ): Skeleton | null {
   if (!vrm) return null
-  // Rotations that the driver set this frame reach matrixWorld only at the
-  // next matrix update.
+  // The driver's local rotations have not propagated to matrixWorld yet.
   vrm.scene.updateMatrixWorld(true)
 
   const frame = shoulderFrameFromVRM(vrm)

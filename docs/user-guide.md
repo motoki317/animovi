@@ -1,44 +1,132 @@
 # User guide
 
-animovi needs a browser with WebGL2 and camera access. If the browser lacks either one, animovi shows "Browser Not Supported".
+animovi needs WebGL2 and camera access. If the browser lacks either feature, animovi shows "Browser Not Supported".
 
 ## Avatars
 
-Click **Import VRM** in the settings panel and choose a `.vrm` or `.glb` file. animovi accepts VRM 0.x and 1.x, and has no default avatar.
+### Import VRM
 
-animovi keeps up to 10 avatars in your browser and loads the last-used one on startup. Click a thumbnail to switch avatars, and click its **X** to delete it. When you import an 11th avatar, animovi deletes the one you used least recently.
+Choose a `.vrm` or `.glb` file with a VRM 0.x or 1.x avatar. animovi starts without an avatar until you import one.
 
-Under **Avatar**, a line shows how animovi drives the loaded avatar's face, for example "Perfect Sync 16 · bone gaze":
+### Avatar gallery
 
-- **Perfect Sync N**: the avatar has N expressions named after the camera's face movements, such as `EyeBlinkLeft` or `JawOpen`, and animovi drives each one. To add these expressions to a VRChat avatar, see [Perfect Sync avatars](perfect-sync.md).
-- **preset blink** and **preset mouth**: for movements without a Perfect Sync expression, animovi uses the avatar's standard blink expressions and its `aa`, `ou`, and `oh` mouth expressions.
-- **bone gaze**: the eyes follow your gaze by rotating the eye bones.
+Click a thumbnail to switch avatars or its **X** to delete it. animovi saves up to 10 avatars in your browser and restores the last one you used. Importing an 11th avatar removes the least recently used one.
 
-animovi never drives emotion expressions such as `happy`, because they can block blinks and mouth movement while they are active.
+### Face capabilities
+
+The line under **Avatar** describes how animovi drives the loaded avatar, for example "Perfect Sync 16 · bone gaze".
+
+- **Perfect Sync N** counts the expressions matched to face movements such as `EyeBlinkLeft` or `JawOpen`. See [Perfect Sync avatars](perfect-sync.md).
+- **preset blink** means animovi uses standard VRM blink expressions for blink channels without a Perfect Sync match.
+- **preset mouth** means animovi uses `aa`, `ou`, and `oh` for mouth channels without a Perfect Sync match.
+- **smiling blink** means the avatar has a separate closed-eye expression for smiling.
+- **bone gaze** rotates the eye bones. **preset gaze** uses VRM look expressions. **custom gaze** uses the avatar's eye-look expressions. **no gaze** means the avatar has no usable gaze route.
+
+Emotion expressions such as `happy` can block blinks and mouth movements, so animovi leaves them alone.
 
 ## Tracking
 
-- **Face Tracking**, **Pose Tracking**, and **Hand Tracking** turn each part of the tracking on or off. Pose Tracking moves the spine and follows each arm while the camera sees its hand, even with Hand Tracking off. If the camera reports an implausible shoulder tilt or turn, the spine briefly holds its last pose and then eases to rest without interrupting arm tracking. Hand Tracking moves the wrists and fingers. **Hand Tracking** is off by default, and wrist rotation also needs Pose Tracking.
-- **Smoothing** runs from 0 (off) to 0.9 (strongest). On every drawn frame, the avatar eases toward the latest tracking result, so motion looks the same at any frame rate. The eyes and mouth use a fixed, faster rate.
-- **Tracking FPS** (10–60) limits how often animovi reads the camera. **Drawing FPS** (15–120) limits how often it draws the avatar.
+### Face Tracking
+
+On by default. Follows head movement, facial expressions, and gaze.
+
+### Pose Tracking
+
+On by default. Moves the spine and follows each arm while tracking sees its hand, even with **Hand Tracking** off. If a shoulder tilt or turn is implausible, the spine briefly holds its pose and then eases to rest while the arms keep tracking.
+
+### Hand Tracking
+
+Off by default. Follows finger and wrist movement. Wrist rotation also needs **Pose Tracking**.
+
+### Smoothing
+
+Defaults to 0.5. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar eases toward the latest tracking result at a rate independent of the frame rate. Eyes and mouth use a fixed, faster rate.
+
+### Tracking FPS
+
+Limits camera frames processed per second. Range 10–60, default 30.
+
+### Drawing FPS
+
+Limits avatar frames drawn per second. Range 15–120, default 60.
 
 ## Camera
 
-Drag to orbit the view, scroll to zoom, and right-drag to pan. **Height** moves the view up and down, and **Distance** moves it closer and farther. animovi keeps the view across reloads, relative to the avatar's size, so switching avatars keeps the shot. **Reset view** returns to the default head-and-chest shot.
+Drag to orbit, scroll to zoom, and right-drag to pan. animovi saves the view relative to avatar size, so the shot survives reloads and avatar switches.
 
-With **Follow position** on (the default), the avatar moves and changes size on screen as you move across the frame or lean toward the camera, the way the camera sees you. animovi measures your movement from where you were when tracking started. To make your current position the new starting point, press R or click **Recenter (R)**.
+### Height
 
-If the camera itself moves around you, for example a phone that someone else holds, also turn on **Moving camera**. The view then turns as the camera moves above, below, or around you. **Moving camera** is off by default, because turning your head and shoulders in front of a fixed camera can look like a moving camera.
+Moves the view up or down. Range −1.5 to 0.5, default 0.2, measured in rest-pose hip-to-head lengths.
 
-**Position smoothing** sets how slowly the view follows your position, and **Angle smoothing** sets how slowly it turns with **Moving camera**. At 0 s, the view follows without easing.
+### Distance
+
+Moves the view closer or farther away. Range 0.8–6, default 3.4, in the same units as **Height**.
+
+### Follow position
+
+On by default. Moves and resizes the avatar on screen as you move across the camera image or lean toward the camera. Tracking captures a neutral position from the first steady detections.
+
+### Moving camera
+
+Off by default and available when **Follow position** is on. Turns the view as the physical camera moves above, below, or around you. Turning your head and shoulders in front of a fixed camera can also turn the view.
+
+### Position smoothing
+
+Sets how quickly the view follows your position. Range 0–1 s, default 0.30 s. At 0 s, it follows immediately.
+
+### Angle smoothing
+
+Sets how quickly the view turns when **Moving camera** is on. Range 0–2 s, default 0.80 s. At 0 s, it turns immediately.
+
+### Recenter (R)
+
+Captures a new neutral position for camera follow. Press R or click **Recenter (R)**.
+
+### Reset view
+
+Restores the default head-and-chest shot.
 
 ## Lighting
 
-**Light** sets the sun's brightness, and **Ambient** brightens the shaded areas. **Sun yaw** and **Sun pitch** aim the sun, which stays in place when you move the view. **Shadows** sets how dark the avatar's shadows are, and **Ambient occlusion** darkens creases and corners. Lighting changes appear immediately and persist across reloads.
+Lighting changes apply immediately and persist across reloads.
+
+### Light
+
+Sets sun brightness. Range 0–2, default 1.
+
+### Ambient
+
+Brightens shaded areas. Range 0–1, default 0.
+
+### Sun yaw
+
+Turns the sun around the avatar. Range −180° to 180°, default −55°. The sun stays in place when the view moves.
+
+### Sun pitch
+
+Raises or lowers the sun. Range −30° to 90°, default 40°.
+
+### Shadows
+
+Sets how dark the avatar's cast shadows are. Range 0–1, default 0.5. At 0, the sun casts no shadows.
+
+### Ambient occlusion
+
+Darkens creases and corners. Range 0–1, default 0 (off).
 
 ## Background
 
-Choose a solid color, **Transparent (OBS)** for an OBS browser source, or **Image**. animovi does not keep the image across reloads. After a reload, it shows the solid color until you choose an image again.
+### Solid Color
+
+Fills the background with the selected **Color**.
+
+### Transparent (OBS)
+
+Leaves the background transparent for an OBS browser source.
+
+### Image
+
+Choose a file with **Upload Background Image**. After a reload, animovi shows the solid color until you choose an image again.
 
 ## Keyboard shortcuts
 
@@ -52,4 +140,4 @@ Choose a solid color, **Transparent (OBS)** for an OBS browser source, or **Imag
 
 ## Install as an app
 
-You can install animovi from the browser as an app. After one online visit, the page also loads offline, but tracking still needs a network connection, because the tracking models load from the internet.
+Use your browser's install option. After one online visit, the page also loads offline. Tracking still needs a connection to load its models.
