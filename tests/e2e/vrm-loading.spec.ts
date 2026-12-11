@@ -71,7 +71,8 @@ function minimalVrm(withTriangle = false): Buffer {
 }
 
 // Next.js adds an empty role="alert" route announcer outside <main>.
-const appAlert = (page: Page) => page.getByRole('main').getByRole('alert')
+const importAlerts = (page: Page) =>
+  page.getByRole('main').getByRole('alert').filter({ hasNotText: /^Camera error:/ })
 
 test.describe('VRM Loading E2E', () => {
   test.beforeEach(async ({ page }) => {
@@ -88,7 +89,7 @@ test.describe('VRM Loading E2E', () => {
 
     await expect(page.getByTestId('vrm-gallery')).toBeVisible()
     await expect(page.getByTestId(/^vrm-gallery-item-/)).toHaveCount(1)
-    await expect(appAlert(page)).toHaveCount(0)
+    await expect(importAlerts(page)).toHaveCount(0)
   })
 
   test('shows an error for an invalid file', async ({ page }) => {
@@ -98,7 +99,7 @@ test.describe('VRM Loading E2E', () => {
       buffer: Buffer.from('not a valid vrm file'),
     })
 
-    await expect(appAlert(page)).toContainText('VRM load error')
+    await expect(importAlerts(page)).toContainText('VRM load error')
   })
 })
 
@@ -114,7 +115,7 @@ test('the bundled worker reports a detector initialization failure without a cam
       }
     }
   })
-  await page.goto('/')
+  await page.goto('/?footage=1')
   await page.getByTestId('vrm-file-input').setInputFiles({
     name: 'minimal.vrm', mimeType: 'application/octet-stream', buffer: minimalVrm(),
   })

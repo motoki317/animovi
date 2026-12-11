@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   },
   recenter: vi.fn(),
   importError: null as Error | null,
+  cameraError: null as Error | null,
+  trackingError: null as Error | null,
+  isWaitingForVideo: false,
   loadFromStorage: vi.fn((_id: number) => Promise.resolve()),
   captureThumbnail: vi.fn(() => Promise.resolve(new Blob(['jpeg']))),
   settings: {} as Record<string, unknown>,
@@ -30,7 +33,7 @@ vi.mock('../components/camera-provider', () => ({
   ),
   useCamera: () => ({
     stream: null,
-    error: null,
+    error: mocks.cameraError,
     isLoading: false,
     switchCamera: vi.fn(),
     devices: [],
@@ -94,8 +97,8 @@ vi.mock('../hooks/use-vrm-tracking', () => ({
     follower: { recenter: mocks.recenter },
     isTracking: false,
     isInitializing: false,
-    isWaitingForVideo: false,
-    error: null,
+    isWaitingForVideo: mocks.isWaitingForVideo,
+    error: mocks.trackingError,
   }),
 }))
 
@@ -147,6 +150,9 @@ describe('HomePage', () => {
     mocks.settings = {}
     mocks.props = {}
     mocks.importError = null
+    mocks.cameraError = null
+    mocks.trackingError = null
+    mocks.isWaitingForVideo = false
     mocks.supported = true
   })
 
@@ -211,6 +217,44 @@ describe('HomePage', () => {
     render(<HomePage />)
 
     expect(screen.getByRole('alert')).toHaveTextContent('File does not contain VRM data')
+  })
+
+  it('announces a camera failure without blocking pointer input', () => {
+    mocks.isWaitingForVideo = true
+    const { rerender } = render(<HomePage />)
+    expect(screen.getByText('Waiting for camera...')).toBeInTheDocument()
+
+    mocks.cameraError = new DOMException('Permission denied', 'NotAllowedError')
+    rerender(<HomePage />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Camera error: Permission denied')
+    expect(screen.getByRole('alert')).toHaveTextContent(/check your browser's camera permissions/i)
+    expect(screen.getByRole('alert')).toHaveStyle({ pointerEvents: 'none' })
+    expect(screen.getByRole('button', { name: 'Hide Panel (H)' })).toBeVisible()
+    expect(screen.queryByText('Waiting for camera...')).not.toBeInTheDocument()
+  })
+
+  it('shows an independent tracking failure alongside camera denial', () => {
+    mocks.cameraError = new DOMException('Permission denied', 'NotAllowedError')
+    mocks.trackingError = new Error('MediaPipe could not initialize')
+    render(<HomePage />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Camera error: Permission denied')
+    expect(screen.getByText('Tracking error: MediaPipe could not initialize')).toBeVisible()
+  })
+
+  it('shows footage tracking errors while ignoring an unused camera failure', () => {
+    const originalUrl = window.location.href
+    window.history.replaceState(null, '', '?footage=1')
+    onTestFinished(() => window.history.replaceState(null, '', originalUrl))
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    mocks.cameraError = new Error('Requested device not found')
+    mocks.trackingError = new Error('Video did not become ready within 30000ms')
+
+    render(<HomePage />)
+
+    expect(screen.queryByText(/Requested device not found/)).not.toBeInTheDocument()
+    expect(screen.getByText('Tracking error: Video did not become ready within 30000ms')).toBeInTheDocument()
   })
 
   it('ignores shortcut keys pressed with a modifier', () => {
