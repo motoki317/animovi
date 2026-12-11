@@ -5,7 +5,7 @@
  * real footage.
  */
 
-import type { RawLandmark } from '../worker/protocol'
+import type { RawLandmark } from '../tracking/detection'
 import type { Vector3 } from '../math/vector'
 
 export interface PoseFixture {

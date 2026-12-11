@@ -1,6 +1,5 @@
 // MediaPipe normalizes x and z by image width but y by height. Geometry needs one unit on all three axes.
-import type { Detection } from '../tracking/detection'
-import type { RawLandmark } from '../worker/protocol'
+import type { Detection, RawLandmark } from '../tracking/detection'
 
 /** Solver space faces −Z: change observation axes by a half turn about Y. */
 export function solverAxes({ x, y, z }: { x: number; y: number; z: number }) {

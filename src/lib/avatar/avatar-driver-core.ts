@@ -5,7 +5,7 @@ import { Vector3 } from 'three/src/math/Vector3.js'
 import { lerpScalar, responseTime, slerpRotation, timeAlpha } from '../math/exponential-smoother'
 import { headingLeanToQuat } from '../math/quaternion'
 import { selectFace, type FaceSample } from '../tracking/ifacialmocap'
-import type { TrackingFrame } from '../tracking/frame-buffer'
+import type { TrackingFrame } from '../tracking/tracking-frame'
 import { ExpressionRouterCore, type Bindings } from './expression-router-core'
 
 const SPINE_YAW_GAIN = 0.5

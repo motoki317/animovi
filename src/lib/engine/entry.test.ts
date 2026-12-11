@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { Quaternion, Matrix4, Vector3 } from 'three'
 import { Engine } from './engine'
 import * as Entry from './entry'
-import type { TrackingFrame } from '../tracking/frame-buffer'
+import type { TrackingFrame } from '../tracking/tracking-frame'
 import { DEFAULT_FRAMING } from '../camera/framing'
 
 it('decodes every packed draw in a bare host across loss and source restart', async () => {

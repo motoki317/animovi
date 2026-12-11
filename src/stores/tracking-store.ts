@@ -1,7 +1,7 @@
 import type { TrackingEnvelope } from '../lib/tracking/pipeline'
 import type { PipelineStatus } from '../lib/tracking/controller'
 import { create } from 'zustand'
-import type { RawLandmarks } from '../lib/worker/protocol'
+import type { RawLandmarks } from '../lib/tracking/detection'
 import type { AppliedRotations } from '../lib/avatar/avatar-driver'
 
 export type PipelineState = 'idle' | 'initializing' | 'waiting-video' | 'tracking' | 'error'

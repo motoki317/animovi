@@ -6,7 +6,7 @@ import { restMetrics, type RestPose } from '../avatar/rest-metrics'
 import { DEFAULT_CAMERA_FOLLOW, followControls } from '../camera/follow-controls'
 import { DEFAULT_FRAMING } from '../camera/framing'
 import { restoreControls } from '../slider-control'
-import type { TrackingFrame } from '../tracking/frame-buffer'
+import type { TrackingFrame } from '../tracking/tracking-frame'
 import { Engine, type DrawSettings } from './engine'
 
 type XYZ = [number, number, number]

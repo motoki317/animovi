@@ -5,9 +5,8 @@ import {
   type Landmarker,
 } from '../mediapipe/landmarker-session'
 import { PipelineProfiler, type StageTimings } from '../perf/pipeline-profiler'
-import { trackingFrameFromDetection } from './tracking-frame'
-import type { TrackingFrame } from './frame-buffer'
-import type { RawLandmarks } from '../worker/protocol'
+import type { RawLandmarks } from './detection'
+import { trackingFrameFromDetection, type TrackingFrame } from './tracking-frame'
 
 export interface FrameRequest {
   sessionId: number

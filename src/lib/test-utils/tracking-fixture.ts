@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { RawLandmark } from '../worker/protocol'
+import type { RawLandmark } from '../tracking/detection'
 
 type Points = [number, number, number, number?][] | null
 interface Fixture {

@@ -5,7 +5,7 @@ import { baseCamera, composeCamera, type CameraBase } from '../camera/compose-ca
 import type { CameraFollow, FollowSmoothing } from '../camera/follow-controls'
 import type { CameraFraming } from '../camera/framing'
 import { BASE_VIEW, ViewpointFollower, type FollowState } from '../camera/viewpoint-follower'
-import type { TrackingFrame } from '../tracking/frame-buffer'
+import type { TrackingFrame } from '../tracking/tracking-frame'
 import { parsePhoneFace, type FaceSample } from '../tracking/ifacialmocap'
 
 export type DrawSettings = DriverSettings &

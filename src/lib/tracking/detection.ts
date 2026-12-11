@@ -1,5 +1,18 @@
 import type { Category, FaceLandmarkerResult, HolisticLandmarkerResult } from '@mediapipe/tasks-vision'
-import type { RawLandmark } from '../worker/protocol'
+
+export interface RawLandmark {
+  x: number
+  y: number
+  z: number
+  visibility?: number
+}
+
+export interface RawLandmarks {
+  pose?: RawLandmark[]
+  leftHand?: RawLandmark[]
+  rightHand?: RawLandmark[]
+  face?: RawLandmark[]
+}
 
 export interface Detection {
   source: { width: number; height: number }

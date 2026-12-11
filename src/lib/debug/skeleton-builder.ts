@@ -1,6 +1,6 @@
 import type { VRM } from '@pixiv/three-vrm'
 import * as THREE from 'three'
-import type { RawLandmarks, RawLandmark } from '../worker/protocol'
+import type { RawLandmarks, RawLandmark } from '../tracking/detection'
 import type { AppliedRotations } from '../avatar/avatar-driver'
 import {
   AXIS_JOINTS,

@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { rolldown } from 'rolldown'
 import { Euler, Quaternion } from 'three'
 import { expect, it } from 'vitest'
-import type { TrackingFrame } from '../tracking/frame-buffer'
+import type { TrackingFrame } from '../tracking/tracking-frame'
 import { AvatarDriverCore } from './avatar-driver-core'
 
 const bindings = { presets: ['aa'], customs: [], lookAt: 'bone' } as const
