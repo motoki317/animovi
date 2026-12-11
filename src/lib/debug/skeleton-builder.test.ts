@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import type { VRM } from '@pixiv/three-vrm'
 import { buildAppliedSkeleton, buildRawSkeleton } from './skeleton-builder'
 import { POSE_INDICES } from './skeleton-model'
-import type { RawLandmark } from '../worker/protocol'
+import type { RawLandmark } from '../tracking/detection'
 
 function emptyPose(): RawLandmark[] {
   return new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 1 }))

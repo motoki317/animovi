@@ -2,7 +2,7 @@ import { Euler } from 'three/src/math/Euler.js'
 import { Quaternion } from 'three/src/math/Quaternion.js'
 import { clamp, DEG2RAD } from 'three/src/math/MathUtils.js'
 import { blendshapeNames } from '../avatar/expression-router-core'
-import type { TrackingFrame } from './frame-buffer'
+import type { TrackingFrame } from './tracking-frame'
 
 const names = new Set([...blendshapeNames, 'tongueOut'])
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i

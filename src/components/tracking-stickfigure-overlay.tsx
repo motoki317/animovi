@@ -14,6 +14,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { VRM } from '@pixiv/three-vrm'
 import { useTrackingStore } from '../stores/tracking-store'
+import type { RawLandmarks } from '../lib/tracking/detection'
 import {
   buildAppliedSkeleton,
   buildRawSkeleton,
@@ -276,7 +277,7 @@ interface SceneSetup {
   rawCanvas: HTMLCanvasElement
   appliedCanvas: HTMLCanvasElement
   applyFrame: (
-    raw: import('../lib/worker/protocol').RawLandmarks | undefined,
+    raw: RawLandmarks | undefined,
     applied: import('../lib/avatar/avatar-driver').AppliedRotations | undefined,
     vrm: VRM | null,
   ) => void
@@ -343,7 +344,7 @@ function createSceneSetup(): SceneSetup {
   })
 
   function applyFrame(
-    raw: import('../lib/worker/protocol').RawLandmarks | undefined,
+    raw: RawLandmarks | undefined,
     applied: import('../lib/avatar/avatar-driver').AppliedRotations | undefined,
     vrm: VRM | null,
   ) {
