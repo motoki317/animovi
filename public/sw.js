@@ -1,10 +1,10 @@
 // Network-first for every GET. The cache is only an offline fallback: a
 // cache-first version kept serving stale chunks across rebuilds (2b6c359).
 //
-// A new CACHE_NAME evicts every entry, because the activate handler deletes
-// each cache with another name. Nothing else evicts entries, so each deploy
-// adds its hashed chunks to the cache.
+// Cache Storage is shared across the origin. When bumping CACHE_NAME, add the
+// previous name to RETIRED_CACHE_NAMES so activation removes its old chunks.
 const CACHE_NAME = 'animovi-v2'
+const RETIRED_CACHE_NAMES = ['vrm-tuber-v1', 'animovi-v1']
 
 const PRECACHE_ASSETS = ['/']
 
@@ -25,7 +25,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => RETIRED_CACHE_NAMES.includes(key))
           .map((key) => caches.delete(key))
       )
     )
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match('/', { cacheName: CACHE_NAME }))
     )
     return
   }
@@ -69,7 +69,7 @@ self.addEventListener('fetch', (event) => {
         return response
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => {
+        caches.match(event.request, { cacheName: CACHE_NAME }).then((cached) => {
           if (cached) return cached
           return Response.error()
         })

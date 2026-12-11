@@ -7,23 +7,30 @@ const SW_SOURCE = readFileSync(join(process.cwd(), 'public/sw.js'), 'utf8')
 
 type FakeRequest = { url: string; method: string; mode: string }
 type FetchEvent = { request: FakeRequest; respondWith: (r: Promise<Response>) => void }
+type ActivateEvent = { waitUntil: (work: Promise<unknown>) => void }
 
 // Runs public/sw.js against fakes of the service worker globals that it reads.
 function loadServiceWorker(network: () => Promise<Response>) {
   let onFetch: ((event: FetchEvent) => void) | undefined
+  let onActivate: ((event: ActivateEvent) => void) | undefined
   const cache = { addAll: vi.fn(async () => {}), put: vi.fn(async () => {}) }
   const caches = {
     open: vi.fn(async () => cache),
     match: vi.fn(async (): Promise<Response | undefined> => undefined),
-    keys: vi.fn(async () => []),
-    delete: vi.fn(async () => true),
+    keys: vi.fn(async (): Promise<string[]> => []),
+    delete: vi.fn(async (_key: string) => true),
   }
   const self = {
     location: { origin: ORIGIN },
     skipWaiting: vi.fn(),
     clients: { claim: vi.fn() },
-    addEventListener: (type: string, listener: (event: FetchEvent) => void) => {
+    addEventListener: (
+      ...[type, listener]:
+        | ['fetch', (event: FetchEvent) => void]
+        | ['activate', (event: ActivateEvent) => void]
+    ) => {
       if (type === 'fetch') onFetch = listener
+      if (type === 'activate') onActivate = listener
     },
   }
   new Function('self', 'caches', 'fetch', SW_SOURCE)(self, caches, network)
@@ -37,13 +44,37 @@ function loadServiceWorker(network: () => Promise<Response>) {
     return result
   }
 
-  return { cache, caches, dispatchFetch }
+  async function dispatchActivate() {
+    let work: Promise<unknown> | undefined
+    onActivate!({ waitUntil: (promise) => { work = promise } })
+    await work
+  }
+
+  return { cache, caches, dispatchActivate, dispatchFetch }
 }
 
 const asset = (path: string): FakeRequest => ({ url: ORIGIN + path, method: 'GET', mode: 'cors' })
 const navigation = (path: string): FakeRequest => ({ url: ORIGIN + path, method: 'GET', mode: 'navigate' })
 
 describe('service worker', () => {
+  it('deletes only retired Animovi caches on activation', async () => {
+    const { caches, dispatchActivate } = loadServiceWorker(async () => new Response())
+    caches.keys.mockResolvedValue([
+      'vrm-tuber-v1',
+      'animovi-v1',
+      'animovi-v2',
+      'other-app-v1',
+      'animovi-preview-v1',
+    ])
+
+    await dispatchActivate()
+
+    expect(caches.delete.mock.calls.map(([key]) => key).sort()).toEqual([
+      'animovi-v1',
+      'vrm-tuber-v1',
+    ])
+  })
+
   it('caches a full same-origin response', async () => {
     const { cache, dispatchFetch } = loadServiceWorker(async () => new Response('js'))
     const request = asset('/_next/static/chunks/a.js')
@@ -80,6 +111,16 @@ describe('service worker', () => {
     caches.match.mockResolvedValue(shell)
 
     expect(await dispatchFetch(navigation('/'))).toBe(shell)
-    expect(caches.match).toHaveBeenCalledWith('/')
+    expect(caches.match).toHaveBeenCalledWith('/', { cacheName: 'animovi-v2' })
+  })
+
+  it('looks for an offline asset only in the current Animovi cache', async () => {
+    const { caches, dispatchFetch } = loadServiceWorker(async () => { throw new TypeError('offline') })
+    const request = asset('/_next/chunk.js')
+    const chunk = new Response('js')
+    caches.match.mockResolvedValue(chunk)
+
+    expect(await dispatchFetch(request)).toBe(chunk)
+    expect(caches.match).toHaveBeenCalledWith(request, { cacheName: 'animovi-v2' })
   })
 })
