@@ -215,15 +215,61 @@ describe('HomePage', () => {
 
   it('ignores shortcut keys pressed with a modifier', () => {
     render(<HomePage />)
-    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' }) as HTMLInputElement
+    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' })
+    perfToggle.focus()
 
-    fireEvent.keyDown(window, { key: 'p', metaKey: true })
-    expect(perfToggle.checked).toBe(false)
-    fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
-    expect(perfToggle.checked).toBe(false)
+    for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) {
+      expect(fireEvent.keyDown(perfToggle, { key: 'p', [modifier]: true })).toBe(true)
+      expect(perfToggle).not.toBeChecked()
+    }
+  })
 
-    fireEvent.keyDown(window, { key: 'p' })
-    expect(perfToggle.checked).toBe(true)
+  it.each([
+    { role: 'checkbox', name: 'Follow position', nativeKey: ' ' },
+    { role: 'slider', name: /^Light:/, nativeKey: 'ArrowRight' },
+  ])('keeps shortcuts and native keys available on a focused $role', async ({ role, name, nativeKey }) => {
+    await act(async () => { render(<HomePage />) })
+    const control = screen.getByRole(role, { name })
+    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' })
+
+    control.focus()
+    expect(control).toHaveFocus()
+    expect(fireEvent.keyDown(control, { key: nativeKey })).toBe(true)
+    expect(perfToggle).not.toBeChecked()
+
+    expect(fireEvent.keyDown(control, { key: 'p' })).toBe(true)
+    expect(perfToggle).toBeChecked()
+    expect(control).toHaveFocus()
+
+    fireEvent.keyDown(control, { key: 'P', shiftKey: true })
+    expect(perfToggle).not.toBeChecked()
+  })
+
+  it('leaves shortcut letters to editable fields and select typeahead', async () => {
+    await act(async () => {
+      render(
+        <>
+          <HomePage />
+          <input aria-label="Text field" />
+          <input type="number" aria-label="Number field" />
+          <textarea aria-label="Notes" />
+          <select aria-label="Preset"><option>Portrait</option></select>
+          <div contentEditable suppressContentEditableWarning tabIndex={0} aria-label="Editor"><span>Editable text</span></div>
+        </>,
+      )
+    })
+    const editor = screen.getByLabelText('Editor')
+    const editableChild = screen.getByText('Editable text')
+    Object.defineProperty(editableChild, 'isContentEditable', { value: true })
+    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' })
+
+    for (const label of ['Text field', 'Number field', 'Notes', 'Preset', 'Editor']) {
+      const field = screen.getByLabelText(label)
+      field.focus()
+      expect(field).toHaveFocus()
+      expect(fireEvent.keyDown(field === editor ? editableChild : field, { key: 'p' })).toBe(true)
+      expect(perfToggle).not.toBeChecked()
+    }
   })
 
   it('captures a thumbnail from the avatar scene for each newly saved VRM', async () => {

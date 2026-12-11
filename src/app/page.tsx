@@ -19,6 +19,10 @@ import { checkBrowserSupport, type BrowserSupport } from '../lib/compat/browser-
 import { listVRMs, deleteVRM as deleteVRMFromDB, updateThumbnail } from '../lib/vrm/vrm-storage'
 import type { VRMMeta } from '../lib/vrm/vrm-storage'
 
+const nonTextInputTypes = new Set([
+  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
+])
+
 function HomePageContent() {
   const {
     vrm,
@@ -82,11 +86,13 @@ function HomePageContent() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return
-      }
       // Leave browser shortcuts such as Cmd+P (print) and Ctrl+D (bookmark) alone.
       if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      const { target } = e
+      if (target instanceof HTMLInputElement && !nonTextInputTypes.has(target.type)) return
+      if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return
+      if (target instanceof HTMLElement && target.isContentEditable) return
 
       if (e.key === 'h' || e.key === 'H') {
         settings.togglePanel()
