@@ -197,7 +197,7 @@ export function SettingsPanel({
       <div style={{ marginBottom: '1rem' }}>
         <label htmlFor="smoothing">
           Smoothing: {smoothing.toFixed(2)}
-          {/* TrackingBridge floors responsiveness (1 - smoothing) at 0.1, so values above 0.9 act like 0.9. */}
+          {/* The avatar driver clamps responsiveness at 0.1, so higher smoothing has no effect. */}
           <input
             id="smoothing"
             type="range"

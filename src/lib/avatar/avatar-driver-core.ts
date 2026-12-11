@@ -118,7 +118,6 @@ export class AvatarDriverCore {
     this.expressions = new ExpressionRouterCore(bindings)
   }
 
-  // Only the newest detection between draws contributes samples to the filters.
   observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
     const timestamp = this.webcam?.timestamp ?? -Infinity
     if (!newEpoch && (frame.timestamp < timestamp || (frame.timestamp === timestamp && seq <= this.seq))) return

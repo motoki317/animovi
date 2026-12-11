@@ -1,4 +1,3 @@
-// MediaPipe reports no camera azimuth or elevation relative to the subject.
 import { length, sub } from '../math/vector'
 import { faceAnchorPlacement } from './placement'
 import type { Observation } from './observation'

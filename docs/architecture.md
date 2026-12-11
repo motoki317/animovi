@@ -1,6 +1,6 @@
 # Architecture
 
-The code documents the coordinate frames and the sign of each angle. Start at `observe` and `solverAxes` in `src/lib/estimation/observation.ts`, which define the image frame and the solver frame, and at `boneSign` in `src/lib/avatar/bone-sign.ts`, which converts the solver frame to each VRM version when a bone is written.
+For coordinate frames, see `observe` and `solverAxes` in [observation.ts](../src/lib/estimation/observation.ts). The avatar adapter uses [boneSign](../src/lib/avatar/bone-sign.ts) to write solver rotations in either VRM version.
 
 ## Library choices
 
@@ -14,14 +14,12 @@ The code documents the coordinate frames and the sign of each angle. Start at `o
 
 ## Dependencies
 
-AGENTS.md asks every change to start by upgrading dependencies. These choices need context that the code does not give:
-
-- The project pins `@mediapipe/tasks-vision` to an exact version. The npm package provides the JavaScript API, and the app loads the WASM files from the CDN, so both must come from the same release. `src/lib/mediapipe/constants.ts` builds the CDN URL from the installed package version. Version 1.3.0 is the first release that runs Holistic with face blendshapes on the GPU. On 0.10.35, that combination initializes, but `detectForVideo` fails with `CalculatorGraph::Run() failed` and "No support of const" (mediapipe#5576).
+- The project pins `@mediapipe/tasks-vision` to an exact version. The npm package provides the JavaScript API, and the app loads the WASM files from the CDN, so both must come from the same release. `src/lib/mediapipe/constants.ts` builds the CDN URL from the installed package version. Version 1.3.0 is the first release that runs Holistic with face blendshapes on the GPU. On 0.10.35, that combination initializes, but `detectForVideo` fails with `CalculatorGraph::Run() failed` and "No support of const" ([MediaPipe issue 5576](https://github.com/google-ai-edge/mediapipe/issues/5576)).
 - TypeScript 7 has no JavaScript compiler API. Next.js 16.5 runs the TypeScript CLI (`tsc`) during `next build` by default, so `next.config.js` needs no flag for it.
 - `next.config.js` disables `agentRules` and `experimental.agentUpgrade`. With either option enabled, `next dev` writes managed blocks into AGENTS.md. With `experimental.agentUpgrade` enabled, a coding agent's `next dev` or `next build` also stops at the first eligible reminder. The AGENTS.md rule already covers upgrades.
 - The Docker image follows the newest Node.js LTS line (26), and `@types/node` follows the same major version.
 
-The 2026-12-07 upgrade (Next.js 16.5, React 19.3, three.js r187, Vitest 5, TypeScript 7, Node.js 26) did not change tracking or render performance. Measured on an M4 Max in worker mode with 1920x1080 30 fps footage and a VRM 1.0 avatar of 117K triangles, sampled ten times after a 15-second warm-up:
+The table compares performance before and after the 2026-12-07 upgrade (Next.js 16.5, React 19.3, three.js r187, Vitest 5, TypeScript 7, Node.js 26). It uses ten samples after a 15-second warm-up on an M4 Max, in worker mode with 1920x1080 30 fps footage and a VRM 1.0 avatar of 117K triangles.
 
 | | Tracking | `mediapipe` stage (average) | Render |
 |---|---|---|---|
@@ -30,9 +28,9 @@ The 2026-12-07 upgrade (Next.js 16.5, React 19.3, three.js r187, Vitest 5, TypeS
 
 ## Lighting
 
-One white directional light, the sun, points at the center of the loaded avatar's bounding box and stays fixed in the scene when you orbit the camera or camera follow moves it. Yaw 0° places the sun in front of the avatar on the default camera's side, and positive yaw moves it to the viewer's right. The lighting settings follow [VMagicMirror's Effects tab](https://malaybaku.github.io/VMagicMirror/en/docs/effects/).
+The sun is a fixed white directional light aimed at the avatar's bounding-box center. At yaw 0°, it sits on the default camera's side. Positive yaw moves it to the viewer's right. The lighting settings follow [VMagicMirror's Effects tab](https://malaybaku.github.io/VMagicMirror/en/docs/effects/).
 
-The sun defaults to yaw −55° and pitch 40°, which places it above the avatar and to the viewer's left. This matches the brighter side in the author's VRChat screenshot of Neromia. The author compared three directions at Light 1 and Ambient 0 in 1200 × 1200 screenshots of Neromia and Lesser Mokuri:
+The default yaw −55° and pitch 40° match the brighter side of Neromia in the author's VRChat screenshot. The author compared three sun directions at Light 1 and Ambient 0 in 1200 × 1200 screenshots of Neromia and Lesser Mokuri.
 
 - On Neromia, −55°/40° separated the strands of hair more than −30°/45°. In a 500 × 450 crop of the bangs, face, and neck, 10,541 pixels darkened by more than 10 RGB levels on average, and none of the 22,273 pixels in the skin's lit color (248, 246, 239) darkened that much.
 - At +45°/35°, the hair on the viewer's left darkened, which is the opposite of the VRChat screenshot.
@@ -52,7 +50,7 @@ At the default sun angle, 0.5 separated Neromia's hair strands and shaded the ne
 
 The sun uses the default PCF filter in three.js, a 2048 × 2048 shadow map, a depth `bias` of −0.0001, and a `normalBias` of 0.002. Its orthographic camera covers the avatar's bounding sphere with a 10% margin at every sun angle. With both biases at 0, stripes appeared across Neromia's bangs in the close-up (camera Distance 1.6). Setting `bias` to −0.0001 and `normalBias` to 0.002 removed the stripes while keeping the shadow from the bangs on the bridge of the nose. At −0.0005 and 0.02, that shadow nearly disappeared. With the chosen values, Lesser Mokuri showed no visible stripes or detached shadows at either Distance 1.6 or the default 3.4.
 
-On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, and looping tracking footage, the performance overlay (P key) showed 60 drawing fps with shadows off and at 0.5. Five readings of the `render` stage, taken one second apart after warm-up, were 0.6, 0.7, 0.7, 0.6, 0.6 ms with shadows off and 0.8, 0.8, 0.7, 0.8, 0.8 ms at 0.5. This stage times the `renderer.render` call, not GPU completion.
+On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, and looping tracking footage, the performance overlay (P key) showed 60 drawing fps with shadows off and at 0.5. Five readings of the `render` stage, taken one second apart after warm-up, were 0.6, 0.7, 0.7, 0.6, 0.6 ms with shadows off and 0.8, 0.8, 0.7, 0.8, 0.8 ms at 0.5. The overlay times the CPU call to `renderer.render`.
 
 ### Ambient occlusion
 
@@ -68,11 +66,11 @@ To choose the GTAO radius, the author compared 0.012, 0.025, and 0.05 at strengt
 
 The author chose 0.025 because it shaded the underside of Neromia's chin and separated Mokuri's bangs from the forehead without the broader band of shade at 0.05. At 0.012, shade barely reached beyond the hairline. Neromia's lit skin pixels (RGB 248, 246, 239 with AO off) darkened by just 0.29 levels on average at 0.025. Other GTAO and denoise parameters use the three.js defaults.
 
-GTAOPass reads depth from the same draw as the avatar's color, rather than rendering every mesh with an opaque normal material. This keeps discarded fragments out of the AO depth buffer.
+GTAOPass uses the avatar's color pass depth so discarded fragments stay out of the AO depth buffer.
 
 The composer uses four MSAA samples. In a 1200 × 1200 checkerboard comparison on Neromia, all 758,471 fully transparent pixels and all 3,600 partially covered pixels kept exactly the same alpha with AO on. The output pass converts straight RGB to sRGB before premultiplying again. Converting premultiplied RGB directly produced a bright rim.
 
-On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, default shadows, and looping tracking footage, five readings of the `render` stage, taken one second apart after warm-up, were 0.8, 0.8, 0.8, 0.7, 0.8 ms with AO off and 0.9, 0.9, 0.8, 0.9, 0.9 ms at 0.5. Both paths showed 60 drawing fps. These are CPU submission times, not GPU completion times.
+On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, default shadows, and looping tracking footage, five readings of the `render` stage, taken one second apart after warm-up, were 0.8, 0.8, 0.8, 0.7, 0.8 ms with AO off and 0.9, 0.9, 0.8, 0.9, 0.9 ms at 0.5. Both paths showed 60 drawing fps. The overlay measures CPU submission time.
 
 ### lilToon emission under dim light
 
@@ -97,9 +95,9 @@ The VRM bakes twice lilToon's full-light emission, so its emission adds 0.71 to 
 
 ## Camera follow
 
-`ViewpointFollower` (`src/lib/camera/viewpoint-follower.ts`) turns each detection's placement sample into a follow state (a dolly factor and a pan offset) relative to a neutral sample. Both hosts use `composeCamera`: the browser supplies the live orbit pose; hosts without orbit controls derive it from framing and the normalized rest head chain. Orbit controls, thumbnails, and the stored framing use the base camera, so follow is never persisted.
+`ViewpointFollower` (`src/lib/camera/viewpoint-follower.ts`) turns each detection's placement sample into a follow state (a dolly factor and a pan offset) relative to a neutral sample. Both hosts use `composeCamera`. The browser supplies the live orbit pose. A native host can derive it from the framing and normalized rest head chain. Orbit controls, thumbnails, and the stored framing use the base camera, so follow is never persisted.
 
-- **Neutral.** The mean of the first 15 consecutive detections with a face whose anchor moved less than 0.02 source heights since the previous detection. The follower counts detections rather than drawn frames, because the render loop can draw one detection several times. A new stream (another camera or video, or tracking turned back on), the **Recenter (R)** button, and the R key start a new neutral capture. Switching avatars and toggling Pose or Hand tracking keep the current neutral, because the follower lives outside the per-avatar `AvatarDriver`.
+- **Neutral.** The mean of the first 15 consecutive detections with a face whose anchor moved less than 0.02 source heights since the previous detection. The follower counts detections rather than drawn frames, because the render loop can draw one detection several times. A new stream (another camera or video, or tracking turned back on), the **Recenter (R)** button, and the R key start a new neutral capture. Switching avatars and toggling Pose or Hand tracking keep the current neutral, because the browser shares one follower across avatars.
 - **Dolly.** `composeCamera` multiplies the base camera distance by the dolly factor (the neutral face scale divided by the current scale, clamped to 0.4-2.5) and clamps the result to at least the orbit's minimum distance.
 - **Pan.** `composeCamera` translates the camera horizontally and vertically so that the avatar's rest head anchor appears at its base-view position plus the user's image offset. The offset is not mirrored: moving to the right in the camera image moves the avatar to the right on screen. The anchor stays within ±0.9 in normalized device coordinates, unless the base view already places it farther out.
 - **Smoothing and loss.** **Position smoothing** sets the exponential time constant for pan and dolly (0–1 s, default 0.30 s). **Angle smoothing** sets the time constant for azimuth and elevation when **Moving camera** is on (0–2 s, default 0.80 s). At 0 s, the follower applies the target immediately. When no face is detected, the state holds for 1.5 s and then returns to the base view over 1 s.
@@ -126,11 +124,9 @@ On the moving clip in worker mode on the GPU, the follower, camera composition, 
 
 ## Detection pipeline
 
-`startPipeline` in `src/lib/tracking/controller.ts` starts MediaPipe in a Web Worker on the GPU. If that step fails, the controller falls back through the remaining steps in order: worker on CPU, main thread on GPU, and main thread on CPU. The controller moves to the next step when initialization fails or `detectForVideo` throws three times in a row. When the worker sends nothing for 15 seconds, or fails after it is ready, the controller moves straight to the main thread on GPU. If all four steps fail, tracking stops and displays the last reason. If `createImageBitmap()` fails to capture a frame, the controller skips that frame without counting it as a failure. The tracking debug overlay (D key) shows the current step and the reason for the last fallback.
+[startPipeline](../src/lib/tracking/controller.ts) tries worker GPU, worker CPU, main-thread GPU, then main-thread CPU. It advances on initialization failure or three consecutive detection errors. Worker silence for 15 seconds, a failed frame transfer, or a worker runtime error after readiness skips to main-thread GPU. If all attempts fail, tracking displays the last reason. Failed `createImageBitmap()` calls skip a frame. Each attempt has a session ID so late results from a replaced worker are ignored. Press D for the active step and last fallback reason.
 
-Some GPU failures appear only after initialization. On MediaPipe 0.10.35, Holistic with face blendshapes initialized in the worker on the GPU, but the first three `detectForVideo` calls failed. The third failure moved tracking to the worker on the CPU, where tracking continued.
-
-Each attempt starts a new session, and the controller ignores results from older sessions, so a late result from a replaced worker never reaches the avatar.
+On MediaPipe 0.10.35, Holistic with face blendshapes initialized on worker GPU. The first three `detectForVideo` calls failed, and tracking resumed on worker CPU.
 
 A camera failure prevents new tracking sessions and closes a session once it reaches video readiness. Initialization already in progress can finish its fallback attempts so the page can report a MediaPipe failure alongside the camera error.
 
@@ -148,7 +144,7 @@ Measured on 2026-12-07 on an M4 Max in headless Chrome 156, with 1920x1080 30 fp
 
 ## Tracking to avatar
 
-In both the worker and the main thread, `TrackingPipeline` calls `trackingFrameFromDetection` (`src/lib/tracking/tracking-frame.ts`) to turn each detection into a `TrackingFrame`. A frame holds camera-space targets (head rotation, torso, arms, and hands), gaze, raw blendshape scores, and the placement and viewpoint samples described below. `Engine.observe` calibrates the follower on each new `(epoch, seq)` but keeps only the latest detection for the driver. Before each `vrm.update`, `Engine.draw` advances follow, composes the camera, then gives that draw’s corrective orbit to the driver; a JavaScriptCore host can read the same results from one reusable float buffer. As a result, the avatar moves at the drawing rate (60 fps), while detections arrive at 18-28 fps on the test clips.
+On either transport, [TrackingPipeline](../src/lib/tracking/pipeline.ts) calls [trackingFrameFromDetection](../src/lib/tracking/tracking-frame.ts). Each frame carries camera-space targets, gaze, raw blendshapes, and samples for camera follow. `Engine.observe` feeds each new `(epoch, seq)` to the follower. On each draw, `Engine.draw` advances follow, composes the camera, and passes its applied orbit to the avatar driver. The browser applies the result before `vrm.update`. A JavaScriptCore host can read draw results from a reusable float buffer. On the test clips, the avatar drew at 60 fps while detections arrived at 18-28 fps.
 
 Both transports feed the same detection and observation code. The landmark types live in `tracking/detection.ts` so observation can use them independently of the worker protocol. The worker protocol wraps the pipeline's request and result types. The pipeline and the native engine share the solved frame type from `tracking/tracking-frame.ts`, and the browser frame buffer holds the latest result envelope.
 
@@ -160,24 +156,24 @@ The browser app does not receive iFacialMocap. The phone sends UDP to the comput
 
 ### Estimators
 
-MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix (mediapipe#5268), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The app estimates these quantities in `src/lib/estimation/`. Each quantity has an interface, and `estimators` in `index.ts` is the single registry that the pipeline uses. A new source, such as FaceLandmarker's matrix or an iPhone ARKit feed, plugs in as another implementation of the same interface.
+MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix ([MediaPipe issue 5268](https://github.com/google-ai-edge/mediapipe/issues/5268)), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The pipeline gets its estimator implementations from [the estimator registry](../src/lib/estimation/index.ts).
 
-`src/lib/__fixtures__/test.json` and `test2.json` hold landmarks, blendshape scores, and FaceLandmarker's matrix for each frame of two local clips (15 fps). One clip has a fixed camera, and the other moves the camera around a seated user. `scripts/extract-fixtures.mjs` writes these files, keeping only the numbers in the repository and no video. The measurements below come from these fixtures:
+`src/lib/__fixtures__/test.json` and `test2.json` hold landmarks, blendshape scores, and FaceLandmarker's matrix for each frame of two local clips (15 fps). One clip has a fixed camera, and the other moves the camera around a seated user. `scripts/extract-fixtures.mjs` writes these files, keeping only the numbers in the repository and no video. The measurements below use these fixtures.
 
 - Head pose (`landmarkBasisHeadPose`) builds a basis from the eye corners and the forehead-to-nose line, and compares it with the same basis on MediaPipe's canonical face. Against FaceLandmarker's matrix, the error was median 4.41° and p95 7.26° on the fixed clip, and median 3.94° and p95 11.84° on the moving clip. Because that meets the 5° median target, the app does not use a least-squares rigid fit.
 - Placement (`faceAnchorPlacement`) anchors at landmark 168, between the eyes, and takes its scale from the distance between the outer eye corners. Its distance ratio followed the change in FaceLandmarker's depth with a p95 error of 3.51% on the fixed clip and 4.10% on the moving clip. On the fixed clip, where only the head turns, the ratio stayed within 0.981-1.040 (p05-p95).
-- Viewpoint (`shoulderCues`) currently samples only shoulder width, shoulder height relative to the face, and shoulder depth. Its `relativeTo` returns zero confidence, so nothing acts on it yet. On the fixed clip, shoulder depth changed by 0.297 (p95), whereas during the moving clip's orbit it changed by a median of only 0.131. Shoulder depth alone is therefore a weak cue for the camera's azimuth.
+- Viewpoint (`shoulderCues`) combines shoulder width, offset from the face, and depth. `relativeTo` uses shoulder visibility for confidence. On the fixed clip, shoulder depth changed by 0.297 (p95). During the moving clip's orbit it changed by a median of only 0.131. This makes depth alone a weak azimuth cue. See [Camera follow](#camera-follow) for the other cues and their limits.
 
 ### Avatar driver
 
 `AvatarDriverCore` samples only the newest detection between draws and returns solver-space local rotations for the avatar’s present bones, with an optional head-front offset relative to the filtered head reading. The three-vrm adapter applies the file-version sign and writes the rotations, expressions, and gaze.
 
-- **Smoothing.** `AvatarDriver` keeps the latest target for each channel and moves toward it on every drawn frame by `α = 1 - exp(-dt/τ)`. In each 1/30 s, the filter closes the fraction `max(0.1, 1 - s)` of the remaining gap, where `s` is the Smoothing setting, regardless of the tracking or drawing rate. Eyes and mouth close 90% of the gap in each 1/30 s (`τ` of about 14 ms). On every frame, the driver filters the camera-space targets first and computes bone rotations from the filtered values.
+- **Smoothing.** `AvatarDriverCore` keeps the latest target for each channel and moves toward it on every drawn frame by `α = 1 - exp(-dt/τ)`. In each 1/30 s, the filter closes the fraction `max(0.1, 1 - s)` of the remaining gap, where `s` is the Smoothing setting, regardless of the tracking or drawing rate. Eyes and mouth close 90% of the gap in each 1/30 s (`τ` of about 14 ms). On every frame, the driver filters the camera-space targets first and computes bone rotations from the filtered values.
 - **Arms.** Each arm follows only while the hand model finds that hand. The solver uses the hand wrist’s image position and the pose wrist’s depth, even if the elbow is out of view. It ignores an upper arm angled more than 60° away from the image plane toward the back, because pose depth can be unreliable.
 - **Loss.** A channel counts as lost when MediaPipe stops reporting it or when the user turns it off in the settings. The driver holds the last target for 0.5 seconds and then eases it to rest over 0.5 seconds, timed with `performance.now()` against the frame's timestamp. At rest, the head and spine point straight ahead, the upper arms point 72° down, the elbows and fingers are straight, and each hand lines up with its forearm. An arm that the camera has never seen also stays at rest so the avatar does not hold it out in a T-pose.
-- **Rest pose.** `AvatarDriver` computes arm rotations assuming the T-pose rest pose required by VRM 1.0, with the arms along ±X. Because three-vrm applies each normalized bone rotation relative to the file's rest pose, an A-pose file offsets every arm rotation toward the body. On a test rig with Lesser Mokuri's A-pose arms (upper arms 43° below horizontal), the solver and driver angled each arm 39.3° away from the landmarks, and the hands crossed the body's center. The app does not correct for a non-T-pose rest pose. The avatar export must have a T-pose rest pose ([docs/vrm-export.md](vrm-export.md)), because other VRM apps assume the same T-pose.
+- **Rest pose.** `AvatarDriverCore` computes arm rotations assuming the T-pose rest pose required by VRM 1.0, with the arms along ±X. Because three-vrm applies each normalized bone rotation relative to the file's rest pose, an A-pose file offsets every arm rotation toward the body. On a test rig with Lesser Mokuri's A-pose arms (upper arms 43° below horizontal), the solver and driver angled each arm 39.3° away from the landmarks, and the hands crossed the body's center. The app does not correct for a non-T-pose rest pose. The avatar export must have a T-pose rest pose ([docs/vrm-export.md](vrm-export.md)), because other VRM apps assume the same T-pose.
 - **Torso.** The solver describes the torso as a heading from MediaPipe's world shoulder landmarks followed by a lean in the body frame. For the lean, it combines the image shoulder-line slope with the world shoulder-line slope, weighting the image slope by `(cos(heading) · cos(image slope))²` when the cues agree on shoulder order and using the world slope for the rest. The image slope follows the user's lean while they face the camera, but perspective adds false lean as they turn and the slope diverges near profile (in a pinhole model with the shoulders 25 cm below the line of sight at 1 m, a level user turned 45° shows about 14° of lean). The world slope stays bounded through profile, though it was less reliable facing the camera: on the recorded clips it showed less than half of one lean and the opposite sign in another window. On the fixed clip's two leans, the rendered spine lean stayed within 0.51° of the image-slope baseline. MediaPipe can report misplaced shoulders even at high visibility when the face leaves the frame, so the solver drops only the torso when camera-space lean exceeds 0.5 radians or heading reaches 90° in either direction. The spine follows half of the heading, up to 45°, and the full lean.
-- **Expressions.** The three-vrm adapter (`ExpressionRouter`) discovers bound names and the lookAt type, then applies weights and eye rotations. Its renderer-independent core returns weights in stable preset or custom slots with the original name: zero clears a slot, while `undefined` leaves it alone. The core matches VRM expression names against MediaPipe's 52 blendshape names (Perfect Sync), one channel at a time. It falls back to a preset (`blinkLeft`, `blinkRight`, `blink`, `aa`, `ou`, or `oh`) only when the avatar has no custom expression for that channel, and when a channel is lost it resets only the expressions it set. It never sets emotion presets such as `happy`, because in the VRM 1.0 test avatar each emotion preset blocks blinks, mouth, and gaze while active (`overrideBlink`, `overrideMouth`, and `overrideLookAt` are `block`). The Avatar block of the settings panel lists what the loaded avatar supports, for example "Perfect Sync 26 · smiling blink · bone gaze".
+- **Expressions.** The three-vrm adapter (`ExpressionRouter`) discovers bound names and the lookAt type, then applies weights and eye rotations. Its core returns weights in stable preset or custom slots. Zero clears a slot and `undefined` leaves it alone. The core matches VRM expression names against MediaPipe's 52 blendshape names (Perfect Sync), one channel at a time. It falls back to a preset (`blinkLeft`, `blinkRight`, `blink`, `aa`, `ou`, or `oh`) only when the avatar has no custom expression for that channel, and when a channel is lost it resets only the expressions it set. It never sets emotion presets such as `happy`, because in the VRM 1.0 test avatar each emotion preset blocks blinks, mouth, and gaze while active (`overrideBlink`, `overrideMouth`, and `overrideLookAt` are `block`). The Avatar block of the settings panel lists what the loaded avatar supports, for example "Perfect Sync 26 · smiling blink · bone gaze".
 - **Blink curve.** MediaPipe's blink score stays above zero while the eyes are open, so the router maps 0.30 to open and 0.50 to closed. Because the median left-eye score at rest was 0.247 on the fixed clip and 0.222 on the moving clip, an open point of 0.20 would keep the eyelids partly closed at rest. Each eye's score followed the opening of that eye (r = -0.95 and -0.98 on the fixed clip, -0.70 and -0.74 on the moving clip). However, the eye with the higher score was the more closed one in only 95 of 228 and 89 of 429 frames, so the clips cannot show whether winks are detected.
 - **Smiling blink.** When an avatar has `EyeBlinkSmileLeft` or `EyeBlinkSmileRight` (matched case-insensitively with an optional `BlendShape.` prefix), `ExpressionRouter` splits that side's curved blink `b` between its own blink route, the custom `EyeBlink` or the `blinkLeft` or `blinkRight` preset (`b * (1 - joy)`), and the smiling blink expression (`b * joy`). A side that falls back to the combined `blink` preset is not split, because that preset closes both eyes and cannot cross-fade one. Here `joy` ramps linearly from 0 at a mean `mouthSmileLeft` and `mouthSmileRight` score of 0.3 to 1 at 0.6. `EyeSquint` suppression still uses the full `b`, and any side without `EyeBlinkSmile*` routes unchanged.
 
@@ -213,7 +209,7 @@ The author's Lesser Mokuri export ([docs/perfect-sync.md](perfect-sync.md)) has 
 
 ## Left and right
 
-The author chose to have the avatar follow the user's anatomical side for arms, hands, head, spine, gaze, and blinks. The avatar faces the viewer, so its left hand appears on the screen's right.
+Arms, hands, head, spine, gaze, and blinks follow the user's anatomical side. The avatar faces the viewer, so its left hand appears on the screen's right.
 
 ## Performance profile
 
@@ -227,13 +223,11 @@ Measured on 2026-02-06 on an M4 Max, with 640x480 camera input. At that time, Me
 
 Inference sometimes spiked to 40 ms and blocked the main thread, so MediaPipe and the solver moved to a Web Worker. Since the 2026-12 detection pipeline, both the worker and the main thread run `TrackingPipeline` (`src/lib/tracking/pipeline.ts`). In both transports, `TrackingPipeline` reports the `mediapipe` stage (the `detectForVideo` call and result conversion) and the `solver` stage. Before that change, the worker's `mediapipe` stage covered the round trip from `createImageBitmap()` to the result message, including the solver. The 2026-12-07 upgrade table above used that older measurement.
 
-On the render path, `AvatarDriver.update` took at most 0.1 ms per drawn frame (the `driver` stage in the performance overlay), measured on 2026-12-08 on the same M4 Max with 1920x1080 footage and a VRM 1.0 avatar of 106K triangles.
+On the render path, the then-current `AvatarDriver.update` took at most 0.1 ms per drawn frame (the `driver` stage in the performance overlay), measured on 2026-12-08 on the same M4 Max with 1920x1080 footage and a VRM 1.0 avatar of 106K triangles.
 
 ## Perfect Sync at VRM export
-The Unity add-on adds Perfect Sync expressions to NDMF VRM Exporter's Custom list in the editor after the user reviews them in a window. It does not run during the build:
 
-- The user sees every match and can edit it in the exporter's own Custom list.
-- The exporter already registers the blendshapes of Custom expressions with Avatar Optimizer, so Trace and Optimize keeps them without another build step.
+The Unity add-on writes reviewed matches to NDMF VRM Exporter's editable Custom list in the editor. The exporter registers those blendshapes with Avatar Optimizer so Trace and Optimize preserves them.
 
 The add-on writes through Unity's serialization because the exporter's types are internal. If a field it needs is missing, it stops with an error that names the exporter version.
 

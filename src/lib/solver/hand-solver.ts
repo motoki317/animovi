@@ -71,9 +71,8 @@ function calculateWristFrame(landmarks: HandLandmarks, side: HandSide): WristFra
   const middleMCP = solverAxes(landmarks[FINGER_INDICES.middle[0]])
   const pinkyMCP = solverAxes(landmarks[FINGER_INDICES.pinky[0]])
 
-  // In solver space, cross(wrist→index, wrist→pinky) points out of the back of
-  // the subject's left hand, so the sign flips. The right hand's mirrored layout makes the
-  // same cross product point out of the palm.
+  // The cross product points out of the left hand's back and the right hand's palm.
+  // Flip the left normal so both point out of the palm.
   const rawNormal = cross(sub(indexMCP, wrist), sub(pinkyMCP, wrist))
   const sideSign = side === 'left' ? -1 : 1
   const palmNormal = normalize(scale(rawNormal, sideSign))

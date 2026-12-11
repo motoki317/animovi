@@ -83,7 +83,7 @@ export class CameraRig {
     this.pending = null
     this.interacting = this.dirty = this.changed = false
     const controls = this.controls
-    // Drain residual orbit/pan before replacing the pose, not after it.
+    // Drain damping before it can alter the replacement pose.
     controls.enableDamping = false
     controls.update()
     const base = baseCamera(f, this.metrics!, this.base.aspect)

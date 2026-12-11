@@ -1,29 +1,33 @@
 # Browser testing
 
-How to check animovi in a real browser with the [agent-browser](https://github.com/vercel-labs/agent-browser) CLI.
+Test tracking with a local clip in a regular browser or with the [agent-browser](https://github.com/vercel-labs/agent-browser) CLI.
 
 ## Feed a video instead of the camera
 
-A headless browser has no camera. The `?footage=` query parameter plays a looping video in place of the camera, and the tracking pipeline reads it like camera input. The repository contains no video and no VRM, so bring your own.
+Bring your own video and VRM. The `?footage=` parameter sends a looping video through the camera tracking pipeline.
 
 1. Copy a video of a person to `public/`, with a name that matches `public/__perf_footage.*`. Git and Docker ignore that pattern.
-2. Run `npm run dev`, open http://localhost:3000, and import a VRM with the Import VRM button. In agent-browser, run `agent-browser upload '[data-testid="vrm-file-input"]' <path to the .vrm file>`.
-3. Open `/?footage=/<file name>`, for example `/?footage=/__perf_footage.mp4`. The app loads the last-used VRM on startup, so the avatar from step 2 is still there. `/?footage=1` is short for `/?footage=/__perf_footage.webm`.
+2. Run `npm run dev`, open http://localhost:3000, and import a VRM with **Import VRM**. In agent-browser, run `agent-browser upload '[data-testid="vrm-file-input"]' <path to the .vrm file>`.
+3. Open `/?footage=/<file name>`, for example `/?footage=/__perf_footage.mp4`. The app restores the last-used VRM. `/?footage=1` is short for `/?footage=/__perf_footage.webm`.
 
-The same video gives the same input on every run, so the stage timings in the performance overlay (P key) are comparable between runs.
+Press P for stage timings. Use the same clip for each comparison.
 
-## Read rotations, not pixels
+<a name="read-rotations-not-pixels"></a>
 
-To check the avatar's pose, press S to open the stick-figure overlay. Its table lists the shoulder, elbow, spine, and head bones in degrees. For each axis, the `raw` column shows the rotation that the newest tracking result alone would write to the bone, and the `app` column shows the rotation written after smoothing. Both columns include the spine's yaw gain and the VRM-version sign correction, so they match once the avatar holds still. agent-browser can read the table as page text.
+## Check bone rotations
 
-Press D to open the tracking debug overlay to see the active transport, delegate, and landmarker, as well as the fallback reason if tracking falls back. The overlay also shows detection counts, the smoothed face blendshape scores that drive the avatar's expressions (collapsed by default), the head and spine rotations written to the bones, and raw wrist landmarks when MediaPipe detects a pose.
+Press S for the stick-figure overlay. For shoulders, elbows, spine, and head, `raw` shows what the latest detection would write and `app` shows the applied rotation after smoothing. Both readouts use degrees and include the spine yaw gain and VRM-version sign correction. They converge when the pose holds still. agent-browser can read the table as page text.
 
-Under the overlay's Debug header, the first line shows the camera follow state. From left to right, it lists the mode (`off`, `position`, `position-and-angle`, or `calibrating` until the required neutral is captured), the dolly factor, the pan offset in source heights, the video's current time when footage plays, the azimuth and elevation in degrees with the angle confidence, and the render camera's position. You can compare a reading with the video frame at that timestamp.
+## Inspect tracking and camera follow
+
+Press D for the tracking debug overlay. Check the transport, delegate, landmarker, and last fallback reason. The overlay also shows detection counts, smoothed face blendshapes (collapsed by default), applied head and spine rotations, and raw wrist landmarks when MediaPipe detects a pose.
+
+The first **Debug** line shows follow mode, dolly factor, pan in source heights, footage time when a clip plays, azimuth and elevation in degrees, angle confidence, and render camera position. The mode is `off`, `position`, `position-and-angle`, or `calibrating` while the follower captures a neutral sample. Use the footage time to find the matching video frame.
 
 ## Face channels the clips do not show
 
-The test clips do not exercise every face channel, such as raised brows. To test missing channels in a development build (`npm run dev`), assign scores in the browser console, for example `window.animoviBlendshapes = { browInnerUp: 1 }`. On every frame where MediaPipe detects a face, these scores replace MediaPipe's scores of the same names. Set `window.animoviBlendshapes = undefined` to stop. Production builds do not contain this hook.
+In a development build (`npm run dev`), set `window.animoviBlendshapes = { browInnerUp: 1 }` in the browser console to test a raised brow. The override replaces only the named scores when MediaPipe detects a face. Set `window.animoviBlendshapes = undefined` to clear it.
 
 ## Tabs stuck at about:blank
 
-If every agent-browser tab resets to `about:blank`, the daemon version does not match the CLI. Run `agent-browser doctor`, which removes stale daemon files. If the tabs still reset, run `agent-browser doctor --fix`. It also runs destructive repairs, such as a Chrome reinstall.
+If every tab resets to `about:blank`, run `agent-browser doctor` to clear stale daemon files left by a version mismatch. If the problem persists, `agent-browser doctor --fix` can reinstall Chrome as part of its repairs.
