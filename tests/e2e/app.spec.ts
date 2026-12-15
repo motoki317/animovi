@@ -96,3 +96,31 @@ test('keeps lighting settings across a reload', async ({ page }) => {
   await expect(light).toHaveValue('0.05')
   await expect(ambient).toHaveValue('1')
 })
+
+test('serves the icons that the page and the manifest declare', async ({ page, request }) => {
+  await page.goto('/')
+  const links = await page
+    .locator('head link[rel="icon"], head link[rel="apple-touch-icon"]')
+    .evaluateAll((els) => els.map((el) => ({ rel: el.getAttribute('rel'), href: el.getAttribute('href') })))
+  expect(links.map((l) => l.rel)).toEqual(expect.arrayContaining(['icon', 'apple-touch-icon']))
+  for (const { href } of links) {
+    const res = await request.get(href!)
+    expect(res.ok(), href!).toBe(true)
+    expect(res.headers()['content-type'], href!).toMatch(/^image\//)
+  }
+
+  const manifest = await (await request.get('/manifest.json')).json()
+  const icons: { src: string; sizes: string; type: string; purpose?: string }[] = manifest.icons
+  // Android masks a maskable icon to its own shape, so it needs its own opaque PNG.
+  expect(icons.some((i) => i.purpose === 'maskable' && i.type === 'image/png' && i.sizes === '512x512')).toBe(true)
+  expect(icons.filter((i) => i.purpose !== 'maskable' && i.type === 'image/png').map((i) => i.sizes)).toEqual(
+    expect.arrayContaining(['192x192', '512x512']),
+  )
+  for (const icon of icons) {
+    const res = await request.get(icon.src)
+    expect(res.ok(), icon.src).toBe(true)
+    if (icon.type !== 'image/png') continue
+    const png = await res.body()
+    expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.src).toBe(icon.sizes)
+  }
+})
