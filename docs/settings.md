@@ -110,11 +110,11 @@ Darkens creases and corners. Range 0–1, default 0 (off).
 
 ### Solid Color
 
-Fills the background with the color you pick in **Color**, or with a preset such as green for chroma keying.
+Fills the background with the color you pick in **Color**, or with a preset such as green for [chroma keying](streaming.md).
 
 ### Transparent (OBS)
 
-Leaves the background transparent for an [OBS browser source](https://obsproject.com/kb/browser-source).
+Leaves the background transparent for an OBS browser source, which also needs the [Custom CSS](streaming.md#browser-source-in-obs) setting.
 
 ### Image
 

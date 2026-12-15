@@ -4,7 +4,7 @@ animovi turns one webcam and one web page into a VTubing setup. It reads your fa
 
 ## Everything runs in the page
 
-You open a URL and start. Tracking, the avatar, and your settings all live in the browser, so there is nothing to install and the camera image stays on your computer. The page downloads only the tracking runtime and models from public CDNs. After one visit, you can [install animovi as an app](quickstart.md#install-as-an-app).
+You open a URL and start. Tracking, the avatar, and your settings all live in the browser, so there is nothing to install and the camera image stays on your computer. The page downloads only the tracking runtime and models from public CDNs. To stream, you can [install animovi as an app](streaming.md) and capture its window.
 
 animovi drops features that need more than the page. For example, the iPhone app [iFacialMocap](https://www.ifacialmocap.com/) sends face data over UDP, and a browser cannot receive UDP without a helper program on the computer, so animovi does not read it.
 
