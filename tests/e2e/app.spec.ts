@@ -124,3 +124,15 @@ test('serves the icons that the page and the manifest declare', async ({ page, r
     expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.src).toBe(icon.sizes)
   }
 })
+
+test('clears the whole page under the default Custom CSS of an OBS browser source', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('radio', { name: 'Transparent (OBS)' }).check()
+  const backgrounds = () =>
+    page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor))
+  // In a normal browser tab, body's colour fills the page through the root.
+  expect((await backgrounds())[1]).toBe('rgb(26, 26, 46)')
+
+  await page.addStyleTag({ content: 'body { background-color: rgba(0, 0, 0, 0); margin: 0px auto; overflow: hidden; }' })
+  expect(await backgrounds()).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+})
