@@ -20,4 +20,5 @@
 - The design and architecture pages state only the why, about as long as noctiluca's [design page](https://github.com/motoki317/noctiluca/blob/main/docs/design.md). Code-level detail lives in code comments.
 - Tracked files are public. Name test avatars by role (avatar A, a test VRM), and leave out personal names, avatar names, machine names, and home paths.
 - Take screenshots from the real app with a freely licensed avatar such as ニコニ立体ちゃん (Alicia Solid), and never commit the avatar file. Crop each screenshot to what its text explains, and save it as WebP under `docs/images/`.
+- Every docs page has a Japanese counterpart under `docs/ja/` with the same file name, updated in the same PR, and its Japanese text goes through gemini-rewrite.
 - After a docs change, run `npm ci && npm run build` in `docs/`. The build fails on dead links. To serve the deployed image locally, build and run `docs/Dockerfile` from the repository root: `docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)` serves the site at http://localhost:8080.

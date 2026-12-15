@@ -21,6 +21,8 @@ CI runs `npm test` (Vitest), `npm run typecheck`, and `npm run build`. `npm run 
 
 This site builds from `docs/` with [VitePress](https://vitepress.dev). Preview it with `npm ci && npm run dev` in `docs/`. `npm run build` in `docs/` fails on dead links, and `docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)` from the repository root serves the deployed site at `http://localhost:8080`.
 
+Each English page has a Japanese counterpart with the same file name under `docs/ja/`. Update it in the same change as the English page.
+
 ## Unity package
 
 The Unity package `unity/dev.toki317.animovi.perfect-sync` provides **Add Perfect Sync Expressions…** ([Add Perfect Sync](../avatars/perfect-sync.md)). Its tests compile the matching code without the Unity editor: run `dotnet test unity/dev.toki317.animovi.perfect-sync/Tests~` with the .NET 10 SDK, or `nix run nixpkgs#dotnet-sdk_10 -- test unity/dev.toki317.animovi.perfect-sync/Tests~`. [Perfect Sync checks](https://github.com/motoki317/animovi/blob/main/.github/workflows/perfect-sync.yml) runs them in CI.
