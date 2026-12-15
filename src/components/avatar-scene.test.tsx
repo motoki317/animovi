@@ -305,6 +305,30 @@ describe('AvatarScene', () => {
     expect(disposed).toHaveBeenCalledTimes(2)
   })
 
+  it('draws every animation frame unless capped, including after switching back', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const updateAvatar = vi.fn()
+    const { rerender } = render(<AvatarScene updateAvatar={updateAvatar} />)
+    const frame = (at: number) => frames.shift()!(at)
+    expect(updateAvatar).not.toHaveBeenCalled()
+    frame(100)
+    frame(108)
+    frame(116)
+    expect(updateAvatar).toHaveBeenCalledTimes(3)
+    rerender(<AvatarScene drawingFps={20} updateAvatar={updateAvatar} />)
+    frame(124)
+    frame(165)
+    expect(updateAvatar).toHaveBeenCalledTimes(3)
+    frame(166)
+    expect(updateAvatar).toHaveBeenCalledTimes(4)
+    rerender(<AvatarScene drawingFps={null} updateAvatar={updateAvatar} />)
+    frame(170)
+    frame(174)
+    expect(updateAvatar).toHaveBeenCalledTimes(6)
+  })
+
   it('advances the VRM by the Timer delta on each drawn frame', () => {
     const frames: FrameRequestCallback[] = []
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))

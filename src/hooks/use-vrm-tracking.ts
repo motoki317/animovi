@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback, useMemo } from 'react'
 import type { VRM } from '@pixiv/three-vrm'
+import { smoothingControl, trackingRate } from '../lib/tracking-controls'
 import { startPipeline } from '../lib/tracking/controller'
 import type { CameraBase } from '../lib/camera/compose-camera'
 import { Engine, type OnCamera } from '../lib/engine/engine'
@@ -17,9 +18,9 @@ export interface UseVRMTrackingOptions extends TrackingChannels {
   captureFailed?: boolean
   /** Default: true. */
   enabled?: boolean
-  /** 0 to 1. Default: 0.5. */
+  /** Range and default: {@link smoothingControl}. */
   smoothing?: number
-  /** Default: 30. */
+  /** Target submissions per second. Range and default: {@link trackingRate}. */
   targetFps?: number
 }
 
@@ -61,7 +62,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   const updateAvatar = useCallback((now: number, dt: number, base: CameraBase, onCamera?: OnCamera) => {
     const { cameraFollow, positionSmoothing, angleSmoothing } = useSettingsStore.getState()
     const frame = engine.draw(now, dt, { base, cameraFollow, positionSmoothing, angleSmoothing,
-      smoothing: settings.current.smoothing ?? 0.5, parts: trackingParts(settings.current) }, onCamera)
+      smoothing: settings.current.smoothing ?? smoothingControl.initial, parts: trackingParts(settings.current) }, onCamera)
     driver?.apply(frame.driver)
   }, [driver, engine])
   const sequence = useRef(0)
@@ -83,7 +84,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     const set = useTrackingStore.setState
     function loop(timestamp: number) {
       raf = requestAnimationFrame(loop)
-      const interval = 1000 / (settings.current.targetFps ?? 30)
+      const interval = 1000 / (settings.current.targetFps ?? trackingRate.initial)
       const elapsed = timestamp - lastSubmit
       if (elapsed >= interval && isVideoReady(video!)) {
         lastSubmit = timestamp - (elapsed % interval)

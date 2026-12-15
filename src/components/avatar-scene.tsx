@@ -33,7 +33,7 @@ interface AvatarSceneProps {
   /** Shown behind the canvas when backgroundType is 'image'. Without it, the solid color shows. */
   backgroundImageUrl?: string
   onCameraReady?: (ready: boolean) => void
-  drawingFps?: number
+  drawingFps?: number | null
   onRendererInfo?: (info: RendererInfo) => void
   ref?: Ref<AvatarSceneHandle>
 }
@@ -46,7 +46,7 @@ export function AvatarScene({
   backgroundColor = '#1a1a2e',
   backgroundImageUrl,
   onCameraReady,
-  drawingFps = 60,
+  drawingFps = null,
   onRendererInfo,
   ref,
 }: AvatarSceneProps) {
@@ -152,7 +152,6 @@ export function AvatarScene({
 
     let occlusion: ReturnType<typeof createAmbientOcclusion> | undefined
     const timer = new THREE.Timer()
-    let animationId: number
     let lastFrameTime = 0
     let rendererInfoCounter = 0
     const onCamera: OnCamera = (pose, follow) => {
@@ -161,17 +160,19 @@ export function AvatarScene({
       renderProfiler.end('controls')
       renderProfiler.begin('driver')
     }
-    function animate(timestamp = 0) {
+    function animate(timestamp: number) {
       animationId = requestAnimationFrame(animate)
 
-      const frameInterval = 1000 / drawingFpsRef.current
-      const elapsed = timestamp - lastFrameTime
-      if (elapsed < frameInterval) {
-        return
+      const cap = drawingFpsRef.current
+      if (cap === null) {
+        lastFrameTime = timestamp
+      } else {
+        const frameInterval = 1000 / cap
+        const elapsed = timestamp - lastFrameTime
+        if (elapsed < frameInterval) return
+        // Carry the remainder forward to keep the average rate at the target.
+        lastFrameTime = timestamp - (elapsed % frameInterval)
       }
-      // Carry the remainder forward. Setting lastFrameTime = timestamp drops the
-      // average rate below the target.
-      lastFrameTime = timestamp - (elapsed % frameInterval)
 
       renderProfiler.markFrame()
 
@@ -213,7 +214,7 @@ export function AvatarScene({
         })
       }
     }
-    animate()
+    let animationId = requestAnimationFrame(animate)
 
     function handleResize() {
       if (!containerRef.current) return

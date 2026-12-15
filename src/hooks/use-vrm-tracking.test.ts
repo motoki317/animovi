@@ -374,21 +374,19 @@ describe('useVRMTracking', () => {
           enabled: true,
           targetFps,
         }),
-      { initialProps: { targetFps: 30 } },
+      { initialProps: { targetFps: undefined as number | undefined } },
     )
     await vi.waitFor(() => {
       expect(result.current.isTracking).toBe(true)
     })
 
-    rerender({ targetFps: 10 })
     vi.mocked(detect).mockClear()
-    for (let t = 0; t <= 1000; t += 1000 / 60) {
-      frames.splice(0).forEach((cb) => cb(t))
-    }
-
-    // 10 FPS over one second. The 30 FPS interval gives about 30.
-    expect(vi.mocked(detect).mock.calls.length).toBeGreaterThanOrEqual(9)
-    expect(vi.mocked(detect).mock.calls.length).toBeLessThanOrEqual(11)
+    for (let t = 0; t <= 1000; t += 10) frames.splice(0).forEach(cb => cb(t))
+    expect(detect).toHaveBeenCalledTimes(10)
+    rerender({ targetFps: 20 })
+    vi.mocked(detect).mockClear()
+    for (let t = 1010; t <= 2000; t += 10) frames.splice(0).forEach(cb => cb(t))
+    expect(detect).toHaveBeenCalledTimes(20)
   })
 
   it('terminates a worker that becomes ready after unmount', async () => {
@@ -561,7 +559,7 @@ describe('useVRMTracking', () => {
     return { head, publish }
   }
 
-  it.each([[false, 0, 0], [true, 0.2, 0.48], [true, 0.8, 0.12]] as const)(
+  it.each([[false, 0, 0], [true, undefined, 0.18], [true, 0.2, 0.48], [true, 0.8, 0.12]] as const)(
     'drives a detected head with faceTracking=%s and smoothing=%s', async (faceTracking, smoothing, yaw) => {
       const { head, publish } = await faceSession({ faceTracking, smoothing })
       await publish(100)
@@ -580,9 +578,9 @@ describe('useVRMTracking', () => {
     const { publish } = await faceSession()
     expect((await publish(100)).includeRaw).toBe(false)
     useTrackingStore.getState().setDebugEnabled(true)
-    expect((await publish(150)).includeRaw).toBe(true)
+    expect((await publish(200)).includeRaw).toBe(true)
     const debug = useTrackingStore.getState().debugData
-    expect(debug?.performance.fps).toBe(20)
+    expect(debug?.performance.fps).toBe(10)
     expect(debug?.blendshapes?.jawOpen).toBeCloseTo(development ? 0.9 : 0.45)
   })
 })

@@ -1,20 +1,20 @@
 import { followControls, cameraFollowModes, DEFAULT_CAMERA_FOLLOW, type CameraFollow } from '../lib/camera/follow-controls'
 import { lightingControls } from '../lib/lighting'
-import { restoreControls } from '../lib/slider-control'
+import { drawingCap, smoothingControl, trackingRate } from '../lib/tracking-controls'
+import { restoreControls, validSliderValue } from '../lib/slider-control'
 import { validFraming, type CameraFraming } from '../lib/camera/framing'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type BackgroundType = 'solid' | 'transparent' | 'image'
 
-const sliderControls = [...lightingControls, ...followControls]
-export type SettingsSlider = typeof sliderControls[number]
-type SliderKey = SettingsSlider['key']
+const sliderControls = [...lightingControls, ...followControls, trackingRate, smoothingControl]
+export type SettingsControl = typeof sliderControls[number]
+type SliderKey = SettingsControl['key']
 
 interface SettingsState extends Record<SliderKey, number> {
   setSlider: (key: SliderKey, value: number) => void
 
-  smoothing: number
   faceTrackingEnabled: boolean
   poseTrackingEnabled: boolean
   handTrackingEnabled: boolean
@@ -27,15 +27,13 @@ interface SettingsState extends Record<SliderKey, number> {
   setCameraFollow: (mode: CameraFollow) => void
   cameraFraming: CameraFraming | null
 
-  trackingFps: number
-  drawingFps: number
+  drawingFps: number | null
 
   panelVisible: boolean
 
   /** IndexedDB ID of the VRM that page.tsx loads on startup. */
   lastVrmId: number | null
 
-  setSmoothing: (value: number) => void
   setFaceTrackingEnabled: (enabled: boolean) => void
   setPoseTrackingEnabled: (enabled: boolean) => void
   setHandTrackingEnabled: (enabled: boolean) => void
@@ -46,8 +44,7 @@ interface SettingsState extends Record<SliderKey, number> {
 
   setCameraFraming: (framing: CameraFraming | null) => void
 
-  setTrackingFps: (fps: number) => void
-  setDrawingFps: (fps: number) => void
+  setDrawingFps: (fps: number | null) => void
 
   setPanelVisible: (visible: boolean) => void
   togglePanel: () => void
@@ -61,7 +58,6 @@ export const useSettingsStore = create<SettingsState>()(
       ...restoreControls(sliderControls),
       setSlider: (key, value) => set({ [key]: value }),
 
-      smoothing: 0.5,
       faceTrackingEnabled: true,
       poseTrackingEnabled: true,
       handTrackingEnabled: false,
@@ -74,14 +70,12 @@ export const useSettingsStore = create<SettingsState>()(
       setCameraFollow: (cameraFollow) => set({ cameraFollow }),
       cameraFraming: null,
 
-      trackingFps: 30,
-      drawingFps: 60,
+      drawingFps: null,
 
       panelVisible: true,
 
       lastVrmId: null,
 
-      setSmoothing: (smoothing) => set({ smoothing }),
       setFaceTrackingEnabled: (faceTrackingEnabled) => set({ faceTrackingEnabled }),
       setPoseTrackingEnabled: (poseTrackingEnabled) => set({ poseTrackingEnabled }),
       setHandTrackingEnabled: (handTrackingEnabled) => set({ handTrackingEnabled }),
@@ -92,7 +86,6 @@ export const useSettingsStore = create<SettingsState>()(
 
       setCameraFraming: (cameraFraming) => set({ cameraFraming }),
 
-      setTrackingFps: (trackingFps) => set({ trackingFps }),
       setDrawingFps: (drawingFps) => set({ drawingFps }),
 
       setPanelVisible: (panelVisible) => set({ panelVisible }),
@@ -104,9 +97,12 @@ export const useSettingsStore = create<SettingsState>()(
     // when this module loads, before the first client render.
     {
       name: 'animovi-settings',
-      version: 1,
-      migrate: (state) => {
+      version: 2,
+      migrate: (state, version) => {
+        if (version >= 2) return state as Partial<SettingsState>
         const { cameraY, cameraZ, cameraAutoFrame, ...rest } = state as Record<string, unknown>
+        if (rest.drawingFps === 60) rest.drawingFps = null
+        if (rest.smoothing === 0.5) rest.smoothing = smoothingControl.initial
         return rest as Partial<SettingsState>
       },
       // A blob: URL dies with the page, so a stored one never loads after a reload.
@@ -118,6 +114,7 @@ export const useSettingsStore = create<SettingsState>()(
           ...current,
           ...saved,
           ...restoreControls(sliderControls, saved),
+          drawingFps: validSliderValue(drawingCap, saved?.drawingFps) ? saved.drawingFps : null,
           cameraFollow: saved?.cameraFollow && cameraFollowModes.includes(saved.cameraFollow)
             ? saved.cameraFollow : DEFAULT_CAMERA_FOLLOW,
           cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,

@@ -5,7 +5,7 @@ import type { VRMMeta } from '../lib/vrm/vrm-storage'
 
 describe('SettingsPanel', () => {
   const defaultProps: SettingsPanelProps = {
-    smoothing: 0.5,
+    smoothing: 0.7,
     onSmoothingChange: vi.fn(),
     faceTrackingEnabled: true,
     onFaceTrackingChange: vi.fn(),
@@ -13,9 +13,9 @@ describe('SettingsPanel', () => {
     onPoseTrackingChange: vi.fn(),
     handTrackingEnabled: false,
     onHandTrackingChange: vi.fn(),
-    trackingFps: 30,
+    trackingFps: 10,
     onTrackingFpsChange: vi.fn(),
-    drawingFps: 60,
+    drawingFps: null,
     onDrawingFpsChange: vi.fn(),
   }
 
@@ -96,7 +96,7 @@ describe('SettingsPanel', () => {
   it('should render tracking FPS slider', () => {
     render(<SettingsPanel {...defaultProps} />)
 
-    expect(screen.getByLabelText(/tracking fps/i)).toBeDefined()
+    expect(screen.getByLabelText(/tracking fps/i)).toMatchObject({ min: '5', max: '20', step: '1' })
   })
 
   it('should call onTrackingFpsChange when tracking FPS slider changes', () => {
@@ -109,20 +109,23 @@ describe('SettingsPanel', () => {
     expect(onTrackingFpsChange).toHaveBeenCalledWith(15)
   })
 
-  it('should render drawing FPS slider', () => {
-    render(<SettingsPanel {...defaultProps} />)
-
-    expect(screen.getByLabelText(/drawing fps/i)).toBeDefined()
-  })
-
-  it('should call onDrawingFpsChange when drawing FPS slider changes', () => {
+  it('enables a 60 FPS cap when display matching is unchecked', () => {
     const onDrawingFpsChange = vi.fn()
-    render(<SettingsPanel {...defaultProps} onDrawingFpsChange={onDrawingFpsChange} />)
-
+    const { rerender } = render(<SettingsPanel {...defaultProps} onDrawingFpsChange={onDrawingFpsChange} />)
+    const checkbox = screen.getByLabelText('Match display refresh rate')
     const slider = screen.getByLabelText(/drawing fps/i)
+    expect(checkbox).toBeChecked()
+    expect(slider).toBeDisabled()
+    fireEvent.click(checkbox)
+    expect(onDrawingFpsChange).toHaveBeenCalledWith(60)
+    rerender(<SettingsPanel {...defaultProps} drawingFps={60} onDrawingFpsChange={onDrawingFpsChange} />)
+    expect(checkbox).not.toBeChecked()
+    expect(slider).toBeEnabled()
+    expect(slider).toMatchObject({ min: '15', max: '120', step: '5', value: '60' })
     fireEvent.change(slider, { target: { value: '30' } })
-
-    expect(onDrawingFpsChange).toHaveBeenCalledWith(30)
+    expect(onDrawingFpsChange).toHaveBeenLastCalledWith(30)
+    fireEvent.click(checkbox)
+    expect(onDrawingFpsChange).toHaveBeenLastCalledWith(null)
   })
 
   describe('VRM Gallery', () => {
