@@ -22,6 +22,8 @@ const remainingWeight = (age: number) => clamp((holdMs + fadeMs - age) / fadeMs,
 const scratch = new Quaternion()
 const maxStep = Math.PI / 4
 const minRotationDot = Math.cos(maxStep / 2)
+// Continuing the last movement shows each result about 40 ms sooner than interpolating,
+// which matters to a performer watching their own avatar.
 function predictRotation(previous: Quaternion, latest: Quaternion, u: number) {
   if (Math.abs(previous.dot(latest)) < minRotationDot) return latest
   return scratch.copy(previous).slerp(latest, 1 + u)
