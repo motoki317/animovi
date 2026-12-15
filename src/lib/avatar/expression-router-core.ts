@@ -2,6 +2,7 @@ import { clamp, inverseLerp } from 'three/src/math/MathUtils.js'
 import type { FaceFrame } from '../solver/face-frame'
 
 export type Face = Pick<NonNullable<FaceFrame['face']>, 'blendshapes' | 'gaze'>
+// MediaPipe's blink score rests at about 0.25 with the eyes open, so a lower open point leaves the lids partly closed.
 const blinkRange = { open: 0.3, closed: 0.5 }
 function blink(raw: number | undefined) {
   return raw === undefined ? undefined : clamp(inverseLerp(blinkRange.open, blinkRange.closed, raw), 0, 1)

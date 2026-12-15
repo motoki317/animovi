@@ -53,6 +53,7 @@ namespace Animovi.PerfectSync
             {
                 var hits = targets[name].ToArray();
                 if (hits.Length == 0) return new Row<T>(channel, State.NotFound);
+                // The exporter binds a Custom expression's blendshape by name only, so a name on several meshes is ambiguous.
                 if (hits.Length > 1) return new Row<T>(channel, State.Ambiguous, name);
                 var hit = hits[0];
                 return hit.active ? new Row<T>(channel, State.Matched, hit.shape, hit.mesh, weight)
@@ -69,6 +70,7 @@ namespace Animovi.PerfectSync
                 }
                 return row;
             });
+            // VRM viewers add active expression weights, so two sides at 100% would drive a shared shape to 200%.
             foreach (var pair in new[] { "MouthPress", "NoseSneer" })
             {
                 var sides = new[] { pair + "Left", pair + "Right" };

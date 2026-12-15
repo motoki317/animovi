@@ -16,6 +16,7 @@ namespace Animovi.PerfectSync
             var version = PackageInfo.FindForAssetPath("Packages/com.github.hkrn.ndmf-vrm-exporter/package.json")?.version ?? "unknown";
             return new InvalidOperationException($"NDMF VRM Exporter {version}: expected {member}. Check animovi Perfect Sync compatibility.");
         }
+        // The exporter's types are internal, so the add-on edits its component through serialized properties.
         static SerializedProperty Customs(SerializedObject so) => so.FindProperty("expressionCustomBlendShapes") ?? throw Incompatible("expressionCustomBlendShapes");
         static SerializedProperty Field(SerializedProperty entry, string name) => entry.FindPropertyRelative(name) ?? throw Incompatible(entry.propertyPath + "." + name);
 

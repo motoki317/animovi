@@ -107,6 +107,7 @@ export function AvatarScene({
     renderer.shadowMap.enabled = true
     const shadow = directionalLight.shadow
     shadow.mapSize.set(2048, 2048)
+    // Zero biases striped the bangs in close-ups; −0.0005 and 0.02 nearly erased the bangs' shadow on the nose.
     shadow.bias = -0.0001
     shadow.normalBias = 0.002
     scene.add(directionalLight, directionalLight.target)

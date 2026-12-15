@@ -11,6 +11,7 @@ export function createAmbientOcclusion(renderer: WebGLRenderer, scene: Scene, ca
   const depthTexture = new DepthTexture(size.x, size.y)
   composer.readBuffer.depthTexture = depthTexture
   const ao = new GTAOPass(scene, camera, size.x, size.y, { depthTexture })
+  // 0.025 shades under the chin and between bangs and forehead; 0.05 adds a wide band and 0.012 barely shows.
   ao.updateGtaoMaterial({ radius: 0.025, thickness: 0.05 })
   const output = new OutputPass()
   // MSAA resolves covered samples against transparent black. Convert straight RGB
