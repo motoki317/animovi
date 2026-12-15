@@ -8,6 +8,14 @@ export const metadata: Metadata = {
   title: 'Animovi',
   description: 'A lightweight, web-based VTubing application',
   manifest: '/manifest.json',
+  // The SVG has its own tile, so it reads on light and dark tabs; the ICO serves browsers and crawlers without SVG favicons.
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '32x32' },
+      { url: '/icons/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/icons/apple-touch-icon.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

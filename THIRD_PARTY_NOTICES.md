@@ -11,6 +11,7 @@ animovi builds on these projects:
 - [@pixiv/three-vrm](https://github.com/pixiv/three-vrm) (MIT): VRM loading and rendering
 - [VRCFaceTracking ARKit comparison](https://docs.vrcft.io/docs/tutorial-avatars/tutorial-avatars-extras/compatibility/arkit): the Unity add-on uses its ARKit–Unified Expressions correspondences. Target spellings follow [UnifiedExpressions.cs](https://github.com/benaclejames/VRCFaceTracking/blob/master/VRCFaceTracking.Core/Params/Expressions/UnifiedExpressions.cs) (Apache-2.0).
 - [VCam](https://github.com/vcamapp/app) (MIT): iFacialMocap gaze normalization follows `FacialMocapData.swift`. The [sample packet](https://github.com/vcamapp/app/blob/2401f32cc7b1c0f3e498ece9e0aa62b29ae7d8f5/app/xcode/Tests/VCamTrackingTests/FacialMocapTests.swift) in the parser tests is from VCam.
+- [Red Hat Display](https://github.com/RedHatOfficial/RedHatFont) (SIL OFL 1.1): the typeface of the wordmark and tagline in the social image, stored as outlines in `docs/social/social-2x1.svg`.
 
 ### VCam sample packet
 
