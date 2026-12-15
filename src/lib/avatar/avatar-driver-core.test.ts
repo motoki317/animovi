@@ -146,3 +146,120 @@ it.each([0, 1200])('restores the webcam loss state after phone expiry (last webc
     expect(mixed.detectedHead).toEqual(webcam.detectedHead)
   }
 })
+
+const smooth = { ...settings, smoothing: 0.5 }
+const yaw = (degrees: number) => new Quaternion().setFromEuler(new Euler(0, degrees * Math.PI / 180, 0))
+const degrees = (q: Quaternion) => 2 * Math.atan2(q.y, q.w) * 180 / Math.PI
+const turn = (timestamp: number, angle: number, sign = 1) => {
+  const q = yaw(angle)
+  const rotation = new Quaternion(sign * q.x, sign * q.y, sign * q.z, sign * q.w).toArray()
+  return { ...blank, timestamp, face: { ...face, rotation } }
+}
+
+it('keeps moving throughout each 10 Hz interval at 30, 60 and 120 Hz draw rates', () => {
+  const endAngles = [60, 30, 120].map(hz => {
+    const core = new AvatarDriverCore(['head'], bindings)
+    const angles: number[] = []
+    for (let i = 0; i <= hz; i++) {
+      const now = 1000 * i / hz
+      angles.push(degrees(core.update(now, 1 / hz, { ...settings, smoothing: 0.7 }).rotations[0]!))
+      if (i % (hz / 10) === 0) core.observe(turn(now, now / 10))
+    }
+    const step = hz / 30
+    for (let end = 6 * hz / 10; end <= hz; end += 3 * step) {
+      const early = angles[end - 2 * step] - angles[end - 3 * step]
+      const late = angles[end] - angles[end - step]
+      expect(late).toBeGreaterThan(early * 0.8)
+      expect(late).toBeCloseTo(10 / 3, 1)
+    }
+    return angles[hz]
+  })
+  expect(Math.max(...endAngles) - Math.min(...endAngles)).toBeLessThan(1.3)
+})
+
+function movingHead(interval = 100, angle = 10, sign = 1) {
+  const core = new AvatarDriverCore(['head'], bindings)
+  core.observe(turn(0, 0))
+  core.update(0, 1 / 30, settings)
+  core.observe(turn(interval, angle, sign), 1)
+  core.update(interval, 1 / 30, settings)
+  return core
+}
+
+it.each([1, -1])('predicts the short arc for quaternion sign %i without changing raw output', sign => {
+  const core = movingHead(100, 10, sign)
+  const { raw, rotations } = core.update(150, 1 / 30, smooth)
+  expect(raw[0]!.angleTo(yaw(10))).toBeLessThan(1e-6)
+  expect(rotations[0]!.angleTo(yaw(12.5))).toBeLessThan(1e-6)
+  expect(core.update(160, 1 / 30, settings).rotations[0]!.angleTo(yaw(10))).toBeLessThan(1e-6)
+})
+
+it.each([10, 0])('settles after a stop or reversal to %i degrees', angle => {
+  const core = movingHead()
+  const draw = (now: number) => degrees(core.update(now, 1 / 30, smooth).rotations[0]!)
+  const peak = draw(199)
+  expect(peak).toBeGreaterThan(10)
+  expect(peak).toBeLessThan(20)
+  core.observe(turn(200, angle))
+  expect(draw(200)).toBeLessThan(peak)
+  expect(draw(350)).toBeGreaterThanOrEqual(angle - 15)
+  for (let i = 1; i <= 20; i++) draw(350 + i * 16)
+  expect(draw(700)).toBeCloseTo(angle, 4)
+})
+
+it('falls back to the measurement past 1.5 intervals, then holds and fades', () => {
+  const core = movingHead()
+  const draw = (now: number) => degrees(core.update(now, 1 / 30, smooth).rotations[0]!)
+  expect(draw(250)).toBeCloseTo(17.5)
+  expect(draw(251)).toBeCloseTo(13.75)
+  for (let i = 1; i <= 20; i++) draw(251 + i * 16)
+  expect(draw(600)).toBeCloseTo(10)
+  expect(draw(850)).toBeCloseTo(5)
+  expect(draw(1100)).toBeCloseTo(0)
+})
+
+it.each([
+  [0, 10, 50, 10], [500, 10, 550, 10.5], [501, 10, 551, 10],
+  [100, 45, 150, 56.25], [100, 46, 150, 46], [100, 10, 90, 10],
+])('bounds prediction for interval %i ms, step %i degrees and draw at %i ms', (interval, angle, now, expected) => {
+  const core = movingHead(interval, angle)
+  core.observe(turn(interval - 1, 30), 2)
+  expect(degrees(core.update(now, 1 / 30, smooth).rotations[0]!)).toBeCloseTo(expected)
+})
+
+it('drops motion history even when the first frame of a new epoch has no face', () => {
+  const core = movingHead()
+  core.observe({ ...blank, timestamp: 120 }, 0, true)
+  core.update(130, 1 / 30, smooth)
+  core.observe(turn(150, 20))
+  expect(degrees(core.update(175, 1 / 30, smooth).rotations[0]!)).toBeCloseTo(15)
+})
+
+it('keeps phone rotations on hold-and-ease', () => {
+  const core = new AvatarDriverCore(['head'], bindings)
+  core.update(0, 1 / 30, settings, orbit, turn(0, 0))
+  const phone = turn(100, 10)
+  core.update(100, 1 / 30, settings, orbit, phone)
+  expect(degrees(core.update(150, 1 / 30, smooth, orbit, phone).rotations[0]!)).toBeCloseTo(10)
+})
+
+it('predicts spine, upper arm and wrist in world space but holds elbow flex and finger curl', () => {
+  const core = new AvatarDriverCore(['spine', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'leftIndexProximal'], bindings)
+  for (const timestamp of [0, 100]) {
+    const angle = timestamp / 10
+    const finger = { curl: angle / 20, spread: 0 }
+    const leftArm = { upper: yaw(angle).toArray(), elbowFlex: angle * Math.PI / 180, visibility: 1 }
+    core.observe({ ...blank, timestamp,
+      body: { torso: yaw(angle).toArray(), leftArm, rightArm: null },
+      leftHand: { wrist: yaw(2 * angle).toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } },
+    })
+    core.update(timestamp, 1 / 30, settings)
+  }
+  const [spine, upper, elbow, wrist, finger] = core.update(150, 1 / 30, smooth).rotations
+  expect(degrees(spine!)).toBeCloseTo(6.25)
+  const arm = spine!.clone().multiply(upper!)
+  expect(degrees(arm)).toBeCloseTo(12.5)
+  expect(degrees(elbow!)).toBeCloseTo(-10)
+  expect(degrees(arm.multiply(elbow!).multiply(wrist!))).toBeCloseTo(25)
+  expect(finger!.angleTo(orbit)).toBeCloseTo(Math.PI / 4)
+})

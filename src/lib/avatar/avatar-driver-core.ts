@@ -15,35 +15,80 @@ const fast = responseTime(0.9)
 const xAxis = new Vector3(1, 0, 0)
 const sides = ['left', 'right'] as const
 
-const remainingWeight = (age: number) => clamp((1000 - age) / 500, 0, 1)
+const holdMs = 500
+const fadeMs = 500
+const remainingWeight = (age: number) => clamp((holdMs + fadeMs - age) / fadeMs, 0, 1)
 
-class HeldTargets<T> extends Map<string, { raw: T; time: number; filtered: T; weight: number }> {
-  constructor(private interpolate: (from: T, to: T, t: number) => T) {
+const scratch = new Quaternion()
+const maxStep = Math.PI / 4
+const minRotationDot = Math.cos(maxStep / 2)
+function predictRotation(previous: Quaternion, latest: Quaternion, u: number) {
+  if (Math.abs(previous.dot(latest)) < minRotationDot) return latest
+  return scratch.copy(previous).slerp(latest, 1 + u)
+}
+
+type Held<T> = {
+  raw: T
+  time: number
+  filtered: T
+  weight: number
+  epoch: number
+  previousRaw?: T
+  previousTime?: number
+}
+
+class HeldTargets<T> extends Map<string, Held<T>> {
+  private epoch = 0
+
+  constructor(
+    private interpolate: (from: T, to: T, t: number) => T,
+    private predict?: (previous: T, latest: T, u: number) => T,
+  ) {
     super()
+  }
+
+  newEpoch() {
+    this.epoch++
   }
 
   sample(key: string, raw: T, time: number) {
     const previous = this.get(key)
+    const history = this.predict && previous?.epoch === this.epoch ? previous : undefined
     this.set(key, {
       raw,
       time,
+      epoch: this.epoch,
+      previousRaw: history?.raw,
+      previousTime: history?.time,
       filtered: previous?.weight ? previous.filtered : raw,
       weight: previous?.weight ?? 0,
     })
   }
 
-  advance(now: number, alpha: number) {
+  advance(now: number, alpha: number, predict = false) {
     for (const c of this.values()) {
       const weight = lerpScalar(c.weight, 1, alpha)
+      const age = now - c.time
+      let target = c.raw
+      if (predict && this.predict && c.previousRaw !== undefined && c.previousTime !== undefined && c.epoch === this.epoch) {
+        const interval = c.time - c.previousTime
+        if (interval > 0 && interval <= holdMs && age > 0 && age <= 1.5 * interval)
+          target = this.predict(c.previousRaw, c.raw, age / interval)
+      }
       // During acquisition the sample contributes alpha of the final weighted pose.
-      if (weight) c.filtered = this.interpolate(c.filtered, c.raw, alpha / weight)
-      c.weight = Math.min(remainingWeight(now - c.time), weight)
+      if (weight) c.filtered = this.interpolate(c.filtered, target, alpha / weight)
+      c.weight = Math.min(remainingWeight(age), weight)
     }
   }
 }
 
 class FaceTargets {
-  readonly rotations = new HeldTargets(slerpRotation)
+  readonly rotations: HeldTargets<Quaternion>
+
+  constructor(predict?: typeof predictRotation) {
+    this.rotations = new HeldTargets(slerpRotation, predict)
+  }
+
   private gaze = new HeldTargets(lerpScalar)
   private scores = new HeldTargets(lerpScalar)
   private seen = false
@@ -60,8 +105,8 @@ class FaceTargets {
     for (const [name, value] of Object.entries(face.blendshapes)) this.scores.sample(name, value, timestamp)
   }
 
-  advance(now: number, alpha: number, faceAlpha: number, enabled: boolean) {
-    this.rotations.advance(now, alpha)
+  advance(now: number, alpha: number, faceAlpha: number, enabled: boolean, predict: boolean) {
+    this.rotations.advance(now, alpha, predict)
     this.gaze.advance(now, faceAlpha)
     this.scores.advance(now, faceAlpha)
     if (!enabled || !remainingWeight(now - (this.rotations.get('head')?.time ?? -Infinity))) this.seen = false
@@ -102,12 +147,12 @@ export class AvatarDriverCore {
   private slots: Map<string, number>
   private raw: (Quaternion | undefined)[]
   private filtered: (Quaternion | undefined)[]
-  private webcamFace = new FaceTargets()
+  private webcamFace = new FaceTargets(predictRotation)
   private phone?: { sample: FaceSample; targets: FaceTargets }
   private pending?: TrackingFrame
   private webcam?: FaceSample
   private seq = -Infinity
-  private rotations = new HeldTargets(slerpRotation)
+  private rotations = new HeldTargets(slerpRotation, predictRotation)
   private values = new HeldTargets(lerpScalar)
 
   /** Present bone names define the slot order for the lifetime of the rig. */
@@ -121,6 +166,10 @@ export class AvatarDriverCore {
   observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
     const timestamp = this.webcam?.timestamp ?? -Infinity
     if (!newEpoch && (frame.timestamp < timestamp || (frame.timestamp === timestamp && seq <= this.seq))) return
+    if (newEpoch) {
+      this.rotations.newEpoch()
+      this.webcamFace.rotations.newEpoch()
+    }
     this.webcam = frame
     this.pending = frame
     this.seq = seq
@@ -167,12 +216,14 @@ export class AvatarDriverCore {
     const headCorrection = settings.headFront && !settings.headFront.equals(rest)
       ? settings.headFront.clone().invert()
       : undefined
-    const alpha = timeAlpha(dt, responseTime(clamp(1 - settings.smoothing, 0.1, 1)))
+    const tau = responseTime(clamp(1 - settings.smoothing, 0.1, 1))
+    const predict = tau !== 0
+    const alpha = timeAlpha(dt, tau)
     const faceAlpha = timeAlpha(dt, fast)
-    this.rotations.advance(now, alpha)
+    this.rotations.advance(now, alpha, predict)
     this.values.advance(now, alpha)
-    this.webcamFace.advance(now, alpha, faceAlpha, settings.parts.face)
-    this.phone?.targets.advance(now, alpha, faceAlpha, settings.parts.face)
+    this.webcamFace.advance(now, alpha, faceAlpha, settings.parts.face, predict)
+    this.phone?.targets.advance(now, alpha, faceAlpha, settings.parts.face, predict)
     const face = this.phone?.targets ?? this.webcamFace
     this.retarget(now, cameraOrbit, 'raw', face, headCorrection)
     this.retarget(now, cameraOrbit, 'filtered', face, headCorrection)
