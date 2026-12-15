@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { drawingCap, smoothingControl, trackingRate } from '../lib/tracking-controls'
+import { SettingsSlider } from './settings-slider'
 import type { ExpressionRouter } from '../lib/avatar/expression-router'
 import type { VRMMeta } from '../lib/vrm/vrm-storage'
 
@@ -16,8 +18,8 @@ export interface SettingsPanelProps {
   onHandTrackingChange: (enabled: boolean) => void
   trackingFps: number
   onTrackingFpsChange: (fps: number) => void
-  drawingFps: number
-  onDrawingFpsChange: (fps: number) => void
+  drawingFps: number | null
+  onDrawingFpsChange: (fps: number | null) => void
   /** The Avatar section (import button and gallery) renders only when this is set. */
   onVRMImport?: (file: File) => void
   /** Disables the import button and gallery selection. */
@@ -195,20 +197,7 @@ export function SettingsPanel({
       )}
 
       <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="smoothing">
-          Smoothing: {smoothing.toFixed(2)}
-          {/* The avatar driver clamps responsiveness at 0.1, so higher smoothing has no effect. */}
-          <input
-            id="smoothing"
-            type="range"
-            min="0"
-            max="0.9"
-            step="0.1"
-            value={smoothing}
-            onChange={(e) => onSmoothingChange(parseFloat(e.target.value))}
-            style={{ display: 'block', width: '100%' }}
-          />
-        </label>
+        <SettingsSlider control={smoothingControl} value={smoothing} onChange={onSmoothingChange} />
       </div>
 
       <div style={{ marginBottom: '0.5rem' }}>
@@ -245,35 +234,19 @@ export function SettingsPanel({
       </div>
 
       <div style={{ marginBottom: '1rem', marginTop: '1rem' }}>
-        <label htmlFor="trackingFps">
-          Tracking FPS: {trackingFps}
-          <input
-            id="trackingFps"
-            type="range"
-            min="10"
-            max="60"
-            step="5"
-            value={trackingFps}
-            onChange={(e) => onTrackingFpsChange(parseInt(e.target.value, 10))}
-            style={{ display: 'block', width: '100%' }}
-          />
-        </label>
+        <SettingsSlider control={trackingRate} value={trackingFps} onChange={onTrackingFpsChange} />
       </div>
 
       <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="drawingFps">
-          Drawing FPS: {drawingFps}
+        <label>
           <input
-            id="drawingFps"
-            type="range"
-            min="15"
-            max="120"
-            step="5"
-            value={drawingFps}
-            onChange={(e) => onDrawingFpsChange(parseInt(e.target.value, 10))}
-            style={{ display: 'block', width: '100%' }}
+            type="checkbox"
+            checked={drawingFps === null}
+            onChange={e => onDrawingFpsChange(e.target.checked ? null : drawingCap.initial)}
           />
+          {' '}Match display refresh rate
         </label>
+        <SettingsSlider control={drawingCap} value={drawingFps} onChange={onDrawingFpsChange} />
       </div>
     </div>
   )

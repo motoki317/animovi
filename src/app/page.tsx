@@ -13,7 +13,8 @@ import { TrackingStickfigureOverlay } from '../components/tracking-stickfigure-o
 import { PerformanceOverlay, type RendererInfo } from '../components/performance-overlay'
 import { useVRMLoader } from '../hooks/use-vrm-loader'
 import { useVRMTracking } from '../hooks/use-vrm-tracking'
-import { useSettingsStore, type SettingsSlider } from '../stores/settings-store'
+import { SettingsSlider } from '../components/settings-slider'
+import { useSettingsStore, type SettingsControl } from '../stores/settings-store'
 import { useTrackingStore } from '../stores/tracking-store'
 import { checkBrowserSupport, type BrowserSupport } from '../lib/compat/browser-support'
 import { listVRMs, deleteVRM as deleteVRMFromDB, updateThumbnail } from '../lib/vrm/vrm-storage'
@@ -209,15 +210,9 @@ function HomePageContent() {
     }
   }, [setBackgroundType, setBackgroundColor, setBackgroundImageUrl])
 
-  const renderSlider = ({ key, label, min, max, step, unit }: SettingsSlider, disabled = false) => (
-    <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
-      {label}: {settings[key].toFixed(step < 1 ? 2 : 0)}{unit}
-      <input
-        disabled={disabled} type="range" min={min} max={max} step={step} value={settings[key]}
-        onChange={e => settings.setSlider(key, e.target.valueAsNumber)}
-        style={{ display: 'block', width: '100%' }}
-      />
-    </label>
+  const renderSlider = (control: SettingsControl, disabled = false) => (
+    <SettingsSlider key={control.key} control={control} value={settings[control.key]} disabled={disabled}
+      onChange={value => settings.setSlider(control.key, value)} />
   )
 
   return (
@@ -275,7 +270,7 @@ function HomePageContent() {
             <SettingsPanel
               capabilities={capabilities}
               smoothing={settings.smoothing}
-              onSmoothingChange={settings.setSmoothing}
+              onSmoothingChange={value => settings.setSlider('smoothing', value)}
               faceTrackingEnabled={settings.faceTrackingEnabled}
               onFaceTrackingChange={settings.setFaceTrackingEnabled}
               poseTrackingEnabled={settings.poseTrackingEnabled}
@@ -283,7 +278,7 @@ function HomePageContent() {
               handTrackingEnabled={settings.handTrackingEnabled}
               onHandTrackingChange={settings.setHandTrackingEnabled}
               trackingFps={settings.trackingFps}
-              onTrackingFpsChange={settings.setTrackingFps}
+              onTrackingFpsChange={value => settings.setSlider('trackingFps', value)}
               drawingFps={settings.drawingFps}
               onDrawingFpsChange={settings.setDrawingFps}
               onVRMImport={handleVRMImport}

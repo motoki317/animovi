@@ -11,7 +11,9 @@ describe('useSettingsStore', () => {
 
     expect(state.light).toBe(1)
     expect(state.ambient).toBe(0)
-    expect(state.smoothing).toBe(0.5)
+    expect(state.smoothing).toBe(0.7)
+    expect(state.trackingFps).toBe(10)
+    expect(state.drawingFps).toBeNull()
     expect(state.faceTrackingEnabled).toBe(true)
     expect(state.poseTrackingEnabled).toBe(true)
     expect(state.handTrackingEnabled).toBe(false)
@@ -63,7 +65,7 @@ describe('useSettingsStore', () => {
   )
 
   it('should update smoothing', () => {
-    useSettingsStore.getState().setSmoothing(0.8)
+    useSettingsStore.getState().setSlider('smoothing', 0.8)
 
     expect(useSettingsStore.getState().smoothing).toBe(0.8)
   })
@@ -83,14 +85,33 @@ describe('useSettingsStore', () => {
     expect(state.backgroundColor).toBe('#00ff00')
   })
 
+  it.each([
+    [0, 30, 60, 0.5, 10, null, 0.7],
+    [1, 30, 60, 0.5, 10, null, 0.7],
+    [1, 15, 30, 0.3, 15, 30, 0.3],
+    [2, 11, 60, 0.5, 11, 60, 0.5],
+    [2, 5, 15, 0, 5, 15, 0],
+    [2, 20, 120, 0.9, 20, 120, 0.9],
+    [2, 4, 10, -0.1, 10, null, 0.7],
+    [2, 21, 125, 1, 10, null, 0.7],
+    [2, 7.5, 24, 0.35, 10, null, 0.7],
+    [2, '15', '30', '0.3', 10, null, 0.7],
+    [2, 30, null, 0.4, 10, null, 0.4],
+  ])('restores v%i tracking %s, drawing %s and smoothing %s', async (version, trackingFps, drawingFps, smoothing, tracking, drawing, amount) => {
+    const state = { trackingFps, drawingFps, smoothing }
+    localStorage.setItem('animovi-settings', JSON.stringify({ version, state }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState()).toMatchObject({ trackingFps: tracking, drawingFps: drawing, smoothing: amount })
+  })
+
   it('migrates unrelated settings without restoring legacy camera values', async () => {
     localStorage.setItem('animovi-settings', JSON.stringify({ version: 0, state: {
-      cameraY: 3, cameraZ: 4, cameraAutoFrame: false, drawingFps: 24, lastVrmId: 9,
+      cameraY: 3, cameraZ: 4, cameraAutoFrame: false, drawingFps: 25, lastVrmId: 9,
     } }))
     await useSettingsStore.persist.rehydrate()
     const stored = JSON.parse(localStorage.getItem('animovi-settings')!)
-    expect(stored.version).toBe(1)
-    expect(stored.state).toMatchObject({ drawingFps: 24, lastVrmId: 9, cameraFraming: null })
+    expect(stored.version).toBe(2)
+    expect(stored.state).toMatchObject({ drawingFps: 25, lastVrmId: 9, cameraFraming: null })
     for (const key of ['cameraY', 'cameraZ', 'cameraAutoFrame']) expect(stored.state).not.toHaveProperty(key)
   })
 
@@ -135,19 +156,9 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().panelVisible).toBe(true)
   })
 
-  it('should initialize tracking FPS with default 30', () => {
-    const state = useSettingsStore.getState()
-    expect(state.trackingFps).toBe(30)
-  })
-
   it('should update tracking FPS', () => {
-    useSettingsStore.getState().setTrackingFps(15)
+    useSettingsStore.getState().setSlider('trackingFps', 15)
     expect(useSettingsStore.getState().trackingFps).toBe(15)
-  })
-
-  it('should initialize drawing FPS with default 60', () => {
-    const state = useSettingsStore.getState()
-    expect(state.drawingFps).toBe(60)
   })
 
   it('should update drawing FPS', () => {
