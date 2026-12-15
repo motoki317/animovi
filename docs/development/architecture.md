@@ -1,6 +1,8 @@
 # Architecture
 
-For coordinate frames, see `observe` and `solverAxes` in [observation.ts](../src/lib/estimation/observation.ts). The avatar adapter uses [boneSign](../src/lib/avatar/bone-sign.ts) to write solver rotations in either VRM version.
+For coordinate frames, see `observe` and `solverAxes` in [observation.ts](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/observation.ts). The avatar adapter uses [boneSign](https://github.com/motoki317/animovi/blob/main/src/lib/avatar/bone-sign.ts) to write solver rotations in either VRM version.
+
+Measurements on this page that need a real avatar use two VRChat avatars exported to VRM 1.0, called avatar A and avatar B.
 
 ## Library choices
 
@@ -15,7 +17,7 @@ For coordinate frames, see `observe` and `solverAxes` in [observation.ts](../src
 ## Dependencies
 
 - The project pins `@mediapipe/tasks-vision` to an exact version. The npm package provides the JavaScript API, and the app loads the WASM files from the CDN, so both must come from the same release. `src/lib/mediapipe/constants.ts` builds the CDN URL from the installed package version. Version 1.3.0 is the first release that runs Holistic with face blendshapes on the GPU. On 0.10.35, that combination initializes, but `detectForVideo` fails with `CalculatorGraph::Run() failed` and "No support of const" ([MediaPipe issue 5576](https://github.com/google-ai-edge/mediapipe/issues/5576)).
-- Keep `@mediapipe/tasks-vision` at 1.3.0 until we verify Holistic with face blendshapes on a GPU. The [1.4.0 release notes](https://github.com/google-ai-edge/mediapipe/releases/tag/v1.4.0) mention changes to Web timestamps and WASM files but do not confirm this combination works. Chromium on our WSL test machine uses SwiftShader, a software renderer.
+- Keep `@mediapipe/tasks-vision` at 1.3.0 until we verify Holistic with face blendshapes on a GPU. The [1.4.0 release notes](https://github.com/google-ai-edge/mediapipe/releases/tag/v1.4.0) mention changes to Web timestamps and WASM files but do not confirm this combination works. Chromium on a test machine without a GPU uses SwiftShader, a software renderer.
 - TypeScript 7 has no JavaScript compiler API. Next.js 16.5 runs the TypeScript CLI (`tsc`) during `next build` by default, so `next.config.js` needs no flag for it.
 - `next.config.js` disables `agentRules` and `experimental.agentUpgrade`. With either option enabled, `next dev` writes managed blocks into AGENTS.md. With `experimental.agentUpgrade` enabled, a coding agent's `next dev` or `next build` also stops at the first eligible reminder. The AGENTS.md rule already covers upgrades.
 - The Docker image follows the newest Node.js LTS line (26), and `@types/node` follows the same major version.
@@ -31,15 +33,15 @@ The table compares performance before and after the 2026-12-07 upgrade (Next.js 
 
 The sun is a fixed white directional light aimed at the avatar's bounding-box center. At yaw 0°, it sits on the default camera's side. Positive yaw moves it to the viewer's right. The lighting settings follow [VMagicMirror's Effects tab](https://malaybaku.github.io/VMagicMirror/en/docs/effects/).
 
-The default yaw −55° and pitch 40° match the brighter side of Neromia in the author's VRChat screenshot. The author compared three sun directions at Light 1 and Ambient 0 in 1200 × 1200 screenshots of Neromia and Lesser Mokuri.
+The default yaw −55° and pitch 40° match the brighter side of avatar A in a VRChat screenshot. Three sun directions were compared at Light 1 and Ambient 0 in 1200 × 1200 screenshots of both avatars.
 
-- On Neromia, −55°/40° separated the strands of hair more than −30°/45°. In a 500 × 450 crop of the bangs, face, and neck, 10,541 pixels darkened by more than 10 RGB levels on average, and none of the 22,273 pixels in the skin's lit color (248, 246, 239) darkened that much.
+- On avatar A, −55°/40° separated the strands of hair more than −30°/45°. In a 500 × 450 crop of the bangs, face, and neck, 10,541 pixels darkened by more than 10 RGB levels on average, and none of the 22,273 pixels in the skin's lit color (248, 246, 239) darkened that much.
 - At +45°/35°, the hair on the viewer's left darkened, which is the opposite of the VRChat screenshot.
-- Lesser Mokuri's face looked the same in all three directions. Compared with −30°/45°, only 4 and 5 pixels in the same crop changed by more than 10 levels in the other two directions.
+- Avatar B's face looked the same in all three directions. Compared with −30°/45°, only 4 and 5 pixels in the same crop changed by more than 10 levels in the other two directions.
 
-Sun direction has only a small effect on Neromia because her MToon materials (shading shift 0.4, shading toony 0.7) keep a surface fully lit until it faces about 96° away from the light. In a prototype, moving the sun from (1, 1, 1) to −50°/40° changed 9.5% of the pixels in the same crop by more than 10 levels.
+Sun direction has only a small effect on avatar A because its MToon materials (shading shift 0.4, shading toony 0.7) keep a surface fully lit until it faces about 96° away from the light. In a prototype, moving the sun from (1, 1, 1) to −50°/40° changed 9.5% of the pixels in the same crop by more than 10 levels.
 
-Light defaults to 1 and Ambient to 0. Because MToon divides diffuse light by π, a slider value of 1 corresponds to a three.js intensity of π. In a 1280 × 577 screenshot of `test.vrm` with the sun at (1, 1, 1), pixel (487, 170) inside the left ear measured RGB (181, 180, 176) at directional intensity 1 and ambient intensity 0.5 in three.js units. At directional intensity π and ambient intensity 0, the same pixel measured RGB (254, 253, 251).
+Light defaults to 1 and Ambient to 0. Because MToon divides diffuse light by π, a slider value of 1 corresponds to a three.js intensity of π. In a 1280 × 577 screenshot of a test VRM with the sun at (1, 1, 1), pixel (487, 170) inside the left ear measured RGB (181, 180, 176) at directional intensity 1 and ambient intensity 0.5 in three.js units. At directional intensity π and ambient intensity 0, the same pixel measured RGB (254, 253, 251).
 
 MToon adds emission after lighting, so emissive parts, such as glowing eyes, keep their brightness when you lower Light.
 
@@ -47,35 +49,35 @@ MToon adds emission after lighting, so emissive parts, such as glowing eyes, kee
 
 The Shadows slider defaults to 0.5. At 0, the sun stops casting shadows, so the renderer skips the shadow pass.
 
-At the default sun angle, 0.5 separated Neromia's hair strands and shaded the neck without leaving dark patches on the cheeks, whereas 1 made the shadow across the bangs much darker. In the 500 × 450 face crop above, the mean drop from shadows off was 5.9 RGB levels at 0.5 and 13.0 at 1 (averaged over pixels and channels). On Lesser Mokuri, the difference was small at both strengths: 0.2 levels at 0.5 and 0.3 at 1.
+At the default sun angle, 0.5 separated avatar A's hair strands and shaded the neck without leaving dark patches on the cheeks, whereas 1 made the shadow across the bangs much darker. In the 500 × 450 face crop above, the mean drop from shadows off was 5.9 RGB levels at 0.5 and 13.0 at 1 (averaged over pixels and channels). On avatar B, the difference was small at both strengths: 0.2 levels at 0.5 and 0.3 at 1.
 
-The sun uses the default PCF filter in three.js, a 2048 × 2048 shadow map, a depth `bias` of −0.0001, and a `normalBias` of 0.002. Its orthographic camera covers the avatar's bounding sphere with a 10% margin at every sun angle. With both biases at 0, stripes appeared across Neromia's bangs in the close-up (camera Distance 1.6). Setting `bias` to −0.0001 and `normalBias` to 0.002 removed the stripes while keeping the shadow from the bangs on the bridge of the nose. At −0.0005 and 0.02, that shadow nearly disappeared. With the chosen values, Lesser Mokuri showed no visible stripes or detached shadows at either Distance 1.6 or the default 3.4.
+The sun uses the default PCF filter in three.js, a 2048 × 2048 shadow map, a depth `bias` of −0.0001, and a `normalBias` of 0.002. Its orthographic camera covers the avatar's bounding sphere with a 10% margin at every sun angle. With both biases at 0, stripes appeared across avatar A's bangs in the close-up (camera Distance 1.6). Setting `bias` to −0.0001 and `normalBias` to 0.002 removed the stripes while keeping the shadow from the bangs on the bridge of the nose. At −0.0005 and 0.02, that shadow nearly disappeared. With the chosen values, avatar B showed no visible stripes or detached shadows at either Distance 1.6 or the default 3.4.
 
-On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, and looping tracking footage, the performance overlay (P key) showed 60 drawing fps with shadows off and at 0.5. Five readings of the `render` stage, taken one second apart after warm-up, were 0.6, 0.7, 0.7, 0.6, 0.6 ms with shadows off and 0.8, 0.8, 0.7, 0.8, 0.8 ms at 0.5. The overlay times the CPU call to `renderer.render`.
+On an M4 Max with avatar A, Chrome's Metal backend, a 1200 × 1200 canvas, and looping tracking footage, the performance overlay (P key) showed 60 drawing fps with shadows off and at 0.5. Five readings of the `render` stage, taken one second apart after warm-up, were 0.6, 0.7, 0.7, 0.6, 0.6 ms with shadows off and 0.8, 0.8, 0.7, 0.8, 0.8 ms at 0.5. The overlay times the CPU call to `renderer.render`.
 
 ### Ambient occlusion
 
 Ambient occlusion defaults to 0 (off). Setting it to 0.5 adds a little more shade under the chin and where hair overlaps the face. At 0, the renderer draws directly to the canvas without allocating post-processing buffers.
 
-To choose the GTAO radius, the author compared 0.012, 0.025, and 0.05 at strength 0.5 and thickness 0.05, with shadows and sun direction at their defaults. The table counts pixels in the 500 × 450 face and neck crop that darkened by more than 10 RGB levels on average compared with AO off.
+To choose the GTAO radius, a comparison covered 0.012, 0.025, and 0.05 at strength 0.5 and thickness 0.05, with shadows and sun direction at their defaults. The table counts pixels in the 500 × 450 face and neck crop that darkened by more than 10 RGB levels on average compared with AO off.
 
-| Radius (scene units) | Neromia | Lesser Mokuri |
+| Radius (scene units) | Avatar A | Avatar B |
 |---|---:|---:|
 | 0.012 | 16,108 | 16,347 |
 | 0.025 | 25,860 | 23,916 |
 | 0.05 | 31,634 | 29,061 |
 
-The author chose 0.025 because it shaded the underside of Neromia's chin and separated Mokuri's bangs from the forehead without the broader band of shade at 0.05. At 0.012, shade barely reached beyond the hairline. Neromia's lit skin pixels (RGB 248, 246, 239 with AO off) darkened by just 0.29 levels on average at 0.025. Other GTAO and denoise parameters use the three.js defaults.
+The radius is 0.025 because it shaded the underside of avatar A's chin and separated avatar B's bangs from the forehead without the broader band of shade at 0.05. At 0.012, shade barely reached beyond the hairline. Avatar A's lit skin pixels (RGB 248, 246, 239 with AO off) darkened by just 0.29 levels on average at 0.025. Other GTAO and denoise parameters use the three.js defaults.
 
 GTAOPass uses the avatar's color pass depth so discarded fragments stay out of the AO depth buffer.
 
-The composer uses four MSAA samples. In a 1200 × 1200 checkerboard comparison on Neromia, all 758,471 fully transparent pixels and all 3,600 partially covered pixels kept exactly the same alpha with AO on. The output pass converts straight RGB to sRGB before premultiplying again. Converting premultiplied RGB directly produced a bright rim.
+The composer uses four MSAA samples. In a 1200 × 1200 checkerboard comparison on avatar A, all 758,471 fully transparent pixels and all 3,600 partially covered pixels kept exactly the same alpha with AO on. The output pass converts straight RGB to sRGB before premultiplying again. Converting premultiplied RGB directly produced a bright rim.
 
-On an M4 Max with Neromia, Chrome's Metal backend, a 1200 × 1200 canvas, default shadows, and looping tracking footage, five readings of the `render` stage, taken one second apart after warm-up, were 0.8, 0.8, 0.8, 0.7, 0.8 ms with AO off and 0.9, 0.9, 0.8, 0.9, 0.9 ms at 0.5. Both paths showed 60 drawing fps. The overlay measures CPU submission time.
+On an M4 Max with avatar A, Chrome's Metal backend, a 1200 × 1200 canvas, default shadows, and looping tracking footage, five readings of the `render` stage, taken one second apart after warm-up, were 0.8, 0.8, 0.8, 0.7, 0.8 ms with AO off and 0.9, 0.9, 0.8, 0.9, 0.9 ms at 0.5. Both paths showed 60 drawing fps. The overlay measures CPU submission time.
 
 ### lilToon emission under dim light
 
-To choose the emission strength baked into Neromia's VRM ([docs/vrm-export.md](vrm-export.md#glowing-eyes)), the author rendered Neromia's face with lilToon in Unity. The scene had one white directional light, from (1, 1, 1), and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
+To choose the emission strength in [Glowing parts](../avatars/vrm-export.md#glowing-parts), avatar A's face (lilToon Emission Color 1.414, Emission Fluorescence 0.75) was rendered with lilToon in Unity. The scene had one white directional light, from (1, 1, 1), and no ambient light. In that Unity render, lilToon received the stored Emission Color (1.414) without an sRGB conversion. The table shows how much the emission adds to the iris, as the mean of R + G + B across iris pixels in linear color:
 
 | Light | 1 | 0.5 | 0.33 | 0.2 | 0.1 | 0.05 |
 |---|---|---|---|---|---|---|
@@ -125,7 +127,7 @@ On the moving clip in worker mode on the GPU, the follower, camera composition, 
 
 ## Detection pipeline
 
-[startPipeline](../src/lib/tracking/controller.ts) tries worker GPU, worker CPU, main-thread GPU, then main-thread CPU. It advances on initialization failure or three consecutive detection errors. Worker silence for 15 seconds, a failed frame transfer, or a worker runtime error after readiness skips to main-thread GPU. If all attempts fail, tracking displays the last reason. Failed `createImageBitmap()` calls skip a frame. Each attempt has a session ID so late results from a replaced worker are ignored. Press D for the active step and last fallback reason.
+[startPipeline](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/controller.ts) tries worker GPU, worker CPU, main-thread GPU, then main-thread CPU. It advances on initialization failure or three consecutive detection errors. Worker silence for 15 seconds, a failed frame transfer, or a worker runtime error after readiness skips to main-thread GPU. If all attempts fail, tracking displays the last reason. Failed `createImageBitmap()` calls skip a frame. Each attempt has a session ID so late results from a replaced worker are ignored. Press D for the active step and last fallback reason.
 
 On MediaPipe 0.10.35, Holistic with face blendshapes initialized on worker GPU. The first three `detectForVideo` calls failed, and tracking resumed on worker CPU.
 
@@ -145,7 +147,7 @@ Measured on 2026-12-07 on an M4 Max in headless Chrome 156, with 1920x1080 30 fp
 
 ## Tracking to avatar
 
-On either transport, [TrackingPipeline](../src/lib/tracking/pipeline.ts) calls [trackingFrameFromDetection](../src/lib/tracking/tracking-frame.ts). Each frame carries camera-space targets, gaze, raw blendshapes, and samples for camera follow. `Engine.observe` feeds each new `(epoch, seq)` to the follower. On each draw, `Engine.draw` advances follow, composes the camera, and passes its applied orbit to the avatar driver. The browser applies the result before `vrm.update`. A JavaScriptCore host can read draw results from a reusable float buffer. On the test clips, the avatar drew at 60 fps while detections arrived at 18-28 fps.
+On either transport, [TrackingPipeline](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/pipeline.ts) calls [trackingFrameFromDetection](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/tracking-frame.ts). Each frame carries camera-space targets, gaze, raw blendshapes, and samples for camera follow. `Engine.observe` feeds each new `(epoch, seq)` to the follower. On each draw, `Engine.draw` advances follow, composes the camera, and passes its applied orbit to the avatar driver. The browser applies the result before `vrm.update`. A JavaScriptCore host can read draw results from a reusable float buffer. On the test clips, the avatar drew at 60 fps while detections arrived at 18-28 fps.
 
 Both transports feed the same detection and observation code. The landmark types live in `tracking/detection.ts` so observation can use them independently of the worker protocol. The worker protocol wraps the pipeline's request and result types. The pipeline and the native engine share the solved frame type from `tracking/tracking-frame.ts`, and the browser frame buffer holds the latest result envelope.
 
@@ -157,7 +159,7 @@ By default, the app submits 10 camera frames per second to tracking and draws th
 - **20 at most.** Tracking is heavy, and the M4 Max already delivered fewer than 30 detections per second.
 - **5 at least.** At 5 per second, results arrive every 200 ms, well within the driver's 0.5-second hold before a channel counts as lost. Lag and error grow at 5 per second (see the table below), so rates below 10 trade motion quality for CPU.
 - The setting limits submissions only. `controller.submit` skips a frame while detection is still busy, so a slow machine delivers fewer results than the setting.
-- CPU use at each rate was not measured. On the WSL machine used for this change, which has no GPU, headless Chrome kept 12.5–13.5 cores busy at 30, 20, 10, and 5 per second alike, and detection never exceeded about 5 results per second (CPU delegate, about 133 ms per call).
+- CPU use at each rate was not measured. On a test machine without a GPU, headless Chrome kept 12.5–13.5 cores busy at 30, 20, 10, and 5 per second alike, and detection never exceeded about 5 results per second (CPU delegate, about 133 ms per call).
 
 At 10 per second, holding each result and easing toward it causes stop-and-go motion. With the previous Smoothing default of 0.5 (`τ` = 48 ms), the avatar covers about 88% of each step within 100 ms and waits for the next result. To keep motion continuous between results, the driver predicts body rotations (see [Avatar driver](#avatar-driver)).
 
@@ -187,7 +189,7 @@ The browser app does not receive iFacialMocap. The phone sends UDP to the comput
 
 ### Estimators
 
-MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix ([MediaPipe issue 5268](https://github.com/google-ai-edge/mediapipe/issues/5268)), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The pipeline gets its estimator implementations from [the estimator registry](../src/lib/estimation/index.ts).
+MediaPipe does not report every quantity that the avatar and camera follow need. The Holistic landmarker has no head pose matrix ([MediaPipe issue 5268](https://github.com/google-ai-edge/mediapipe/issues/5268)), and no landmarker reports the user's position relative to the camera or the angle from which the camera sees them. The pipeline gets its estimator implementations from [the estimator registry](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts).
 
 `src/lib/__fixtures__/test.json` and `test2.json` hold landmarks, blendshape scores, and FaceLandmarker's matrix for each frame of two local clips (15 fps). One clip has a fixed camera, and the other moves the camera around a seated user. `scripts/extract-fixtures.mjs` writes these files, keeping only the numbers in the repository and no video. The measurements below use these fixtures.
 
@@ -203,13 +205,13 @@ MediaPipe does not report every quantity that the avatar and camera follow need.
 - **Prediction.** Between results, the webcam head, spine, upper arm, and wrist targets continue the rotation between the last two results for up to 1.5 result intervals. The driver uses the latest result as the target after that horizon, and also when the last step exceeds 45°, the two results are more than 0.5 seconds apart, the tracking source restarts, or Smoothing is 0. Gaze, blendshapes, elbows, fingers, and iPhone face input are not predicted because the fixtures gave no evidence that prediction helps them (for blinks and smiles, it raised current-time error). The stick-figure overlay's `raw` readout shows the latest result without prediction.
 - **Arms.** Each arm follows only while the hand model finds that hand. The solver uses the hand wrist’s image position and the pose wrist’s depth, even if the elbow is out of view. It ignores an upper arm angled more than 60° away from the image plane toward the back, because pose depth can be unreliable.
 - **Loss.** A channel counts as lost when MediaPipe stops reporting it or when the user turns it off in the settings. The driver holds the last target for 0.5 seconds and then eases it to rest over 0.5 seconds, timed with `performance.now()` against the frame's timestamp. At rest, the head and spine point straight ahead, the upper arms point 72° down, the elbows and fingers are straight, and each hand lines up with its forearm. An arm that the camera has never seen also stays at rest so the avatar does not hold it out in a T-pose.
-- **Rest pose.** `AvatarDriverCore` computes arm rotations assuming the T-pose rest pose required by VRM 1.0, with the arms along ±X. Because three-vrm applies each normalized bone rotation relative to the file's rest pose, an A-pose file offsets every arm rotation toward the body. On a test rig with Lesser Mokuri's A-pose arms (upper arms 43° below horizontal), the solver and driver angled each arm 39.3° away from the landmarks, and the hands crossed the body's center. The app does not correct for a non-T-pose rest pose. The avatar export must have a T-pose rest pose ([docs/vrm-export.md](vrm-export.md)), because other VRM apps assume the same T-pose.
+- **Rest pose.** `AvatarDriverCore` computes arm rotations assuming the T-pose rest pose required by VRM 1.0, with the arms along ±X. Because three-vrm applies each normalized bone rotation relative to the file's rest pose, an A-pose file offsets every arm rotation toward the body. On a test rig with A-pose arms (upper arms 43° below horizontal), the solver and driver angled each arm 39.3° away from the landmarks, and the hands crossed the body's center. The app does not correct for a non-T-pose rest pose. The avatar export must have a T-pose rest pose ([Rest pose](../avatars/index.md#rest-pose)), because other VRM apps assume the same T-pose.
 - **Torso.** The solver describes the torso as a heading from MediaPipe's world shoulder landmarks followed by a lean in the body frame. For the lean, it combines the image shoulder-line slope with the world shoulder-line slope, weighting the image slope by `(cos(heading) · cos(image slope))²` when the cues agree on shoulder order and using the world slope for the rest. The image slope follows the user's lean while they face the camera, but perspective adds false lean as they turn and the slope diverges near profile (in a pinhole model with the shoulders 25 cm below the line of sight at 1 m, a level user turned 45° shows about 14° of lean). The world slope stays bounded through profile, though it was less reliable facing the camera: on the recorded clips it showed less than half of one lean and the opposite sign in another window. On the fixed clip's two leans, the rendered spine lean stayed within 0.51° of the image-slope baseline. MediaPipe can report misplaced shoulders even at high visibility when the face leaves the frame, so the solver drops only the torso when camera-space lean exceeds 0.5 radians or heading reaches 90° in either direction. The spine follows half of the heading, up to 45°, and the full lean.
 - **Expressions.** The three-vrm adapter (`ExpressionRouter`) discovers bound names and the lookAt type, then applies weights and eye rotations. Its core returns weights in stable preset or custom slots. Zero clears a slot and `undefined` leaves it alone. The core matches VRM expression names against MediaPipe's 52 blendshape names (Perfect Sync), one channel at a time. It falls back to a preset (`blinkLeft`, `blinkRight`, `blink`, `aa`, `ou`, or `oh`) only when the avatar has no custom expression for that channel, and when a channel is lost it resets only the expressions it set. It never sets emotion presets such as `happy`, because in the VRM 1.0 test avatar each emotion preset blocks blinks, mouth, and gaze while active (`overrideBlink`, `overrideMouth`, and `overrideLookAt` are `block`). The Avatar block of the settings panel lists what the loaded avatar supports, for example "Perfect Sync 26 · smiling blink · bone gaze".
 - **Blink curve.** MediaPipe's blink score stays above zero while the eyes are open, so the router maps 0.30 to open and 0.50 to closed. Because the median left-eye score at rest was 0.247 on the fixed clip and 0.222 on the moving clip, an open point of 0.20 would keep the eyelids partly closed at rest. Each eye's score followed the opening of that eye (r = -0.95 and -0.98 on the fixed clip, -0.70 and -0.74 on the moving clip). However, the eye with the higher score was the more closed one in only 95 of 228 and 89 of 429 frames, so the clips cannot show whether winks are detected.
 - **Smiling blink.** When an avatar has `EyeBlinkSmileLeft` or `EyeBlinkSmileRight` (matched case-insensitively with an optional `BlendShape.` prefix), `ExpressionRouter` splits that side's curved blink `b` between its own blink route, the custom `EyeBlink` or the `blinkLeft` or `blinkRight` preset (`b * (1 - joy)`), and the smiling blink expression (`b * joy`). A side that falls back to the combined `blink` preset is not split, because that preset closes both eyes and cannot cross-fade one. Here `joy` ramps linearly from 0 at a mean `mouthSmileLeft` and `mouthSmileRight` score of 0.3 to 1 at 0.6. `EyeSquint` suppression still uses the full `b`, and any side without `EyeBlinkSmile*` routes unchanged.
 
-  VRM expression weights only add, so a VRM file cannot express the product of blink and smile. The router computes the split because, in a 28-second clip of the author blinking, smiling, laughing, and looking down, the router's input blink and squint scores (after the driver's smoothing) overlapped between neutral blinks and laughs, whereas the `mouthSmile` scores separated them:
+  VRM expression weights only add, so a VRM file cannot express the product of blink and smile. The router computes the split because, in a 28-second clip of a person blinking, smiling, laughing, and looking down, the router's input blink and squint scores (after the driver's smoothing) overlapped between neutral blinks and laughs, whereas the `mouthSmile` scores separated them:
 
   | Moment | Left blink | Right blink | Squint | Smile, left / right | Eyes in the frame |
   |---|---|---|---|---|---|
@@ -217,7 +219,7 @@ MediaPipe does not report every quantity that the avatar and camera follow need.
   | Laugh | 0.64–0.78 | 0.49–0.64 | 0.57–0.79 | 0.87–0.93 / 0.82–0.91 | shut or nearly shut |
   | Smile with eyes open | 0.22–0.25 | 0.09–0.11 | 0.32–0.42 | 0.74–0.79 / 0.59–0.64 | open |
 
-  Closing the eyes in a laugh therefore matches the user's eyes, and only the eyelid shape needs to change. The router does not drive the `happy` preset for this: although `happy` binds the closed-eye smile `笑い` in Lesser Mokuri and Neromia, other avatars may bind mouth shapes to `happy`, and its `block` overrides switch off preset blinks, vowels, and gaze.
+  Closing the eyes in a laugh therefore matches the user's eyes, and only the eyelid shape needs to change. The router does not drive the `happy` preset for this: although `happy` binds a closed-eye smile on some avatars, other avatars may bind mouth shapes to `happy`, and its `block` overrides switch off preset blinks, vowels, and gaze.
 
 ### Worker bundle
 
@@ -225,19 +227,10 @@ Turbopack bundles the worker as browser code and replaces three.js's `typeof win
 
 ## VRChat builds after the VRM export setup
 
-Two steps in [docs/vrm-export.md](vrm-export.md) change the avatar's scene in Unity. To check that they leave the avatar in VRChat unchanged, the author compared Lesser Mokuri's local VRChat builds before and after each step:
+Two steps in [Export from VRChat](../avatars/vrm-export.md) change the avatar's scene in Unity. To check that they leave the avatar in VRChat unchanged, local VRChat builds of avatar B were compared before and after each step:
 
 - **T-pose.** Before and after setting the scene to a T-pose, with both builds in the same humanoid pose, every object stayed within 0.001 mm.
-- **Skinned mesh rotation.** After setting `Body` and `Body2` to the FBX rotation (X −90), all 365 transform world positions and 17 renderer bounds matched, no vertex moved more than 0.0003 mm, and front renders differed by at most one RGB level.
-
-## Perfect Sync export
-
-The author's Lesser Mokuri export ([docs/perfect-sync.md](perfect-sync.md)) has 36 hand-made expressions.
-
-- **`MouthSmileLeft` and `MouthSmileRight`.** Each binds `mouth_a` at 35. The avatar's built-in smile gesture uses `mouth_a` at 80 plus `ニコッ`, but `ニコッ` moves 14 vertices by at most 1.1 mm, which is too small to see. An earlier mapping bound `mouth_i`, which drew the smile as a flat slit. Because `JawOpen` also binds `mouth_a`, the combined `mouth_a` weight determines whether the mesh deforms cleanly: in renders, the mouth stayed clean up to a sum of 1.14 and broke at 1.40 and 1.62. At 35 per side, the sum stayed below 1.14 during the author's laugh, where the jaw score reached 0.28.
-- **`MouthUpperUp` and `MouthLowerDown`.** Each side binds `vrc.v_ch` (upper teeth) or `vrc.v_dd` (lower teeth) at 25. At 50, a typical "ah" (jaw 0.7, lower lip 0.5, upper lip 0.4) left red slivers at the mouth corners. At 25, every jaw combination tested stayed clean.
-- **`EyeBlinkSmileLeft` and `EyeBlinkSmileRight`.** These bind the closed-eye smile shapes `笑顔目閉じ左` and `笑顔目閉じ右`. Because the router cross-fades them with the plain closed-eye shapes `目閉じ左` and `目閉じ右`, the two pairs never add up to more than one closed eye. Stacking `笑顔目閉じ` at 0.3 on a full blink showed lid fragments.
-- **Left eye-corner vertex overlap.** `ニコッ`, `ん`, `泣きそう口`, `眠い口`, and `キバ` each move one vertex at the outer corner of the left eye by 1.09 mm, the same vertex that `目閉じ左` moves. Even so, `MouthDimple` at full weight (`ニコッ` at 50 per side) showed no eyelid change in animovi.
+- **Skinned mesh rotation.** After setting the two skinned mesh objects to the FBX rotation (X −90), all 365 transform world positions and 17 renderer bounds matched, no vertex moved more than 0.0003 mm, and front renders differed by at most one RGB level.
 
 ## Left and right
 
@@ -267,4 +260,4 @@ The window tries the ARKit name first and then the Unified Expressions name that
 
 Only `MouthPress` and `NoseSneer` have a combined-shape fallback. VRM viewers add the morph target weights of active expressions (three-vrm adds them without a cap), so two full-weight sides would drive the shared shape to 200%. Each side therefore uses one shared clip at 50%. The add-on leaves the blink presets alone, so it changes only the list the user reviewed. animovi reads the `EyeBlink` custom expressions instead.
 
-On Neromia with its face-tracking module, the window added 47 of the 52 expressions. The VRM exported as authored and the VRM exported with Trace and Optimize had the same 47 expressions, each with the same node, blendshape, and weight.
+On avatar A with its face-tracking module, the window added 47 of the 52 expressions. The VRM exported as authored and the VRM exported with Trace and Optimize had the same 47 expressions, each with the same node, blendshape, and weight.

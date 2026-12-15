@@ -1,30 +1,26 @@
-# User guide
+# Settings
 
-animovi needs WebGL2 and camera access. If the browser lacks either feature, animovi shows "Browser Not Supported".
+The settings panel on the right of animovi holds every setting, from top to bottom in the order of this page. animovi saves the settings in your browser and restores them on your next visit. Press H to hide or show the panel.
 
-## Avatars
+## Avatar
+
+<img src="./images/settings-avatar.webp" width="299" alt="The Avatar block with its face line, the Import VRM button, and one saved avatar">
 
 ### Import VRM
 
-Choose a `.vrm` or `.glb` file with a VRM 0.x or 1.x avatar. animovi starts without an avatar until you import one.
+Choose a `.vrm` or `.glb` file with a VRM 0.x or 1.x avatar. animovi starts without an avatar until you import one. [Avatars](avatars/) explains what animovi needs from the file.
+
+The line above **Import VRM** shows how animovi drives the loaded avatar's face, for example "Perfect Sync 0 · preset blink · preset mouth · bone gaze". [Face](avatars/#face) explains each item.
 
 ### Avatar gallery
 
 Click a thumbnail to switch avatars or its **X** to delete it. animovi saves up to 10 avatars in your browser and restores the last one you used. Importing an 11th avatar removes the least recently used one.
 
-### Face capabilities
-
-The line under **Avatar** describes how animovi drives the loaded avatar, for example "Perfect Sync 16 · bone gaze".
-
-- **Perfect Sync N** counts the expressions matched to face movements such as `EyeBlinkLeft` or `JawOpen`. See [Perfect Sync avatars](perfect-sync.md).
-- **preset blink** means animovi uses standard VRM blink expressions for blink channels without a Perfect Sync match.
-- **preset mouth** means animovi uses `aa`, `ou`, and `oh` for mouth channels without a Perfect Sync match.
-- **smiling blink** means the avatar has a separate closed-eye expression for smiling.
-- **bone gaze** rotates the eye bones. **preset gaze** uses VRM look expressions. **custom gaze** uses the avatar's eye-look expressions. **no gaze** means the avatar has no usable gaze route.
-
-Emotion expressions such as `happy` can block blinks and mouth movements, so animovi leaves them alone.
-
 ## Tracking
+
+### Smoothing
+
+Defaults to 0.7. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar eases toward the latest tracking result at a rate independent of the frame rate. Between results, the head, spine, arms, and wrists continue their last movement so they keep moving at low tracking rates. Eyes and mouth use a fixed, faster rate.
 
 ### Face Tracking
 
@@ -37,10 +33,6 @@ On by default. Moves the spine and follows each arm while tracking sees its hand
 ### Hand Tracking
 
 Off by default. Follows finger and wrist movement. Wrist rotation also needs **Pose Tracking**.
-
-### Smoothing
-
-Defaults to 0.7. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar eases toward the latest tracking result at a rate independent of the frame rate. Between results, the head, spine, arms, and wrists continue their last movement so they keep moving at low tracking rates. Eyes and mouth use a fixed, faster rate.
 
 ### Tracking FPS
 
@@ -118,11 +110,11 @@ Darkens creases and corners. Range 0–1, default 0 (off).
 
 ### Solid Color
 
-Fills the background with the selected **Color**.
+Fills the background with the color you pick in **Color**, or with a preset such as green for chroma keying.
 
 ### Transparent (OBS)
 
-Leaves the background transparent for an OBS browser source.
+Leaves the background transparent for an [OBS browser source](https://obsproject.com/kb/browser-source).
 
 ### Image
 
@@ -137,7 +129,3 @@ Choose a file with **Upload Background Image**. After a reload, animovi shows th
 | D | Show or hide the tracking debug overlay |
 | S | Show or hide the stick-figure overlay, which compares the raw tracking with the rotations applied to the bones |
 | P | Show or hide the performance overlay |
-
-## Install as an app
-
-Use your browser's install option. After one online visit, the page also loads offline. Tracking still needs a connection to load its models.
