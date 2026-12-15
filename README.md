@@ -1,20 +1,14 @@
+<p align="center"><img src="docs/public/social-2x1.png" alt="animovi: move a VRM avatar with your webcam, right in your browser"></p>
+
 # animovi
 
-animovi animates a VRM avatar from your face, upper body, and hand movements. Camera tracking runs in your browser.
+Move a VRM avatar with your webcam, right in your browser.
 
-> **Warning:** Claude Code wrote all of the code in this app, and the author has not read it. If you find code that uses copyrighted material inappropriately, or any other bug, please [open an issue](https://github.com/motoki317/animovi/issues).
+animovi follows your face, upper body, and hands through your camera and moves your VRM avatar to match. Open [animovi.toki317.dev](https://animovi.toki317.dev), import your avatar, and start. Tracking runs in your browser, so the camera image stays on your computer.
 
-## Try it
+For details, read the [docs](https://animovi-docs.toki317.dev), starting with [Quickstart](https://animovi-docs.toki317.dev/quickstart.html) and [Design](https://animovi-docs.toki317.dev/design.html). The docs site builds from [docs/](docs/).
 
-1. Open https://animovi.ns.toki317.dev and allow camera access.
-2. In the settings panel, click **Import VRM** and choose a `.vrm` or `.glb` file. animovi remembers the avatar for your next visit.
-3. Move, blink, and talk. Press H to hide the settings panel.
+> [!WARNING]
+> Claude Code wrote all of the code in this app, and the author has not read it. If you find code that uses copyrighted material inappropriately, or any other bug, please [open an issue](https://github.com/motoki317/animovi/issues).
 
-## Docs
-
-- [User guide](docs/user-guide.md) for camera follow, backgrounds, and settings.
-- [Export a VRChat avatar](docs/vrm-export.md) to use it in animovi.
-- [Perfect Sync avatars](docs/perfect-sync.md) for adding face-tracking expressions before export.
-- [Development](docs/development.md) for running and testing animovi locally.
-
-animovi uses the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) credits the projects behind it.
+animovi uses the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) credits the projects behind it. The image above shows ニコニ立体ちゃん (Alicia Solid), © dwango, inc.

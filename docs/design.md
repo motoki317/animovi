@@ -1,0 +1,25 @@
+# Design
+
+animovi turns one webcam and one web page into a VTubing setup. It reads your face, upper body, and hands from the camera image and moves a VRM avatar to match.
+
+## Everything runs in the page
+
+You open a URL and start. Tracking, the avatar, and your settings all live in the browser, so there is nothing to install and the camera image stays on your computer. The page downloads only the tracking runtime and models from public CDNs. After one visit, you can [install animovi as an app](quickstart.md#install-as-an-app).
+
+animovi drops features that need more than the page. For example, the iPhone app [iFacialMocap](https://www.ifacialmocap.com/) sends face data over UDP, and a browser cannot receive UDP without a helper program on the computer, so animovi does not read it.
+
+## One camera tracks the whole upper body
+
+[MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/holistic_landmarker) finds face, body, and hand landmarks in the same camera frame. animovi turns those landmarks into head, spine, arm, wrist, and finger rotations, and turns the face blendshape scores into expressions. An arm moves only while the camera sees its hand, so an arm outside the frame rests at your side and does not stretch out in a T-pose.
+
+## Track 10 times a second, draw at full rate
+
+Tracking is the expensive part, so animovi tracks 10 camera frames per second by default and draws the avatar on every display refresh. Between two tracking results, animovi predicts the next rotation of the head, spine, arms, and wrists from their last movement so the avatar moves smoothly instead of stopping and starting. Predicting the motion shows each movement about 40 ms sooner than blending between the last two results, which matters because you watch your own avatar while you talk. You can adjust [Smoothing](settings.md#smoothing) and [Tracking FPS](settings.md#tracking-fps) to balance responsiveness against stability and CPU load.
+
+## The view follows you
+
+When you lean toward the camera or move across its image, the avatar grows or moves on screen in the same way, as if a camera operator followed you. [Follow position](settings.md#follow-position) is on by default. [Moving camera](settings.md#moving-camera), which turns the view when the physical camera moves, is off by default because animovi cannot reliably tell a moving camera from a turn of your own head and shoulders.
+
+## Any VRM works, and a richer one shows more {#any-vrm}
+
+For each face movement, such as a blink or an open jaw, animovi uses the avatar's matching [Perfect Sync](avatars/perfect-sync.md) expression when available, and otherwise falls back to the standard VRM blink and mouth expressions. A plain VRM blinks and talks, and an avatar with Perfect Sync expressions also moves its brows, cheeks, and lips. animovi leaves emotion expressions such as `happy` alone, because they can switch off blinks, mouth shapes, and gaze while active.

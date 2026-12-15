@@ -52,3 +52,6 @@ playwright-report/
 test-results/
 .requirements/
 /public/__perf_footage.*
+
+# Docs site
+/docs/.vitepress/cache/

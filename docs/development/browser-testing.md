@@ -7,12 +7,10 @@ Test tracking with a local clip in a regular browser or with the [agent-browser]
 Bring your own video and VRM. The `?footage=` parameter sends a looping video through the camera tracking pipeline.
 
 1. Copy a video of a person to `public/`, with a name that matches `public/__perf_footage.*`. Git and Docker ignore that pattern.
-2. Run `npm run dev`, open http://localhost:3000, and import a VRM with **Import VRM**. In agent-browser, run `agent-browser upload '[data-testid="vrm-file-input"]' <path to the .vrm file>`.
+2. Run `npm run dev`, open `http://localhost:3000`, and import a VRM with **Import VRM**. In agent-browser, run `agent-browser upload '[data-testid="vrm-file-input"]' <path to the .vrm file>`.
 3. Open `/?footage=/<file name>`, for example `/?footage=/__perf_footage.mp4`. The app restores the last-used VRM. `/?footage=1` is short for `/?footage=/__perf_footage.webm`.
 
-Press P for stage timings. Use the same clip for each comparison.
-
-<a name="read-rotations-not-pixels"></a>
+Press P for stage timings. Use the same clip for each comparison. A video without a person, such as a solid color, keeps the avatar in its rest pose, which suits screenshots on a machine without a camera.
 
 ## Check bone rotations
 

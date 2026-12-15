@@ -1,0 +1,7 @@
+# The docs build reads only docs/ and the app icon.
+*
+!docs/
+!public/icons/
+docs/node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

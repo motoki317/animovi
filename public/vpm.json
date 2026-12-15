@@ -1,7 +1,7 @@
 {
   "name": "animovi",
   "id": "dev.toki317.animovi",
-  "url": "https://animovi.ns.toki317.dev/vpm.json",
+  "url": "https://animovi.toki317.dev/vpm.json",
   "author": "motoki317",
   "packages": {
     "dev.toki317.animovi.perfect-sync": {
