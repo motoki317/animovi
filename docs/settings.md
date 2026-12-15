@@ -114,7 +114,7 @@ Fills the background with the color you pick in **Color**, or with a preset such
 
 ### Transparent (OBS)
 
-Leaves the background transparent for an OBS browser source, which also needs the [Custom CSS](streaming.md#browser-source-in-obs) setting.
+Leaves the background transparent for an [OBS browser source](streaming.md#browser-source-in-obs).
 
 ### Image
 
