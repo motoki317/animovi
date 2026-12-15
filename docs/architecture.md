@@ -149,6 +149,36 @@ On either transport, [TrackingPipeline](../src/lib/tracking/pipeline.ts) calls [
 
 Both transports feed the same detection and observation code. The landmark types live in `tracking/detection.ts` so observation can use them independently of the worker protocol. The worker protocol wraps the pipeline's request and result types. The pipeline and the native engine share the solved frame type from `tracking/tracking-frame.ts`, and the browser frame buffer holds the latest result envelope.
 
+### Tracking and drawing rates
+
+By default, the app submits 10 camera frames per second to tracking and draws the avatar on every `requestAnimationFrame` callback, so drawing follows the display's refresh rate. **Tracking FPS** accepts 5–20. Unchecking **Match display refresh rate** caps drawing at 15–120 fps instead.
+
+- **10 per second.** Detection is the expensive part of tracking. In the M4 Max measurement in [Cost of face blendshapes](#cost-of-face-blendshapes), the median `detectForVideo` call took 24–26 ms, and the previous target of 30 per second ran at 17–21 detections per second, keeping the worker busy about half the time. At 10 per second, those medians correspond to about a quarter of the worker's time (not measured directly at 10 per second). VRChat makes the same trade: IK sync sends fast-changing avatar parameters 10 times per second and interpolates float values for remote users ([Animator Parameters](https://creators.vrchat.com/avatars/animator-parameters/)).
+- **20 at most.** Tracking is heavy, and the M4 Max already delivered fewer than 30 detections per second.
+- **5 at least.** At 5 per second, results arrive every 200 ms, well within the driver's 0.5-second hold before a channel counts as lost. Lag and error grow at 5 per second (see the table below), so rates below 10 trade motion quality for CPU.
+- The setting limits submissions only. `controller.submit` skips a frame while detection is still busy, so a slow machine delivers fewer results than the setting.
+- CPU use at each rate was not measured. On the WSL machine used for this change, which has no GPU, headless Chrome kept 12.5–13.5 cores busy at 30, 20, 10, and 5 per second alike, and detection never exceeded about 5 results per second (CPU delegate, about 133 ms per call).
+
+At 10 per second, holding each result and easing toward it causes stop-and-go motion. With the previous Smoothing default of 0.5 (`τ` = 48 ms), the avatar covers about 88% of each step within 100 ms and waits for the next result. To keep motion continuous between results, the driver predicts body rotations (see [Avatar driver](#avatar-driver)).
+
+A replay of head and spine rotations from the two fixtures selected the method. Linearly interpolated 15 fps fixture data served as the reference motion. Tracking sampled the reference at the given rate, each result arrived 30 ms after its frame, and the avatar drew at 60 fps. Lag is the time shift that best aligns the drawn rotation with the reference. Stall is the share of frames with reference speed above 15°/s in which the avatar moved less than 30% as fast as the reference. Each range spans the four pairs of clip and channel.
+
+| Rate | Method | Smoothing | Lag | Stall | p99 error at that lag |
+|---|---|---|---|---|---|
+| 30/s | Hold (previous default) | 0.5 | 75–80 ms | 1.3–3.5% | 0.9–2.0° |
+| 10/s | Hold | 0.5 | 105–113 ms | 16–26% | 1.5–3.0° |
+| 10/s | Hold with `τ` = 100 ms | — | 140–160 ms | 8–22% | 1.8–3.9° |
+| 10/s | Two easing stages in series | 0.5 | 140–155 ms | 5–14% | 1.6–3.5° |
+| 10/s | Interpolate between the last two results | 0 | 130–135 ms | 3.4–7.4% | 1.5–3.1° |
+| 10/s | Predict from the last two results | 0.5 | 45–75 ms | 4.5–7.7% | 2.9–5.6° |
+| 10/s | Predict from the last two results (chosen) | 0.7 | 90–98 ms | 3.0–6.9% | 1.5–3.5° |
+| 20/s | Predict (chosen) | 0.7 | 75–80 ms | 0.9–3.3% | 0.9–1.6° |
+| 5/s | Predict (chosen) | 0.7 | 105–140 ms | 5.4–10% | 4.1–7.5° |
+
+Running the same head motion through `AvatarDriverCore` produced matching numbers at 10 per second and Smoothing 0.7 (lag 90–95 ms, stall 3.0–3.3%, p99 error 1.8–3.5°), compared with 75–80 ms, 1.3–2.5%, and 0.9–2.0° for the previous driver at 30 per second and Smoothing 0.5. Drawing at 30, 60, or 120 fps changed the lag by at most 15 ms.
+
+Interpolation (which VRChat uses for remote users) moves about as continuously, but shows each result about 40 ms later than prediction. Because the performer watches their own avatar while speaking, the driver predicts instead. Prediction alone overshoots and amplifies detection noise, so the Smoothing default rose from 0.5 to 0.7 (`τ` = 94 ms, about one tracking interval at 10 per second). The replay assumes evenly spaced results and a fixed 30 ms delay, whereas real detection timing varies. The fixtures contain almost no mouth movement, so the replay does not show how lip sync behaves at 10 per second.
+
 ### iPhone face input
 
 A native host can pass an [iFacialMocap UDP packet](https://www.ifacialmocap.com/for-developer/) to `observePhone(text, hostTimestampMs)`. `hostTimestampMs` must use the same monotonic clock as `draw`. If `observePhone` returns `false`, the engine discarded the packet without updating the face. For 500 ms after an accepted packet's timestamp, `draw` uses the phone face. After 500 ms, `draw` falls back to the latest webcam face at its original capture time, so the normal tracking-loss fade still applies. Body, hands, and camera follow always use webcam samples. The phone's head position does not move the camera.
@@ -169,7 +199,8 @@ MediaPipe does not report every quantity that the avatar and camera follow need.
 
 `AvatarDriverCore` samples only the newest detection between draws and returns solver-space local rotations for the avatar’s present bones, with an optional head-front offset relative to the filtered head reading. The three-vrm adapter applies the file-version sign and writes the rotations, expressions, and gaze.
 
-- **Smoothing.** `AvatarDriverCore` keeps the latest target for each channel and moves toward it on every drawn frame by `α = 1 - exp(-dt/τ)`. In each 1/30 s, the filter closes the fraction `max(0.1, 1 - s)` of the remaining gap, where `s` is the Smoothing setting, regardless of the tracking or drawing rate. Eyes and mouth close 90% of the gap in each 1/30 s (`τ` of about 14 ms). On every frame, the driver filters the camera-space targets first and computes bone rotations from the filtered values.
+- **Smoothing.** `AvatarDriverCore` keeps the latest target for each channel and moves toward it on every drawn frame by `α = 1 - exp(-dt/τ)`. In each 1/30 s, the filter closes the fraction `max(0.1, 1 - s)` of the remaining gap, where `s` is the Smoothing setting (default 0.7), regardless of the tracking or drawing rate. Eyes and mouth close 90% of the gap in each 1/30 s (`τ` of about 14 ms). On every frame, the driver filters the camera-space targets first and computes bone rotations from the filtered values.
+- **Prediction.** Between results, the webcam head, spine, upper arm, and wrist targets continue the rotation between the last two results for up to 1.5 result intervals. The driver uses the latest result as the target after that horizon, and also when the last step exceeds 45°, the two results are more than 0.5 seconds apart, the tracking source restarts, or Smoothing is 0. Gaze, blendshapes, elbows, fingers, and iPhone face input are not predicted because the fixtures gave no evidence that prediction helps them (for blinks and smiles, it raised current-time error). The stick-figure overlay's `raw` readout shows the latest result without prediction.
 - **Arms.** Each arm follows only while the hand model finds that hand. The solver uses the hand wrist’s image position and the pose wrist’s depth, even if the elbow is out of view. It ignores an upper arm angled more than 60° away from the image plane toward the back, because pose depth can be unreliable.
 - **Loss.** A channel counts as lost when MediaPipe stops reporting it or when the user turns it off in the settings. The driver holds the last target for 0.5 seconds and then eases it to rest over 0.5 seconds, timed with `performance.now()` against the frame's timestamp. At rest, the head and spine point straight ahead, the upper arms point 72° down, the elbows and fingers are straight, and each hand lines up with its forearm. An arm that the camera has never seen also stays at rest so the avatar does not hold it out in a T-pose.
 - **Rest pose.** `AvatarDriverCore` computes arm rotations assuming the T-pose rest pose required by VRM 1.0, with the arms along ±X. Because three-vrm applies each normalized bone rotation relative to the file's rest pose, an A-pose file offsets every arm rotation toward the body. On a test rig with Lesser Mokuri's A-pose arms (upper arms 43° below horizontal), the solver and driver angled each arm 39.3° away from the landmarks, and the hands crossed the body's center. The app does not correct for a non-T-pose rest pose. The avatar export must have a T-pose rest pose ([docs/vrm-export.md](vrm-export.md)), because other VRM apps assume the same T-pose.

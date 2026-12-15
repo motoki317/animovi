@@ -40,15 +40,15 @@ Off by default. Follows finger and wrist movement. Wrist rotation also needs **P
 
 ### Smoothing
 
-Defaults to 0.5. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar eases toward the latest tracking result at a rate independent of the frame rate. Eyes and mouth use a fixed, faster rate.
+Defaults to 0.7. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar eases toward the latest tracking result at a rate independent of the frame rate. Between results, the head, spine, arms, and wrists continue their last movement so they keep moving at low tracking rates. Eyes and mouth use a fixed, faster rate.
 
 ### Tracking FPS
 
-Limits camera frames processed per second. Range 10–60, default 30.
+Sets the maximum number of camera frames per second sent to tracking (5–20, default 10). Lower values use less CPU, and a slow computer can process fewer frames than the setting.
 
 ### Drawing FPS
 
-Limits avatar frames drawn per second. Range 15–120, default 60.
+By default, **Match display refresh rate** draws the avatar once per display refresh. Uncheck it to cap drawing at 15–120 frames per second (60 when you first uncheck it).
 
 ## Camera
 
