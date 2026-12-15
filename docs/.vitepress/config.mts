@@ -20,7 +20,7 @@ export default defineConfig({
     ['meta', { property: 'og:description', content: description }],
   ],
   themeConfig: {
-    logo: '/icon.svg',
+    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg' },
     nav: [{ text: 'Open animovi', link: 'https://animovi.toki317.dev' }],
     // Each parent page holds what its children share, and each child holds one variant.
     sidebar: [
