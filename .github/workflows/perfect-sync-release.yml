@@ -21,4 +21,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ASSET: ${{ steps.package.outputs.asset }}
-        run: gh release create "$GITHUB_REF_NAME" "$ASSET" --verify-tag --title "$GITHUB_REF_NAME" --notes "animovi Perfect Sync for VCC."
+        run: gh release create "$GITHUB_REF_NAME" "$ASSET" --verify-tag --title "$GITHUB_REF_NAME" --notes "animovi Perfect Sync for VCC. Setup: https://animovi-docs.toki317.dev/avatars/perfect-sync.html"
