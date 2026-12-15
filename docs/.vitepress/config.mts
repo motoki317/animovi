@@ -26,6 +26,7 @@ export default defineConfig({
     sidebar: [
       { text: 'Design', link: '/design' },
       { text: 'Quickstart', link: '/quickstart' },
+      { text: 'Streaming', link: '/streaming' },
       { text: 'Settings', link: '/settings' },
       {
         text: 'Avatars',

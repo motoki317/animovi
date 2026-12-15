@@ -11,9 +11,10 @@
 ## Docs
 
 - `docs/` is the source of the site at https://animovi-docs.toki317.dev (VitePress, `docs/.vitepress/config.mts`). README.md says what animovi does and links to the site.
-- The sidebar runs in this order: Design (why animovi works this way), Quickstart, Settings, Avatars, and Development. Siblings at each level are of one kind and named in the reader's words.
+- The sidebar runs in this order: Design (why animovi works this way), Quickstart, Streaming, Settings, Avatars, and Development. Siblings at each level are of one kind and named in the reader's words.
 - One topic, one page. A parent page holds what its children share, and each child holds one variant, as in `docs/avatars/` (what animovi reads from a VRM, then Export from VRChat and Add Perfect Sync) and `docs/development/`.
 - `docs/quickstart.md` holds the only quick start: open the app, import a VRM, and move, readable in a minute.
+- `docs/streaming.md` leads with the installed app captured as a window, the path with the fewest pitfalls in any streaming software. An OBS browser source follows as the OBS-only alternative. Check each step on a real streaming setup before you change it.
 - `docs/settings.md` follows the settings panel from top to bottom, one section per control with its range and default. When you add, rename, or move a control, update its section in the same change.
 - Write only what a reader needs to use, understand, or configure animovi. Link to vendor docs for facts they own, such as OBS, Unity, and VRChat settings. Put implementation details in `docs/development/`, and history in commit messages.
 - Tracked files are public. Name test avatars by role (avatar A, a test VRM), and leave out personal names, avatar names, machine names, and home paths.
