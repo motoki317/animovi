@@ -1,6 +1,6 @@
 # Settings
 
-The settings panel on the right of animovi holds every setting, from top to bottom in the order of this page. animovi saves the settings in your browser and restores them on your next visit. Press H to hide or show the panel.
+The settings panel on the right of animovi holds every setting, from top to bottom in the order of this page. animovi saves the settings in your browser and restores them on your next visit. Press P to hide or show the panel.
 
 ## Avatar
 
@@ -124,8 +124,6 @@ Choose a file with **Upload Background Image**. After a reload, animovi shows th
 
 | Key | Action |
 |-----|--------|
-| H | Show or hide the settings panel |
+| P | Show or hide the settings panel |
 | R | Recenter **Follow position** on your current position |
-| D | Show or hide the tracking debug overlay |
-| S | Show or hide the stick-figure overlay, which compares the raw tracking with the rotations applied to the bones |
-| P | Show or hide the performance overlay |
+| D | Show or hide the [debug view](development/browser-testing.md#read-the-debug-view), which shows the tracking status and how long each stage takes against the frame budget. **Debug (D)** at the bottom of the panel does the same |
