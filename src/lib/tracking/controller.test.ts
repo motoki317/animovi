@@ -184,8 +184,12 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
   face[263].x = 0.6
   face[10].y = 0.3
   const blendshapes = [{ categoryName: 'jawOpen', score: 0.42 }]
-  detect.mockReturnValue({ ...empty, face, pose, poseWorld: pose, blendshapes, rightHand: pose.slice(0, 21) })
-  const clock = vi.spyOn(performance, 'now').mockReturnValue(1234)
+  let now = 1234
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+  detect.mockImplementation(() => {
+    now += 17
+    return { ...empty, face, pose, poseWorld: pose, blendshapes, rightHand: pose.slice(0, 21) }
+  })
   for (const includeRaw of [false, true]) {
     run.submit(video, 1234, includeRaw)
     await Promise.resolve()
@@ -206,7 +210,7 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
       streamEpoch: 4,
       seq: i + 1,
       counts: { pose: 33 },
-      timings: { mediapipe: { lastMs: 0 }, solver: { lastMs: 0 } },
+      timings: { frame: { lastMs: 17 }, mediapipe: { lastMs: 17 }, solver: { lastMs: 0 } },
     })
     expect(envelope.frame).toMatchObject({
       timestamp: 1234,

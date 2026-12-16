@@ -12,8 +12,6 @@ import { STICK_FIGURE_WIDTH, StickFigure } from './stick-figure'
 const POLL_INTERVAL_MS = 250
 // The axis runs past the budget line so that an overrun shows how far over it is.
 const AXIS_SPAN = 1.5
-// Frame intervals scatter around the budget even when the loop keeps its target.
-const FRAME_SLACK = 1.1
 const OK = '#60a5fa'
 const OVER = '#f87171'
 
@@ -83,13 +81,14 @@ function TrackingStatus() {
 }
 
 interface LoopSnapshot {
-  fps: number
+  frame?: StageTiming
   shortestFrameMs: number | null
   stages: [string, StageTiming][]
 }
 
 function snapshot(profiler: PipelineProfiler): LoopSnapshot {
-  return { fps: profiler.getFps(), shortestFrameMs: profiler.getShortestFrameMs(), stages: Object.entries(profiler.getTimings()) }
+  const { frame, ...stages } = profiler.getTimings()
+  return { frame, shortestFrameMs: profiler.getShortestFrameMs(), stages: Object.entries(stages) }
 }
 
 function useLoopSnapshots() {
@@ -134,7 +133,6 @@ function LoopRows({ title, targetFps, loop, rows }: {
 }) {
   const budget = frameBudgetMs(targetFps, loop.shortestFrameMs)
   const axis = budget ? budget * AXIS_SPAN : 1
-  const frameMs = loop.fps > 0 ? 1000 / loop.fps : undefined
 
   return (
     <>
@@ -148,27 +146,27 @@ function LoopRows({ title, targetFps, loop, rows }: {
       </Track>
       <span />
 
-      <StageMeter label="frame" ms={frameMs} budget={budget} axis={axis} isFrame />
+      <StageMeter label="frame" timing={loop.frame} budget={budget} axis={axis} isFrame />
       {rows.map(({ group, name, timing }, i) => (
         <StageMeter key={`${group}-${name}`} group={group} showGroup={group !== rows[i - 1]?.group}
-          label={name} ms={timing?.avgMs} maxMs={timing?.maxMs} budget={budget} axis={axis} measurable={timing !== undefined || group !== 'GPU'} />
+          label={name} timing={timing} budget={budget} axis={axis} measurable={timing !== undefined || group !== 'GPU'} />
       ))}
     </>
   )
 }
 
-function StageMeter({ group, showGroup, label, ms, maxMs, budget, axis, isFrame, measurable = true }: {
+function StageMeter({ group, showGroup, label, timing, budget, axis, isFrame, measurable = true }: {
   group?: string
   showGroup?: boolean
   label: string
-  ms: number | undefined
-  maxMs?: number
+  timing: StageTiming | undefined
   budget: number | null
   axis: number
   isFrame?: boolean
   measurable?: boolean
 }) {
-  const over = budget !== null && ms !== undefined && ms > budget * (isFrame ? FRAME_SLACK : 1)
+  const ms = timing?.avgMs
+  const over = budget !== null && ms !== undefined && ms > budget
   const fill = (v: number) => `${Math.min(v / axis, 1) * 100}%`
   const name = group ? `${group} ${label}` : label
   return (
@@ -178,9 +176,9 @@ function StageMeter({ group, showGroup, label, ms, maxMs, budget, axis, isFrame,
       {measurable ? (
         <Track axis={axis} budget={budget} role="meter" aria-label={name}
           aria-valuemin={0} aria-valuemax={axis} aria-valuenow={ms ?? 0}
-          aria-valuetext={ms === undefined ? 'no samples' : `${ms.toFixed(1)} ms of ${budget?.toFixed(1) ?? '?'} ms${over ? ', over budget' : ''}`}>
+          aria-valuetext={timing ? `${timing.avgMs.toFixed(1)} ms of ${budget?.toFixed(1) ?? '?'} ms${over ? ', over budget' : ''}, max ${timing.maxMs.toFixed(1)} ms` : 'no samples'}>
           {ms !== undefined && <div style={{ width: fill(ms), minWidth: ms > 0 ? 1 : 0, height: isFrame ? 10 : 6, background: over ? OVER : OK }} />}
-          {maxMs !== undefined && <div style={{ position: 'absolute', left: fill(maxMs), top: 0, bottom: 0, width: 1, background: over ? OVER : OK, opacity: 0.6 }} />}
+          {timing && <div style={{ position: 'absolute', left: fill(timing.maxMs), top: 0, bottom: 0, width: 1, background: over ? OVER : OK, opacity: 0.6 }} />}
         </Track>
       ) : (
         <Track axis={axis} budget={budget} role="img" aria-label={`${name} not measured`}

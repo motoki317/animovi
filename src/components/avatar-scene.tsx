@@ -179,6 +179,7 @@ export function AvatarScene({
         lastFrameTime = timestamp - (elapsed % frameInterval)
       }
 
+      renderProfiler.begin('frame')
       renderProfiler.markFrame(timestamp)
 
       timer.update(timestamp)
@@ -215,6 +216,7 @@ export function AvatarScene({
       gpuTimer?.end()
       renderProfiler.end('render')
       gpuTimer?.poll(recordGpu)
+      renderProfiler.end('frame')
     }
     let animationId = requestAnimationFrame(animate)
 

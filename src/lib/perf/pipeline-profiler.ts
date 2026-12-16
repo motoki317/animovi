@@ -1,8 +1,3 @@
-/**
- * Per-stage timings in milliseconds over the last `windowSize` samples, and FPS
- * from the intervals between markFrame() calls.
- */
-
 export interface StageTiming {
   lastMs: number
   avgMs: number
@@ -73,7 +68,7 @@ export class PipelineProfiler {
   }
 
   /** Pass the requestAnimationFrame timestamp where there is one: it falls on vsync, so it does not jitter. */
-  markFrame(now = performance.now()): void {
+  markFrame(now: number): void {
     if (this.lastFrameTime !== null) {
       this.frameTimes.push(now - this.lastFrameTime)
       if (this.frameTimes.length > this.windowSize) {
@@ -81,13 +76,6 @@ export class PipelineProfiler {
       }
     }
     this.lastFrameTime = now
-  }
-
-  /** Returns 0 until markFrame() has run twice. */
-  getFps(): number {
-    if (this.frameTimes.length === 0) return 0
-    const avg = this.frameTimes.reduce((s, v) => s + v, 0) / this.frameTimes.length
-    return avg > 0 ? 1000 / avg : 0
   }
 
   /** Returns null until markFrame() has run twice. */

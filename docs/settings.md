@@ -128,4 +128,4 @@ Choose a file with **Upload Background Image**. After a reload, animovi shows th
 |-----|--------|
 | P | Show or hide the settings panel |
 | R | Recenter **Follow position** on your current position |
-| D | Show or hide the [debug view](development/browser-testing.md#read-the-debug-view), which shows the tracking status and how long each stage takes against the frame budget. **Debug (D)** at the bottom of the panel does the same |
+| D | Show or hide the [debug view](development/browser-testing.md#read-the-debug-view), which shows the tracking status and how long each frame and stage takes against the frame budget. **Debug (D)** at the bottom of the panel does the same |
