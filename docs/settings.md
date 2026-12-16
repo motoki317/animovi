@@ -28,11 +28,11 @@ On by default. Follows head movement, facial expressions, and gaze.
 
 ### Pose Tracking
 
-On by default. Moves the spine and follows each arm while tracking sees its hand, even with **Hand Tracking** off. When tracking sees your body without a hand for more than half a second, that arm rests at your side. If a shoulder tilt or turn is implausible, the spine keeps its last pose while the arms keep tracking.
+On by default. Moves the spine and follows each arm and wrist while its hand is visible, even with **Hand Tracking** off. When tracking sees your body without a hand for more than half a second, that arm rests at your side. If a shoulder tilt or turn is implausible, the spine keeps its last pose while the arms keep tracking.
 
 ### Hand Tracking
 
-On by default. Follows finger and wrist movement. Wrist rotation also needs **Pose Tracking**.
+On by default. Follows finger curl and spread. **Pose Tracking** controls wrist rotation.
 
 ### Tracking FPS
 

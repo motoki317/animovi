@@ -164,7 +164,7 @@ export class AvatarDriverCore {
     for (const side of sides) {
       const measurement = parts.arms && body?.[`${side}Arm`]
       const arm = measurement && this.arms[side].sample(measurement, t, holdMs),
-        hand = parts.hands ? f[`${side}Hand`] : null
+        hand = f[`${side}Hand`]
       if (arm) {
         this.rotations.sample(`${side}UpperArm`, new Quaternion(...arm.upper), t)
         this.values.sample(`${side}LowerArm`, arm.elbowFlex, t)
@@ -173,10 +173,10 @@ export class AvatarDriverCore {
         for (const targets of [this.rotations, this.values])
           for (const key of targets.keys()) if (key.startsWith(side)) targets.release(key, t)
       }
-      if (hand?.wrist) this.rotations.sample(`${side}Hand`, new Quaternion(...hand.wrist), t)
+      if (parts.arms && hand?.wrist) this.rotations.sample(`${side}Hand`, new Quaternion(...hand.wrist), t)
       // A held world-space wrist would twist against a forearm that keeps tracking.
-      else if (hand) this.rotations.release(`${side}Hand`, t)
-      if (hand)
+      else if (parts.arms && hand) this.rotations.release(`${side}Hand`, t)
+      if (parts.hands && hand)
         for (const [finger, { curl, spread }] of Object.entries(hand.fingers)) {
           this.values.sample(side + finger + 'Curl', curl, t)
           this.values.sample(side + finger + 'Spread', spread, t)
@@ -204,7 +204,7 @@ export class AvatarDriverCore {
       : undefined
     const alpha = timeAlpha(dt, responseTime(clamp(1 - settings.smoothing, 0.1, 1)))
     const faceAlpha = timeAlpha(dt, fast)
-    const enabled = (key: string) => settings.parts[key === 'spine' ? 'torso' : key.endsWith('Arm') ? 'arms' : 'hands']
+    const enabled = (key: string) => settings.parts[key === 'spine' ? 'torso' : key.endsWith('Arm') || key.endsWith('Hand') ? 'arms' : 'hands']
     this.rotations.advance(alpha, enabled)
     this.values.advance(alpha, enabled)
     this.webcamFace.advance(now, alpha, faceAlpha, settings.parts.face)

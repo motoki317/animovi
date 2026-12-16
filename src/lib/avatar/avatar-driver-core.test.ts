@@ -186,3 +186,14 @@ it('rests an arm only after frames that see the body miss its hand for over 500 
   core.observe({ ...blank, timestamp: 501, body: { ...body, leftArm: null } })
   expect(draw(501).angleTo(new Quaternion().setFromEuler(new Euler(0, 0, Math.PI / 2.5)))).toBeLessThan(1e-6)
 })
+
+it('tracks wrist rotation but not finger curl or spread with Hand Tracking off', () => {
+  const core = new AvatarDriverCore(['leftUpperArm', 'leftLowerArm', 'leftHand', 'leftIndexProximal'], bindings)
+  const finger = { curl: 1, spread: 1 }
+  const hand = { wrist: turned.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
+  core.observe({ ...blank, body: { torso: null, leftArm, rightArm: null }, leftHand: hand })
+  const { rotations } = core.update(0, 1 / 30, { ...settings, parts: { ...settings.parts, hands: false } })
+  const wrist = rotations[0]!.clone().multiply(rotations[1]!).multiply(rotations[2]!)
+  expect(wrist.angleTo(turned)).toBeLessThan(1e-6)
+  expect(rotations[3]).toBeUndefined()
+})
