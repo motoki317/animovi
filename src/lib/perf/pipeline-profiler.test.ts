@@ -89,18 +89,4 @@ describe('PipelineProfiler', () => {
     const timings = profiler.getTimings()
     expect(Object.keys(timings)).toHaveLength(0)
   })
-
-  it('should track FPS from frame marks', () => {
-    for (let i = 0; i < 5; i++) {
-      profiler.markFrame()
-      mockNow += 16.67
-    }
-    profiler.markFrame()
-
-    expect(profiler.getFps()).toBeCloseTo(60, 0)
-  })
-
-  it('should return 0 FPS with no frame marks', () => {
-    expect(profiler.getFps()).toBe(0)
-  })
 })

@@ -170,7 +170,6 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
             Object.assign(envelope.frame.face.blendshapes, window.animoviBlendshapes)
           }
           if (!driver.engine.observe(envelope.streamEpoch, envelope.seq, envelope.frame, poseTracking)) return
-          trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))
             trackingProfiler.record(stage, timing.lastMs)
           const { debugEnabled, setDebugData } = useTrackingStore.getState()

@@ -37,12 +37,14 @@ export class TrackingPipeline {
   }
 
   process(image: FrameImage, request: FrameRequest): TrackingEnvelope {
+    this.profiler.begin('frame')
     this.profiler.begin('mediapipe')
     const detection = this.session.detect(image, request.timestamp)
     this.profiler.end('mediapipe')
     this.profiler.begin('solver')
     const frame = trackingFrameFromDetection(detection, request.timestamp)
     this.profiler.end('solver')
+    this.profiler.end('frame')
     const { face, pose, leftHand, rightHand } = detection
     const { sessionId, seq, streamEpoch } = request
     return {
