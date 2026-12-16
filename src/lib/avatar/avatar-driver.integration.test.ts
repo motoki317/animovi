@@ -455,7 +455,7 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
 })
 
 describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
-  it('rests unseen arms down and eases them back down after tracking loss', () => {
+  it('rests unseen arms down, and rests a tracked arm once its hand stays unseen', () => {
     const { vrm, node } = buildProceduralVRM(version)
     const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
     const tick = (now: number, downAngle: number) => {
@@ -474,11 +474,11 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
     lost.frame.body!.torso = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.25).toArray()
     buffer.publish(lost)
     tick(600, 0)
-    tick(850, Math.PI / 5)
-    tick(1100, Math.PI / 2.5)
+    buffer.publish({ ...lost, seq: 601, frame: { ...lost.frame, timestamp: 601 } })
+    tick(601, Math.PI / 2.5)
   })
 
-  it('lets a lost wrist follow the tracked forearm', () => {
+  it('lets a wrist that stays unsolved follow the tracked forearm', () => {
     const { vrm, node } = buildProceduralVRM(version)
     const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
     const d = { ...neutralLandmarks(), pose: ELBOWS_BENT.landmarks }
@@ -494,8 +494,10 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
     buffer.publish(e)
     const tracked = wristBend(0)
     expect(tracked).toBeGreaterThan(0.3)
+    buffer.publish(envelope(d, 500))
+    expect(wristBend(500)).toBeCloseTo(tracked)
     buffer.publish(envelope(d, 750))
-    expect(wristBend(750)).toBeCloseTo(tracked / 2)
+    expect(wristBend(750)).toBeCloseTo(0)
     buffer.publish(envelope({ ...d, pose: ARMS_DOWN.landmarks }, 1000))
     expect(wristBend(1000)).toBeCloseTo(0)
   })
@@ -542,36 +544,10 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
       })
     }
   })
-
-  it('holds until 500 ms and fades to body rest by acquisition time despite short render steps', () => {
-    const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(),
-      driver = new AvatarDriver(vrm, buffer, 0)
-    const d = neutralLandmarks()
-    rotateFace(d, 0, 0.4, 0)
-    const orbit = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.2)
-    const rest = node('head').getWorldQuaternion(new THREE.Quaternion())
-    buffer.publish(envelope(d, 100))
-    const angle = (now: number) => {
-      driver.update(now, 0.001, orbit)
-      vrm.update(0.001)
-      return node('head').getWorldQuaternion(new THREE.Quaternion()).angleTo(rest)
-    }
-    expect(angle(100)).toBeCloseTo(0.6)
-    driver.smoothing = 0.5
-    buffer.publish(envelope({ ...d, face: [] }, 590))
-    expect(angle(600)).toBeCloseTo(0.6)
-    expect(angle(850)).toBeCloseTo(0.3)
-    expect(angle(1100)).toBeCloseTo(0)
-    buffer.publish(envelope(d, 1101))
-    const resumed = angle(1101)
-    expect(resumed).toBeGreaterThan(0)
-    expect(resumed).toBeLessThan(0.03)
-  })
 })
 
 it.each([30, 60, 120])(
-  'filters held blink and gaze at the fast response, independent of bone smoothing (%s Hz)',
+  'filters blink and gaze at the fast response, independent of bone smoothing, and holds them without results (%s Hz)',
   (fps) => {
     const { vrm } = buildProceduralVRM('1')
     const buffer = new TrackingFrameBuffer(),
@@ -591,18 +567,13 @@ it.each([30, 60, 120])(
     for (let i = 1; i <= fps / 30; i++) tick((i * 1000) / fps)
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo((0.45 - 0.3) / 0.2)
     expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo((0.9 * Math.PI) / 6)
-    tick(1001)
-    expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(0)
-    expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo(0)
-    buffer.publish(envelope(d, 1002))
-    tick(1002)
-    const step = 1 - 0.1 ** (30 / fps)
-    expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo(Math.max(0, (0.5 * step - 0.3) / 0.2))
-    expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo((step * Math.PI) / 6)
+    for (let i = 1; i <= fps; i++) tick(1000 + (i * 1000) / fps)
+    expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo(1)
+    expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo(Math.PI / 6)
   },
 )
 
-it('fades the applied spine, not the unclamped shoulder angle', () => {
+it('eases the applied spine to rest, not the unclamped shoulder angle', () => {
   const { vrm, node } = buildProceduralVRM('1')
   const d = neutralLandmarks()
   d.pose = structuredClone(T_POSE.landmarks)
@@ -612,13 +583,11 @@ it('fades the applied spine, not the unclamped shoulder angle', () => {
     driver = new AvatarDriver(vrm, buffer, 0)
   const orbit = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 3)
   buffer.publish(envelope(d))
-  for (const [now, expected] of [
-    [0, Math.PI / 4],
-    [750, Math.PI / 8],
-    [1000, 0],
-  ]) {
-    driver.update(now, 0.016, orbit)
-    vrm.update(0.016)
+  // At smoothing 0.5, one 1/30 s draw covers half the remaining way.
+  for (const [now, expected, poseTracking] of [[0, Math.PI / 4, true], [33, Math.PI / 8, false]] as const) {
+    driver.update(now, 1 / 30, orbit, { poseTracking })
+    vrm.update(1 / 30)
+    driver.smoothing = 0.5
     expect(
       node('spine').getWorldQuaternion(new THREE.Quaternion()).angleTo(new THREE.Quaternion()),
     ).toBeCloseTo(expected)
@@ -677,14 +646,14 @@ it('acquires a new bone from body rest with the configured response', () => {
 })
 
 it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
-  'treats %s off as missing observations while other channels keep tracking', (channel) => {
+  'rests %s when turned off while other channels keep tracking', (channel) => {
     const { vrm } = buildProceduralVRM('1')
     const buffer = new TrackingFrameBuffer()
     const driver = new AvatarDriver(vrm, buffer, 0)
     const d = { ...neutralLandmarks(), pose: T_POSE.landmarks }
     d.blendshapes.push({ categoryName: 'eyeBlinkLeft', score: 0.5, displayName: '', index: 0 })
     const finger = { curl: 1, spread: 0 }
-    for (const [now, remaining] of [[0, 1], [500, 1], [600, 0.8], [1000, 0]]) {
+    for (const [now, remaining] of [[0, 1], [500, 0]]) {
       const e = envelope(d, now)
       e.frame.body!.leftArm!.elbowFlex = 1
       e.frame.leftHand = { wrist: null, fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }

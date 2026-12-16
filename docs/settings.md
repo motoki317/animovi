@@ -20,7 +20,7 @@ Click a thumbnail to switch avatars or its **X** to delete it. animovi saves up 
 
 ### Smoothing
 
-Defaults to 0.7. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar eases toward the latest tracking result at a rate independent of the frame rate. Between results, the head, spine, arms, and wrists continue their last movement so they keep moving at low tracking rates. Eyes and mouth use a fixed, faster rate.
+Defaults to 0.7. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar moves part of the remaining way toward the latest tracking result at a rate independent of the frame rate. When a result is late or tracking loses you, the avatar stays at the last result instead of returning to its rest pose. Eyes and mouth use a fixed, faster rate.
 
 ### Face Tracking
 
@@ -28,7 +28,7 @@ On by default. Follows head movement, facial expressions, and gaze.
 
 ### Pose Tracking
 
-On by default. Moves the spine and follows each arm while tracking sees its hand, even with **Hand Tracking** off. If a shoulder tilt or turn is implausible, the spine briefly holds its pose and then eases to rest while the arms keep tracking.
+On by default. Moves the spine and follows each arm while tracking sees its hand, even with **Hand Tracking** off. When tracking sees your body without a hand for more than half a second, that arm rests at your side. If a shoulder tilt or turn is implausible, the spine keeps its last pose while the arms keep tracking.
 
 ### Hand Tracking
 
