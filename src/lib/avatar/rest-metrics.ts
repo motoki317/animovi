@@ -9,7 +9,7 @@ export interface AvatarMetrics {
 type Position = readonly [number, number, number]
 
 const headChain = ['head', 'neck', 'upperChest', 'chest', 'spine', 'hips'] as const
-export type RestPose = Partial<Record<(typeof headChain)[number], { position?: Position }>>
+export type RestPose = Partial<Record<(typeof headChain)[number] | `${'left' | 'right'}${'LowerArm' | 'Hand'}`, { position?: Position }>>
 
 export function restMetrics(pose: RestPose, world: Matrix4): AvatarMetrics | null {
   if (!pose.head?.position || !pose.hips?.position) return null
@@ -23,4 +23,11 @@ export function restMetrics(pose: RestPose, world: Matrix4): AvatarMetrics | nul
   const hips = new Vector3(...pose.hips.position).applyMatrix4(world)
   const unit = hips.distanceTo(anchor)
   return Number.isFinite(unit) && unit > 0 ? { anchor, unit } : null
+}
+
+export function armLengths(pose: RestPose | undefined, side: 'left' | 'right') {
+  const elbow = pose?.[`${side}LowerArm`]?.position, wrist = pose?.[`${side}Hand`]?.position
+  if (!elbow || !wrist) return
+  const upper = Math.hypot(...elbow), fore = Math.hypot(...wrist)
+  if (upper > 0 && fore > 0 && Number.isFinite(upper + fore)) return { upper, fore }
 }

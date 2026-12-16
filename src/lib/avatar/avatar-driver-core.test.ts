@@ -13,6 +13,7 @@ const orbit = new Quaternion()
 const settings = { smoothing: 0, parts: { face: true, torso: true, arms: true, hands: true } }
 const blank: TrackingFrame = { timestamp: 0, source: { width: 1, height: 1 }, placement: null, view: null,
   face: null, body: null, leftHand: null, rightHand: null }
+const leftArm = { elbow: { x: -0.8, y: 0, z: 0 }, hand: { x: -0.8, y: 0.75, z: 0 }, width: 1, visibility: 1 }
 const turned = new Quaternion().setFromEuler(new Euler(0.2, 0.4, -0.3))
 const face = { rotation: turned.toArray(), gaze: { x: 1, y: 0 }, blendshapes: { jawOpen: 1 } }
 
@@ -40,7 +41,7 @@ it('samples only the newest timestamp and sequence once per draw', () => {
 it('does not subtract an absent upper arm from the wrist target', () => {
   const core = new AvatarDriverCore(['leftHand'], bindings)
   const finger = { curl: 0, spread: 0 }
-  core.observe({ ...blank, body: { torso: orbit.toArray(), leftArm: { upper: turned.toArray(), elbowFlex: 1, visibility: 1 }, rightArm: null },
+  core.observe({ ...blank, body: { torso: orbit.toArray(), leftArm, rightArm: null },
     leftHand: { wrist: turned.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } } })
   const { rotations } = core.update(0, 0.03, settings, orbit)
   expect(rotations).toHaveLength(1)
@@ -49,7 +50,7 @@ it('does not subtract an absent upper arm from the wrist target', () => {
 
 it.each([[false, true], [true, false]])('samples torso=%s independently of arms=%s', (torso, arms) => {
   const core = new AvatarDriverCore(['spine', 'leftLowerArm'], bindings)
-  core.observe({ ...blank, body: { torso: turned.toArray(), leftArm: { upper: turned.toArray(), elbowFlex: 1, visibility: 1 }, rightArm: null } })
+  core.observe({ ...blank, body: { torso: turned.toArray(), leftArm, rightArm: null } })
   const { rotations } = core.update(0, 1 / 30, { ...settings, parts: { ...settings.parts, torso, arms } })
   expect(!!rotations[0]).toBe(torso)
   expect(!!rotations[1]).toBe(arms)
@@ -138,7 +139,7 @@ const turn = (timestamp: number, angle: number) => ({ ...blank, timestamp, face:
 
 it('holds the last result through lost and misread frames instead of easing to rest', () => {
   const core = new AvatarDriverCore(['spine', 'head', 'leftUpperArm'], bindings)
-  const body = { torso: yaw(20).toArray(), leftArm: { upper: yaw(30).toArray(), elbowFlex: 0, visibility: 1 }, rightArm: null }
+  const body = { torso: yaw(20).toArray(), leftArm, rightArm: null }
   core.observe({ ...turn(0, 40), body })
   const draw = (now: number) => core.update(now, 1 / 60, smooth)
   for (let i = 0; i < 24; i++) draw(i * 1000 / 60)
@@ -172,9 +173,9 @@ it.each([400, 800])('approaches each result every %i ms exponentially at any dra
   }
 })
 
-it('rests an arm only after frames that see the body miss its hand for over 500 ms', () => {
+it('rests an arm only after frames that see the body miss its pose arm for over 500 ms', () => {
   const core = new AvatarDriverCore(['leftUpperArm'], bindings)
-  const body = { torso: null, leftArm: { upper: yaw(30).toArray(), elbowFlex: 0, visibility: 1 }, rightArm: null }
+  const body = { torso: null, leftArm, rightArm: null }
   const draw = (now: number) => core.update(now, 1 / 30, settings).rotations[0]!
   core.observe({ ...blank, body })
   const raised = draw(0)
@@ -184,4 +185,31 @@ it('rests an arm only after frames that see the body miss its hand for over 500 
   }
   core.observe({ ...blank, timestamp: 501, body: { ...body, leftArm: null } })
   expect(draw(501).angleTo(new Quaternion().setFromEuler(new Euler(0, 0, Math.PI / 2.5)))).toBeLessThan(1e-6)
+})
+
+it('tracks wrist rotation but not finger curl or spread with Hand Tracking off', () => {
+  const core = new AvatarDriverCore(['leftUpperArm', 'leftLowerArm', 'leftHand', 'leftIndexProximal'], bindings)
+  const wristTarget = new Quaternion().setFromEuler(new Euler(0.2, 0.4, -0.8))
+  const finger = { curl: 1, spread: 1 }
+  const hand = { wrist: wristTarget.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
+  core.observe({ ...blank, body: { torso: null, leftArm, rightArm: null }, leftHand: hand })
+  const { rotations } = core.update(0, 1 / 30, { ...settings, parts: { ...settings.parts, hands: false } })
+  const wrist = rotations[0]!.clone().multiply(rotations[1]!).multiply(rotations[2]!)
+  expect(wrist.angleTo(wristTarget)).toBeLessThan(1e-6)
+  expect(rotations[3]).toBeUndefined()
+})
+
+it.each([
+  ['left', 0, 90, 80], ['right', 0, 90, 70],
+  ['left', 90, 0, 45], ['right', 90, 0, 20],
+] as const)('limits %s wrist swing at y=%i, z=%i to %i degrees', (side, y, z, limit) => {
+  const core = new AvatarDriverCore([`${side}UpperArm`, `${side}LowerArm`, `${side}Hand`], bindings)
+  const sign = side === 'left' ? -1 : 1
+  const arm = { ...leftArm, elbow: { x: sign * 0.8, y: 0, z: 0 }, hand: { x: sign * 1.55, y: 0, z: 0 } }
+  const finger = { curl: 0, spread: 0 }
+  const wrist = new Quaternion().setFromEuler(new Euler(0, y * Math.PI / 180, z * Math.PI / 180))
+  core.observe({ ...blank, body: { torso: null, leftArm: arm, rightArm: arm },
+    [`${side}Hand`]: { wrist: wrist.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } } })
+  const hand = core.update(0, 1 / 30, settings).rotations[2]!
+  expect(hand.angleTo(orbit) * 180 / Math.PI).toBeCloseTo(limit)
 })

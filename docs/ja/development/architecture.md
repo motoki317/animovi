@@ -24,9 +24,11 @@ AvatarSceneの描画ループ（Three.js + three-vrm）、描画するフレー�
 
 トラッキングの処理時間のほとんどはMediaPipeの推論が占めており、ときどき40msまで跳ね上がります。メインスレッドで動かすと、そのあいだ描画が止まります。そのため、検出とソルバーはWeb Workerで動かします。GPUで失敗すると、[startPipeline](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/controller.ts)はワーカーのCPU、メインスレッドのGPU、メインスレッドのCPUの順に切り替えます。ワーカー自体が失敗したときは、直接メインスレッドに切り替えます。これで、どのブラウザでもトラッキングが動き続けます。Dキーを押すと、現在使用中の経路と最後に切り替えた理由を表示できます。
 
-## インバースキネマティクスを使わずにランドマークを回転に変える {#landmarks-become-rotations-without-inverse-kinematics}
+## 腕にインバースキネマティクスを使う理由 {#landmarks-become-rotations-without-inverse-kinematics}
 
-1つのHolistic Landmarkerで、同じフレームの顔、ポーズ、手のランドマークが得られます。KalidoKit自体は非推奨になっているため、animovi独自のソルバーは、KalidoKitの手法にならいつつインバースキネマティクスを使わずにランドマークの向きからボーンの回転を求めます。MediaPipeのHolisticは頭の姿勢も、カメラがユーザーをどの位置から見ているかも返さないので、[推定器](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts)がランドマークから頭の姿勢、位置、視点を求めます。
+MediaPipeが手首の奥行きを大きく見積もると、顔の横に上げた手がカメラに向かって突き出てしまいます。そこでanimoviはインバースキネマティクスを使い、アバターの腕が届く範囲で、映像に映った位置に手首を合わせます。
+
+MediaPipeのHolisticは頭の姿勢も、カメラがユーザーをどの位置から見ているかも返さないので、[推定器](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts)がランドマークから頭の姿勢、位置、視点を求めます。
 
 ## エンジンはネイティブのホストと共有する {#the-engine-is-shared-with-native-hosts}
 

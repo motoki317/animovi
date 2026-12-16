@@ -24,9 +24,11 @@ AvatarScene render loop (Three.js + three-vrm), on every drawn frame:
 
 MediaPipe inference takes almost all of the tracking time and sometimes spikes to 40 ms, which would stall drawing on the main thread. Detection and the solvers therefore run in a Web Worker. When the GPU fails, [startPipeline](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/controller.ts) falls back to the worker on the CPU, then to the main thread (GPU, then CPU). When the worker itself fails, it skips directly to the main thread, so tracking keeps working on any browser. Press D to see the active path and the last fallback reason.
 
-## Landmarks become rotations without inverse kinematics
+## Why arms use inverse kinematics {#landmarks-become-rotations-without-inverse-kinematics}
 
-One Holistic Landmarker returns face, pose, and hand landmarks for the same frame. animovi's own solver turns landmark directions into bone rotations without inverse kinematics, following KalidoKit's approach, because KalidoKit itself is deprecated. MediaPipe does not report a head pose for Holistic or where the camera sees you from, so [estimators](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts) derive head pose, placement, and viewpoint from the landmarks.
+MediaPipe can exaggerate wrist depth enough to make a raised hand point at the camera. animovi uses inverse kinematics to place the wrist where it appears in the image, within the reach of the avatar’s own arm.
+
+MediaPipe does not report a head pose for Holistic or where the camera sees you from, so [estimators](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts) derive head pose, placement, and viewpoint from the landmarks.
 
 ## The engine is shared with native hosts
 

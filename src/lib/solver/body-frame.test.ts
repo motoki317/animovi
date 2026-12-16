@@ -27,8 +27,8 @@ function scene(aspect: number) {
   d.poseWorld[12] = { x: -0.2, y: 0, z: 0.4 }
   d.pose[13] = point(-0.2, 0.3, 0)
   d.pose[15] = point(-0.2, 0.3, -0.1, 0.7)
-  d.pose[14] = point(0.3, 0, 0.4)
-  d.pose[16] = point(0.4, 0, 0.4)
+  d.pose[14] = point(0.23, 0, 0.4)
+  d.pose[16] = point(0.26, 0, 0.4)
   for (const sign of [-1, 1]) {
     const hand = sign < 0 ? d.leftHand : d.rightHand
     hand.push(point(0, 0, 0))
@@ -54,17 +54,10 @@ it.each([16 / 9, 9 / 16])(
       new Euler(0, -Math.PI / 4, Math.atan2(-0.2, Math.hypot(0.4, 0.4)), 'YXZ'),
     )
     expect(new Quaternion(...body!.torso!).angleTo(torso)).toBeLessThan(1e-6)
-    const up = new Quaternion(...body!.leftArm!.upper)
-    expect(new Vector3(-1, 0, 0).applyQuaternion(up).distanceTo(new Vector3(0, 1, 0))).toBeLessThan(
-      1e-6,
-    )
-    expect(
-      new Vector3(0, 0, -1).applyQuaternion(up).distanceTo(new Vector3(0, 0, -1)),
-    ).toBeLessThan(1e-6)
-    expect(body!.leftArm!.elbowFlex).toBeCloseTo(Math.PI / 2)
+    expect(body!.leftArm!.elbow.y).toBeCloseTo(0.1)
     expect(body!.leftArm!.visibility).toBe(0.7)
-    expect(new Quaternion(...body!.rightArm!.upper).angleTo(new Quaternion())).toBeLessThan(1e-6)
-    expect(body!.rightArm!.elbowFlex).toBeCloseTo(0)
+    expect(body!.rightArm!.hand.x).toBeCloseTo(0.06)
+    expect(body!.rightArm!.width).toBeCloseTo(Math.hypot(0.4, 0.2) * Math.SQRT2)
     for (const [hand, sign] of [
       [leftHand, -1],
       [rightHand, 1],
@@ -90,37 +83,12 @@ it('loses each channel independently', () => {
   d.rightHand = []
   const solved = solveBodyFrame(observe(d))
   expect(solved.body!.leftArm).not.toBeNull()
-  expect(solved.body!.rightArm).toBeNull()
+  expect(solved.body!.rightArm).not.toBeNull()
   expect(solved.leftHand!.wrist).toBeNull()
   expect(solved.rightHand).toBeNull()
   d.pose = []
   expect(solveBodyFrame(observe(d)).body).toBeNull()
 })
-
-it.each([16 / 9, 9 / 16])(
-  'reconstructs diagonal segments of the bent right arm at aspect %s',
-  (aspect) => {
-    const d = scene(aspect)
-    const upper = new Vector3(0.1, 0.15, -0.08),
-      lower = new Vector3(-0.03, 0.09, -0.12)
-    const offset = (p: (typeof d.pose)[number], v: Vector3) => ({
-      x: p.x - v.x / aspect,
-      y: p.y - v.y,
-      z: p.z + v.z / aspect,
-      visibility: 1,
-    })
-    d.pose[14] = offset(d.pose[12], upper)
-    d.pose[16] = offset(d.pose[14], lower)
-    d.rightHand[0] = d.pose[16]
-    const arm = solveBodyFrame(observe(d)).body!.rightArm!
-    const q = new Quaternion(...arm.upper)
-    const forearm = new Vector3(1, 0, 0)
-      .applyAxisAngle(new Vector3(0, 1, 0), arm.elbowFlex)
-      .applyQuaternion(q)
-    expect(forearm.distanceTo(lower.normalize())).toBeLessThan(1e-6)
-    expect(new Vector3(1, 0, 0).applyQuaternion(q).distanceTo(upper.normalize())).toBeLessThan(1e-6)
-  },
-)
 
 function shoulders(heading: number, lean: number, offsetX = 0, pinhole = true) {
   const d = scene(1)
@@ -211,60 +179,29 @@ it.each([
   expect(median).toBeLessThan(max)
 })
 
-it('limits elbow flexion to 2.6 radians on either side', () => {
-  const d = scene(1)
-  d.leftHand[0] = d.pose[15] = d.pose[11]
-  d.rightHand[0] = d.pose[16] = d.pose[12]
-  const body = solveBodyFrame(observe(d)).body!
-  expect(body.leftArm!.elbowFlex).toBe(2.6)
-  expect(body.rightArm!.elbowFlex).toBe(2.6)
-})
-
-it('uses the hand wrist at face height and the pose depth when the pose wrist falls below the image', () => {
+it('refines wrist position with hand landmarks but keeps the pose depth sign', () => {
   const d = scene(1)
   d.leftHand[0] = { x: 0.6, y: 0.2, z: 0 }
-  d.pose[15] = { x: 0.8, y: 1.2, z: -0.1, visibility: 0.1 }
+  d.pose[15] = { x: 0.8, y: 0.7, z: -0.1, visibility: 1 }
   const arm = solveBodyFrame(observe(d)).body!.leftArm!
-  const forearm = new Vector3(-1, 0, 0)
-    .applyAxisAngle(new Vector3(0, -1, 0), arm.elbowFlex)
-    .applyQuaternion(new Quaternion(...arm.upper))
-  expect(forearm.distanceTo(new Vector3(1, 0, -1).normalize())).toBeLessThan(1e-6)
+  expect(arm.hand.x).toBeCloseTo(0.1)
+  expect(arm.hand.y).toBeCloseTo(0.1)
+  expect(arm.hand.z).toBeLessThan(arm.elbow.z)
 })
 
-it('ignores a wrist guessed on the shoulder while the hand is out of view at the keyboard', () => {
+it.each([
+  [13, { visibility: 0.1 }], [15, { visibility: 0.1 }],
+  [13, { x: 1.01 }], [13, { y: 1.5 }], [15, { y: 1.01 }],
+] as const)('rejects an unseen pose joint %i even with a hand detection (%j)', (joint, change) => {
   const d = scene(1)
-  d.pose[16] = d.pose[12]
-  d.rightHand = []
+  Object.assign(d.pose[joint], change)
   const body = solveBodyFrame(observe(d)).body!
-  expect(body.rightArm).toBeNull()
-  expect(body.leftArm).not.toBeNull()
+  expect(body.leftArm).toBeNull()
+  expect(body.rightArm).not.toBeNull()
 })
 
-it('follows a detected hand even when the elbow falls below the image', () => {
+it('keeps the pose wrist when the hand detector extrapolates outside the image', () => {
   const d = scene(1)
-  d.pose[13] = { x: 0.7, y: 1.2, z: -0.1, visibility: 0.1 }
-  expect(solveBodyFrame(observe(d)).body!.leftArm).not.toBeNull()
-})
-
-it.each([[-80, true], [59, true], [61, false]] as const)(
-  'accepts a %s° upper arm behind the image plane: %s', (degrees, accepted) => {
-    const d = scene(1)
-    const { x, y, z } = d.pose[11]
-    const angle = degrees * Math.PI / 180
-    d.pose[13] = { x: x + 0.2 * Math.cos(angle), y, z: z + 0.2 * Math.sin(angle), visibility: 1 }
-    expect(solveBodyFrame(observe(d)).body!.leftArm !== null).toBe(accepted)
-  },
-)
-
-it.each(['test', 'test2'] as const)('ignores recorded pose wrists in %s when neither hand is detected', clip => {
-  let trackedTorsos = 0
-  for (const { source, pose, poseWorld } of replay(loadFixture(clip))) {
-    const { body } = solveBodyFrame(observe({ source, pose: pose ?? [], poseWorld: poseWorld ?? [],
-      leftHand: [], rightHand: [], face: [], blendshapes: [] }))
-    if (!body) continue
-    trackedTorsos++
-    expect(body.leftArm).toBeNull()
-    expect(body.rightArm).toBeNull()
-  }
-  expect(trackedTorsos).toBeGreaterThan(0)
+  d.leftHand[0].y = 1.1
+  expect(solveBodyFrame(observe(d)).body!.leftArm!.hand.y).toBeCloseTo(0.1)
 })

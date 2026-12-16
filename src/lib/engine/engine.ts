@@ -1,6 +1,7 @@
+import type { BodyVolumes } from '../avatar/body-volumes'
 import { AvatarDriverCore, type DriverSettings } from '../avatar/avatar-driver-core'
 import type { Bindings } from '../avatar/expression-router-core'
-import type { AvatarMetrics } from '../avatar/rest-metrics'
+import type { AvatarMetrics, RestPose } from '../avatar/rest-metrics'
 import { baseCamera, composeCamera, type CameraBase } from '../camera/compose-camera'
 import type { CameraFollow, FollowSmoothing } from '../camera/follow-controls'
 import type { CameraFraming } from '../camera/framing'
@@ -26,8 +27,10 @@ export class Engine {
     bindings: Bindings,
     private metrics: AvatarMetrics | null,
     readonly follower = new ViewpointFollower(),
+    pose?: RestPose,
+    volumes?: BodyVolumes,
   ) {
-    this.driver = new AvatarDriverCore(bones, bindings)
+    this.driver = new AvatarDriverCore(bones, bindings, pose, volumes)
   }
 
   observe(epoch: number, seq: number, frame: TrackingFrame, poseTracking = this.poseTracking) {
@@ -54,7 +57,7 @@ export class Engine {
     const base = 'base' in settings ? settings.base : baseCamera(settings.framing, this.metrics!, settings.aspect)
     const { camera, C } = composeCamera(base, follow)
     onCamera?.(camera, follow)
-    const driver = this.driver.update(now, dt, settings, C, this.phone)
+    const driver = this.driver.update(now, dt, settings, C, this.phone, camera.position)
     return { camera, C, follow, driver, detectedHead: this.driver.detectedHead }
   }
 }

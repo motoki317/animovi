@@ -1,5 +1,8 @@
+import type { BodyVolumes } from './body-volumes'
+import { ArmTracker } from './arm-tracker'
+import { armLengths, type RestPose } from './rest-metrics'
 import { Euler } from 'three/src/math/Euler.js'
-import { clamp } from 'three/src/math/MathUtils.js'
+import { clamp, degToRad } from 'three/src/math/MathUtils.js'
 import { Quaternion } from 'three/src/math/Quaternion.js'
 import { Vector3 } from 'three/src/math/Vector3.js'
 import { lerpScalar, responseTime, slerpRotation, timeAlpha } from '../math/exponential-smoother'
@@ -15,7 +18,7 @@ const fast = responseTime(0.9)
 const xAxis = new Vector3(1, 0, 0)
 const sides = ['left', 'right'] as const
 
-// A hand drops out of a few detections while still in view, so only a longer absence rests its arm.
+// Brief pose dropouts should not bring a raised arm down.
 const holdMs = 500
 // Exponential decay never reaches 0, so snap to 0 below this weight to stop counting a released target as tracked.
 const releasedWeight = 1e-3
@@ -42,11 +45,6 @@ class HeldTargets<T> extends Map<string, Held<T>> {
       weight: previous?.weight ?? 0,
       active: true,
     })
-  }
-
-  release(key: string, time: number) {
-    const c = this.get(key)
-    if (c && time - c.time > holdMs) c.active = false
   }
 
   advance(alpha: number, enabled: (key: string) => boolean) {
@@ -104,10 +102,38 @@ class FaceTargets {
 const rotation = (x: number, y: number, z: number) =>
   new Quaternion().setFromEuler(new Euler(x, y, z, 'ZYX'))
 
+const bend = (side: typeof sides[number], flex: number) => rotation(0, side === 'left' ? -flex : flex, 0)
+
+function rollForearmAndLimitWrist(side: typeof sides[number], relative: Quaternion, forearm: Quaternion) {
+  // The roll precedes the wrist in the bone chain, so factor it out on the left.
+  const twist = new Quaternion(relative.x, 0, 0, relative.w).normalize()
+  forearm.multiply(twist)
+  const swing = twist.invert().multiply(relative)
+  const magnitude = Math.hypot(swing.y, swing.z)
+  if (!magnitude) return rest
+  const sign = side === 'left' ? -1 : 1
+  // 38 CFR §4.71, Plate I: flexion 80°, extension 70°, radial deviation 20°, ulnar deviation 45°.
+  const deviation = degToRad(sign * swing.y > 0 ? 20 : 45)
+  const flexion = degToRad(sign * swing.z > 0 ? 70 : 80)
+  const limit = magnitude / Math.hypot(swing.y / deviation, swing.z / flexion)
+  return swing.angleTo(rest) > limit ? rest.clone().rotateTowards(swing, limit) : swing
+}
+
 const ARMS_DOWN_ROLL = Math.PI / 2.5
 const armsDown = {
   left: rotation(0, 0, ARMS_DOWN_ROLL),
   right: rotation(0, 0, -ARMS_DOWN_ROLL),
+}
+
+function spineRotation(torso: Quaternion, orbit: Quaternion) {
+  const axis = xAxis.clone().applyQuaternion(torso).applyQuaternion(orbit)
+  const yaw = clamp(
+    Math.atan2(-axis.z, axis.x) * SPINE_YAW_GAIN,
+    -SPINE_YAW_CLAMP,
+    SPINE_YAW_CLAMP,
+  )
+  const lean = Math.atan2(axis.y, Math.hypot(axis.x, axis.z))
+  return new Quaternion(...headingLeanToQuat(yaw, lean))
 }
 
 export interface DriverSettings {
@@ -129,8 +155,14 @@ export class AvatarDriverCore {
   private rotations = new HeldTargets(slerpRotation)
   private values = new HeldTargets(lerpScalar)
 
+  private arms: Record<typeof sides[number], ArmTracker>
+
   /** Present bone names define the slot order for the lifetime of the rig. */
-  constructor(bones: readonly string[], bindings: Bindings) {
+  constructor(bones: readonly string[], bindings: Bindings, pose?: RestPose, private volumes?: BodyVolumes) {
+    this.arms = {
+      left: new ArmTracker('left', armLengths(pose, 'left')),
+      right: new ArmTracker('right', armLengths(pose, 'right')),
+    }
     this.slots = new Map(bones.map((name, i) => [name, i]))
     this.raw = new Array(bones.length)
     this.filtered = new Array(bones.length)
@@ -140,6 +172,7 @@ export class AvatarDriverCore {
   observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
     const timestamp = this.webcam?.timestamp ?? -Infinity
     if (!newEpoch && (frame.timestamp < timestamp || (frame.timestamp === timestamp && seq <= this.seq))) return
+    if (newEpoch) for (const side of sides) this.arms[side].reset()
     this.webcam = frame
     this.pending = frame
     this.seq = seq
@@ -149,24 +182,48 @@ export class AvatarDriverCore {
     return (this.phone?.targets ?? this.webcamFace).detectedHead
   }
 
-  private sample(f: TrackingFrame, parts: DriverSettings['parts']) {
+  private heldWrist(side: typeof sides[number]) {
+    const hand = this.rotations.get(`${side}Hand`)
+    const upper = this.rotations.get(`${side}UpperArm`)
+    const flex = this.values.get(`${side}LowerArm`)
+    if (hand?.active && upper?.active && flex?.active)
+      return upper.raw.clone().multiply(bend(side, flex.raw)).multiply(hand.raw)
+  }
+
+  private sample(
+    f: TrackingFrame, parts: DriverSettings['parts'], orbit: Quaternion,
+    face: FaceTargets, correction?: Quaternion, camera?: Vector3,
+  ) {
     const { timestamp: t, body } = f
     if (parts.torso && body?.torso) this.rotations.sample('spine', new Quaternion(...body.torso), t)
+    const torso = this.rotations.get('spine')
+    const inverse = orbit.clone().invert()
+    const spine = torso?.active && parts.torso ? inverse.clone().multiply(spineRotation(torso.raw, orbit)) : inverse
+    const head = face.rotations.get('head')
+    const eye = camera && this.volumes?.fromSpine(camera).applyQuaternion(inverse)
+    const headRotation = head?.active && parts.face ? (correction ? correction.clone().multiply(head.raw) : head.raw) : inverse
     for (const side of sides) {
-      const arm = parts.arms && body?.[`${side}Arm`],
-        hand = parts.hands ? f[`${side}Hand`] : null
+      const measurement = parts.arms && body?.[`${side}Arm`]
+      const hand = f[`${side}Hand`]
+      const wrist = hand?.wrist ? new Quaternion(...hand.wrist) : undefined
+      const upper = `${side}UpperArm`, lower = `${side}LowerArm`
+      const arm = measurement && this.arms[side].sample(measurement, t, holdMs,
+        this.volumes?.[side](spine, headRotation, wrist ?? this.heldWrist(side), eye))
       if (arm) {
-        this.rotations.sample(`${side}UpperArm`, new Quaternion(...arm.upper), t)
-        this.values.sample(`${side}LowerArm`, arm.elbowFlex, t)
-      } else if (body) {
-        // A body seen without an arm usually means its hand left the frame, so the arm rests at the side.
+        const rotation = new Quaternion(...arm.upper)
+        this.rotations.sample(upper, rotation, t)
+        this.values.sample(lower, arm.elbowFlex, t)
+        if (wrist) {
+          // Hold the bend relative to the forearm so a missed hand moves with the arm.
+          const parent = this.slots.has(upper) ? rotation.clone() : new Quaternion()
+          if (this.slots.has(lower)) parent.multiply(bend(side, arm.elbowFlex))
+          this.rotations.sample(`${side}Hand`, parent.invert().multiply(wrist), t)
+        }
+      } else if (body && t - (this.rotations.get(upper)?.time ?? -Infinity) > holdMs) {
         for (const targets of [this.rotations, this.values])
-          for (const key of targets.keys()) if (key.startsWith(side)) targets.release(key, t)
+          for (const [key, target] of targets) if (key.startsWith(side)) target.active = false
       }
-      if (hand?.wrist) this.rotations.sample(`${side}Hand`, new Quaternion(...hand.wrist), t)
-      // A held world-space wrist would twist against a forearm that keeps tracking.
-      else if (hand) this.rotations.release(`${side}Hand`, t)
-      if (hand)
+      if (parts.hands && hand)
         for (const [finger, { curl, spread }] of Object.entries(hand.fingers)) {
           this.values.sample(side + finger + 'Curl', curl, t)
           this.values.sample(side + finger + 'Spread', spread, t)
@@ -175,7 +232,7 @@ export class AvatarDriverCore {
   }
 
   /** Consume both rotation arrays before the next draw; undefined slots receive no write. */
-  update(now: number, dt: number, settings: DriverSettings, cameraOrbit = rest, phone?: FaceSample) {
+  update(now: number, dt: number, settings: DriverSettings, cameraOrbit = rest, phone?: FaceSample, camera?: Vector3) {
     const selected = selectFace(now, this.webcam, phone)
     if (phone && selected === phone) {
       if (this.phone?.sample !== phone) {
@@ -184,22 +241,22 @@ export class AvatarDriverCore {
         this.phone = { sample: phone, targets }
       }
     } else this.phone = undefined
-    if (this.pending) {
-      this.webcamFace.sample(this.pending, settings.parts.face, false)
-      this.sample(this.pending, settings.parts)
-      this.pending = undefined
-    }
     const headCorrection = settings.headFront && !settings.headFront.equals(rest)
       ? settings.headFront.clone().invert()
       : undefined
+    const face = this.phone?.targets ?? this.webcamFace
+    if (this.pending) {
+      this.webcamFace.sample(this.pending, settings.parts.face, false)
+      this.sample(this.pending, settings.parts, cameraOrbit, face, headCorrection, camera)
+      this.pending = undefined
+    }
     const alpha = timeAlpha(dt, responseTime(clamp(1 - settings.smoothing, 0.1, 1)))
     const faceAlpha = timeAlpha(dt, fast)
-    const enabled = (key: string) => settings.parts[key === 'spine' ? 'torso' : key.endsWith('Arm') ? 'arms' : 'hands']
+    const enabled = (key: string) => settings.parts[key === 'spine' ? 'torso' : key.endsWith('Arm') || key.endsWith('Hand') ? 'arms' : 'hands']
     this.rotations.advance(alpha, enabled)
     this.values.advance(alpha, enabled)
     this.webcamFace.advance(now, alpha, faceAlpha, settings.parts.face)
     this.phone?.targets.advance(now, alpha, faceAlpha, settings.parts.face)
-    const face = this.phone?.targets ?? this.webcamFace
     this.retarget(cameraOrbit, 'raw', face, headCorrection)
     this.retarget(cameraOrbit, 'filtered', face, headCorrection)
     const input = face.expressionInput()
@@ -222,36 +279,33 @@ export class AvatarDriverCore {
       this[mode][slot] = local
       return local
     }
-    const world = (key: string, parent: Quaternion, fallback: Quaternion, maxWeight = 1) => {
+    const world = (key: string, parent: Quaternion, fallback: Quaternion) => {
       const c = target(key === 'head' ? face.rotations : this.rotations, key)
-      const weight = Math.min(c?.weight ?? 0, maxWeight)
+      const weight = c?.weight ?? 0
       const value = c && key === 'head' && headCorrection ? headCorrection.clone().multiply(c.value) : c?.value
       const desired = value ? orbit.clone().multiply(value).slerp(fallback, 1 - weight) : fallback
-      const local = write(key, parent.clone().invert().multiply(desired))
-      return { rotation: parent.clone().multiply(local), weight }
+      write(key, parent.clone().invert().multiply(desired))
     }
     const torso = target(this.rotations, 'spine')
     let spine = rest
     if (torso) {
-      const axis = xAxis.clone().applyQuaternion(torso.value).applyQuaternion(orbit)
-      const yaw = clamp(
-        Math.atan2(-axis.z, axis.x) * SPINE_YAW_GAIN,
-        -SPINE_YAW_CLAMP,
-        SPINE_YAW_CLAMP,
-      )
-      const lean = Math.atan2(axis.y, Math.hypot(axis.x, axis.z))
-      const target = new Quaternion(...headingLeanToQuat(yaw, lean))
+      const target = spineRotation(torso.value, orbit)
       spine = write('spine', target.slerp(rest, 1 - torso.weight))
     }
     world('head', spine, rest)
     for (const side of sides) {
       const sign = side === 'left' ? 1 : -1
-      const upper = world(`${side}UpperArm`, spine, armsDown[side])
+      world(`${side}UpperArm`, spine, armsDown[side])
       const elbow = `${side}LowerArm` as const
       const flex = scalar(elbow)
-      const lower = flex === undefined ? rest : write(elbow, rotation(0, -sign * flex, 0))
-      const forearm = upper.rotation.multiply(lower)
-      world(`${side}Hand`, forearm, forearm, upper.weight)
+      const wrist = target(this.rotations, `${side}Hand`)
+      let hand = wrist ? rest.clone().slerp(wrist.value, wrist.weight) : rest
+      if (flex !== undefined) {
+        const forearm = bend(side, flex)
+        if (wrist && this.slots.has(elbow)) hand = rollForearmAndLimitWrist(side, hand, forearm)
+        write(elbow, forearm)
+      }
+      write(`${side}Hand`, hand)
       for (const [finger, bone] of [
         ['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Little'],
       ] as const) {

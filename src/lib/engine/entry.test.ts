@@ -202,7 +202,7 @@ it('selects the phone on draw without refreshing webcam arms or hands', () => {
   const finger = { curl: 1, spread: 0 }
   const webcam: TrackingFrame = {
     timestamp: 0, source: { width: 640, height: 480 }, view: null, placement: null, rightHand: null,
-    body: { leftArm: { upper: [0, 0, 0, 1], elbowFlex: 1, visibility: 1 }, torso: null, rightArm: null },
+    body: { leftArm: { elbow: { x: -0.8, y: 0, z: 0 }, hand: { x: -0.8, y: 0.75, z: 0 }, width: 1, visibility: 1 }, torso: null, rightArm: null },
     leftHand: { wrist: null, fingers: { index: finger, thumb: finger, middle: finger, ring: finger, pinky: finger } },
     face: { rotation: [0, 0, 0, 1], gaze: { x: 0, y: 0 }, blendshapes: { jawOpen: 0.8 } },
   }
@@ -216,7 +216,7 @@ it('selects the phone on draw without refreshing webcam arms or hands', () => {
   const fresh = Entry.draw(600, 1)
   expect(fresh[offsets.blendshapes.jawOpen]).toBeCloseTo(0.2)
   expect(fresh[offsets.gaze + 1]).toBeCloseTo(-Math.PI / 6)
-  expect(fresh[offsets.bones.leftLowerArm + 1]).toBeCloseTo(Math.sin(-1 / 2))
+  expect(fresh[offsets.bones.leftLowerArm + 1]).toBeCloseTo(Math.sin(-Math.PI / 4))
   expect(fresh[offsets.bones.leftIndexProximal + 2]).toBeCloseTo(Math.sin(Math.PI / 4))
   const fallback = Entry.draw(601, 1)
   expect(fallback[offsets.blendshapes.jawOpen]).toBeCloseTo(0.8)
