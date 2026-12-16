@@ -32,7 +32,7 @@ VRM 0.xまたは1.xのアバターを含む`.vrm`か`.glb`ファイルを選び�
 
 ### Hand Tracking
 
-標準でオフです。指と手首の動きを追います。手首の回転には**Pose Tracking**も必要です。
+標準でオンです。指と手首の動きを追います。手首の回転には**Pose Tracking**も必要です。
 
 ### Tracking FPS
 
