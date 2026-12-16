@@ -3,6 +3,7 @@
 - Write a failing test before you change behavior.
 - Before you report a change as done, run `npm test`, `npm run typecheck`, and `npm run build`. If the change touches `src/app`, `src/components`, or `src/hooks`, also run `npm run test:e2e`.
 - Before `npm run test:e2e`, stop every `next dev` that runs from this checkout. Playwright starts its own dev server on port 3000, and Next.js 16 refuses a second dev server in one directory. The refusal message names the PID to stop. If port 3000 serves another checkout, stop that server too, because Playwright reuses any server on port 3000.
+- Never put camera footage in a PR, commit, issue, or comment: no videos and no frames from recorded clips, not even blurred or mosaiced. Show avatar renders and numbers instead.
 - Before you check the app in a browser, read [docs/development/browser-testing.md](docs/development/browser-testing.md).
 - Put the reason for a specific constant or workaround in a one- or two-line comment above that code. [docs/development/architecture.md](docs/development/architecture.md) holds only why the code is shaped the way it is.
 - Keep dependencies current. When you start a change, run `npm outdated` and upgrade every package you can to its latest version. Put each major upgrade in its own commit, after you read its release notes. Keep the Docker base image on the newest Node.js LTS line, and `@types/node` on the same major. Record each version you hold back, and why, in [docs/development/architecture.md](docs/development/architecture.md).
