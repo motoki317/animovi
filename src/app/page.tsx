@@ -8,9 +8,7 @@ import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
 import { AvatarScene, type AvatarSceneHandle } from '../components/avatar-scene'
 import { SettingsPanel } from '../components/settings-panel'
 import { BackgroundSettings, type BackgroundConfig } from '../components/background-settings'
-import { TrackingDebugOverlay } from '../components/tracking-debug-overlay'
-import { TrackingStickfigureOverlay } from '../components/tracking-stickfigure-overlay'
-import { PerformanceOverlay, type RendererInfo } from '../components/performance-overlay'
+import { DebugView } from '../components/debug-view'
 import { useVRMLoader } from '../hooks/use-vrm-loader'
 import { useVRMTracking } from '../hooks/use-vrm-tracking'
 import { SettingsSlider } from '../components/settings-slider'
@@ -43,10 +41,6 @@ function HomePageContent() {
   const { stream, error: cameraError } = useCamera()
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
   const setDebugEnabled = useTrackingStore((s) => s.setDebugEnabled)
-  const stickFigureEnabled = useTrackingStore((s) => s.stickFigureEnabled)
-  const setStickFigureEnabled = useTrackingStore((s) => s.setStickFigureEnabled)
-  const [perfVisible, setPerfVisible] = useState(false)
-  const [rendererInfo, setRendererInfo] = useState<RendererInfo | null>(null)
   const followReadout = useRef<HTMLOutputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -97,24 +91,15 @@ function HomePageContent() {
       if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return
       if (target instanceof HTMLElement && target.isContentEditable) return
 
-      if (e.key === 'h' || e.key === 'H') {
-        settings.togglePanel()
-      }
-      if (e.key === 'r' || e.key === 'R') follower.recenter()
-      if (e.key === 'd' || e.key === 'D') {
-        setDebugEnabled(!debugEnabled)
-      }
-      if (e.key === 'p' || e.key === 'P') {
-        setPerfVisible((prev) => !prev)
-      }
-      if (e.key === 's' || e.key === 'S') {
-        setStickFigureEnabled(!stickFigureEnabled)
-      }
+      const key = e.key.toLowerCase()
+      if (key === 'p') settings.togglePanel()
+      if (key === 'd') setDebugEnabled(!debugEnabled)
+      if (key === 'r') follower.recenter()
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [follower, settings, debugEnabled, setDebugEnabled, stickFigureEnabled, setStickFigureEnabled])
+  }, [follower, settings, debugEnabled, setDebugEnabled])
 
   const refreshStoredVRMs = useCallback(() => {
     listVRMs()
@@ -248,7 +233,7 @@ function HomePageContent() {
           backgroundImageUrl={settings.backgroundImageUrl}
           onCameraReady={setCameraReady}
           drawingFps={settings.drawingFps}
-          onRendererInfo={setRendererInfo}
+          measureGpu={debugEnabled}
         />
       </div>
 
@@ -348,48 +333,14 @@ function HomePageContent() {
               />
             </div>
 
-            <div style={{ padding: '0 1rem 1rem', borderTop: '1px solid #444' }}>
-              <h4 style={{ marginTop: '1rem', marginBottom: '0.5rem' }}>Debug Overlays</h4>
-              <label style={{ display: 'block', marginBottom: '0.25rem' }}>
-                <input
-                  type="checkbox"
-                  checked={debugEnabled}
-                  onChange={(e) => setDebugEnabled(e.target.checked)}
-                />
-                {' '}Tracking debug (D)
-              </label>
-              <label style={{ display: 'block', marginBottom: '0.25rem' }}>
-                <input
-                  type="checkbox"
-                  checked={perfVisible}
-                  onChange={(e) => setPerfVisible(e.target.checked)}
-                />
-                {' '}Performance (P)
-              </label>
-              <label style={{ display: 'block' }}>
-                <input
-                  type="checkbox"
-                  checked={stickFigureEnabled}
-                  onChange={(e) => setStickFigureEnabled(e.target.checked)}
-                />
-                {' '}Stick figure (S)
-              </label>
-            </div>
-
-            <div style={{ padding: '1rem', borderTop: '1px solid #444' }}>
-              <button
-                onClick={() => settings.setPanelVisible(false)}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Hide Panel (H)
+            <div style={{ padding: '1rem', borderTop: '1px solid #444', display: 'flex', gap: '0.5rem' }}>
+              <button onClick={() => settings.setPanelVisible(false)} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>
+                Hide panel (P)
               </button>
-              <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.5rem', textAlign: 'center' }}>
-                Shortcuts: H panel · D debug · P perf · S stick · R recenter
-              </p>
+              <button aria-pressed={debugEnabled} onClick={() => setDebugEnabled(!debugEnabled)}
+                style={{ flex: 1, padding: '0.5rem', cursor: 'pointer', background: debugEnabled ? '#93c5fd' : undefined }}>
+                Debug (D)
+              </button>
             </div>
           </aside>
         )}
@@ -411,11 +362,7 @@ function HomePageContent() {
         />
       )}
 
-      <PerformanceOverlay visible={perfVisible} rendererInfo={rendererInfo} />
-
-      <TrackingDebugOverlay followReadout={followReadout} />
-
-      <TrackingStickfigureOverlay vrm={vrm} />
+      {debugEnabled && <DebugView vrm={vrm} followReadout={followReadout} />}
 
       {(captureError || isInitializing || isWaitingForVideo || trackingError) && (
         <div

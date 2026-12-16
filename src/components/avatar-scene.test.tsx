@@ -22,6 +22,15 @@ const sceneInstances: {
   remove: ReturnType<typeof vi.fn>
 }[] = []
 const timerInstances: { update: ReturnType<typeof vi.fn>; getDelta: ReturnType<typeof vi.fn> }[] = []
+const fakeGl = vi.hoisted(() => ({
+  beginQuery: vi.fn(),
+  endQuery: vi.fn(),
+  createQuery: () => ({}),
+  deleteQuery: () => {},
+  getExtension: vi.fn((name: string) => name === 'EXT_disjoint_timer_query_webgl2' ? { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 } : null),
+  getParameter: () => false,
+  getQueryParameter: () => false,
+}))
 
 vi.mock('three', async (importOriginal) => {
   class MockScene {
@@ -47,6 +56,7 @@ vi.mock('three', async (importOriginal) => {
     render = vi.fn()
     dispose = vi.fn()
     forceContextLoss = vi.fn()
+    getContext = () => fakeGl
 
     constructor() {
       rendererInstances.push(this)
@@ -252,6 +262,36 @@ describe('AvatarScene', () => {
     expect(canvases).toHaveLength(1)
     const owner = rendererInstances.find((r) => r.domElement === canvases[0])
     expect(owner?.dispose).not.toHaveBeenCalled()
+  })
+
+  it('times drawing on the GPU only while asked to', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const { rerender } = render(<AvatarScene />)
+    frames.shift()!(100)
+    expect(fakeGl.beginQuery).not.toHaveBeenCalled()
+
+    rerender(<AvatarScene measureGpu />)
+    frames.shift()!(200)
+    expect(fakeGl.beginQuery).toHaveBeenCalledOnce()
+    expect(fakeGl.endQuery).toHaveBeenCalledOnce()
+  })
+
+  it('measures the GPU on the restored context after a context loss', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    render(<AvatarScene measureGpu />)
+    frames.shift()!(100)
+    const canvas = rendererInstances[0].domElement
+    act(() => { canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })) })
+    frames.shift()!(200)
+    expect(fakeGl.getExtension).toHaveBeenCalledOnce()
+
+    act(() => { canvas.dispatchEvent(new Event('webglcontextrestored')) })
+    frames.shift()!(300)
+    expect(fakeGl.getExtension).toHaveBeenCalledTimes(2)
   })
 
   it('allocates and resizes multisampled AO buffers only while enabled', () => {

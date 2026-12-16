@@ -79,22 +79,9 @@ describe('PipelineProfiler', () => {
     expect(timings.stage.maxMs).toBe(20)
   })
 
-  it('should compute total pipeline time', () => {
-    profiler.begin('a')
-    mockNow += 5
-    profiler.end('a')
-
-    profiler.begin('b')
-    mockNow += 3
-    profiler.end('b')
-
-    expect(profiler.getTotalMs()).toBe(8)
-  })
-
   it('should return empty timings when no data', () => {
     const timings = profiler.getTimings()
     expect(Object.keys(timings)).toHaveLength(0)
-    expect(profiler.getTotalMs()).toBe(0)
   })
 
   it('should handle end without begin gracefully', () => {

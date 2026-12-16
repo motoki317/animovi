@@ -11,11 +11,6 @@ export interface DebugData {
   blendshapes?: Record<string, number>
   rawLandmarks?: RawLandmarks
   appliedRotations?: AppliedRotations
-  performance: {
-    fps: number
-    frameTimeMs: number
-  }
-  lastUpdateTime: number
 }
 
 interface TrackingState {
@@ -24,10 +19,8 @@ interface TrackingState {
   error: Error | null
   debugData: DebugData | null
   debugEnabled: boolean
-  stickFigureEnabled: boolean
   setDebugData: (data: DebugData) => void
   setDebugEnabled: (enabled: boolean) => void
-  setStickFigureEnabled: (enabled: boolean) => void
 }
 
 export const useTrackingStore = create<TrackingState>((set) => ({
@@ -36,8 +29,6 @@ export const useTrackingStore = create<TrackingState>((set) => ({
   error: null,
   debugData: null,
   debugEnabled: false,
-  stickFigureEnabled: false,
   setDebugData: (debugData) => set({ debugData }),
   setDebugEnabled: (debugEnabled) => set({ debugEnabled }),
-  setStickFigureEnabled: (stickFigureEnabled) => set({ stickFigureEnabled }),
 }))

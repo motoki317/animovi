@@ -23,6 +23,8 @@ import { createSkeletonRenderer } from '../lib/debug/skeleton-renderer'
 
 const PANE_WIDTH = 200
 const PANE_HEIGHT = 200
+const PANE_GAP = 4
+export const STICK_FIGURE_WIDTH = PANE_WIDTH * 2 + PANE_GAP
 /**
  * Skeleton units are shoulder widths, and outstretched arms span about 3 units.
  * The pane camera (35° FOV, about 3 units away) shows about 1.9 units vertically.
@@ -30,26 +32,8 @@ const PANE_HEIGHT = 200
  */
 const SKELETON_SCALE = 0.5
 
-export interface TrackingStickfigureOverlayProps {
-  /** The right pane reads the applied bone rotations from this VRM. */
-  vrm: VRM | null
-}
-
-export function TrackingStickfigureOverlay({ vrm }: TrackingStickfigureOverlayProps) {
-  const enabled = useTrackingStore((s) => s.stickFigureEnabled)
-  const setEnabled = useTrackingStore((s) => s.setStickFigureEnabled)
-
-  if (!enabled) return null
-
-  return <StickfigureOverlayInner vrm={vrm} onClose={() => setEnabled(false)} />
-}
-
-interface InnerProps {
-  vrm: VRM | null
-  onClose: () => void
-}
-
-function StickfigureOverlayInner({ vrm, onClose }: InnerProps) {
+/** Mount only while visible: each pane holds a WebGL context and draws on every frame. */
+export function StickFigure({ vrm }: { vrm: VRM | null }) {
   const rawPaneRef = useRef<HTMLDivElement>(null)
   const appliedPaneRef = useRef<HTMLDivElement>(null)
   // The frame loop starts once, so it reads the current VRM through a ref.
@@ -85,52 +69,16 @@ function StickfigureOverlayInner({ vrm, onClose }: InnerProps) {
 
   // The frame loop reads the store directly. This subscription re-renders the table.
   const debugData = useTrackingStore((s) => s.debugData)
-  const hasRawPose = !!(debugData?.rawLandmarks?.pose && debugData.rawLandmarks.pose.length > 0)
+  const hasRawPose = !!debugData?.rawLandmarks?.pose?.length
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 10,
-        left: 10,
-        zIndex: 9998, // below the text debug overlay (9999)
-        background: 'rgba(0, 0, 0, 0.85)',
-        color: '#fff',
-        fontFamily: 'ui-monospace, monospace',
-        fontSize: '11px',
-        padding: '10px',
-        borderRadius: '8px',
-        border: '1px solid rgba(255,255,255,0.15)',
-        backdropFilter: 'blur(6px)',
-        pointerEvents: 'auto',
-        userSelect: 'none',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <strong>Stick Figure Debug</strong>
-        <button
-          onClick={onClose}
-          style={{
-            background: 'none',
-            border: '1px solid rgba(255,255,255,0.3)',
-            color: '#fff',
-            borderRadius: '3px',
-            cursor: 'pointer',
-            padding: '2px 8px',
-            fontSize: '10px',
-          }}
-          aria-label="Close stick figure debug"
-        >
-          Close (S)
-        </button>
-      </div>
-
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '6px' }}>
+    <div>
+      <div style={{ display: 'flex', gap: PANE_GAP, marginBottom: '4px' }}>
         <PaneLabel label="MediaPipe (raw)" color="#4ade80" width={PANE_WIDTH} />
         <PaneLabel label="VRM (applied)" color="#f59e0b" width={PANE_WIDTH} />
       </div>
 
-      <div style={{ display: 'flex', gap: '4px' }}>
+      <div style={{ display: 'flex', gap: PANE_GAP }}>
         <div style={{ position: 'relative' }}>
           <div
             ref={rawPaneRef}
@@ -151,14 +99,12 @@ function StickfigureOverlayInner({ vrm, onClose }: InnerProps) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: '#666',
-                fontSize: '10px',
                 pointerEvents: 'none',
                 textAlign: 'center',
                 padding: '0 12px',
               }}
             >
-              Waiting for raw pose landmarks…<br />
-              <span style={{ color: '#444' }}>(toggle Pose Tracking on, stand in frame)</span>
+              No pose detected
             </div>
           )}
         </div>
@@ -175,20 +121,13 @@ function StickfigureOverlayInner({ vrm, onClose }: InnerProps) {
       </div>
 
       <RotationDiffTable applied={debugData?.appliedRotations} />
-
-      <div style={{ marginTop: '6px', fontSize: '10px', color: '#888' }}>
-        Drag to rotate · scroll to zoom · right-drag to pan
-      </div>
-      <div style={{ marginTop: '2px', fontSize: '10px', color: '#888' }}>
-        Shortcuts: H panel · D debug · P perf · S stick
-      </div>
     </div>
   )
 }
 
 function PaneLabel({ label, color, width }: { label: string; color: string; width: number }) {
   return (
-    <div style={{ width, textAlign: 'center', color, fontSize: '10px' }}>
+    <div style={{ width, textAlign: 'center', color }}>
       ● {label}
     </div>
   )
@@ -208,13 +147,7 @@ function RotationDiffTable({
 }: {
   applied: import('../lib/avatar/avatar-driver').AppliedRotations | undefined
 }) {
-  if (!applied) {
-    return (
-      <div style={{ marginTop: '6px', color: '#888', fontSize: '10px' }}>
-        Waiting for tracking data…
-      </div>
-    )
-  }
+  if (!applied) return null
   const rad = (n: number) => `${(n * 180 / Math.PI).toFixed(0)}°`
   const cellStyle: React.CSSProperties = {
     padding: '0 4px',
@@ -224,7 +157,7 @@ function RotationDiffTable({
   }
   const headerStyle: React.CSSProperties = { ...cellStyle, color: '#888', fontWeight: 'normal' }
   return (
-    <table style={{ marginTop: '6px', borderCollapse: 'collapse', fontSize: '10px' }}>
+    <table style={{ marginTop: '6px', borderCollapse: 'collapse' }}>
       <thead>
         <tr>
           <th style={{ textAlign: 'left', paddingRight: '6px', color: '#888', fontWeight: 'normal' }}>Joint</th>

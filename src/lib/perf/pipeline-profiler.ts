@@ -72,19 +72,8 @@ export class PipelineProfiler {
     return result
   }
 
-  /** Sum of the last sample of every stage. */
-  getTotalMs(): number {
-    let total = 0
-    for (const data of this.stages.values()) {
-      if (data.samples.length > 0) {
-        total += data.samples[data.samples.length - 1]
-      }
-    }
-    return total
-  }
-
-  markFrame(): void {
-    const now = performance.now()
+  /** Pass the requestAnimationFrame timestamp where there is one: it falls on vsync, so it does not jitter. */
+  markFrame(now = performance.now()): void {
     if (this.lastFrameTime !== null) {
       this.frameTimes.push(now - this.lastFrameTime)
       if (this.frameTimes.length > this.windowSize) {
@@ -99,5 +88,10 @@ export class PipelineProfiler {
     if (this.frameTimes.length === 0) return 0
     const avg = this.frameTimes.reduce((s, v) => s + v, 0) / this.frameTimes.length
     return avg > 0 ? 1000 / avg : 0
+  }
+
+  /** Returns null until markFrame() has run twice. */
+  getShortestFrameMs(): number | null {
+    return this.frameTimes.length ? Math.min(...this.frameTimes) : null
   }
 }
