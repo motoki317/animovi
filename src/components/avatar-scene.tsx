@@ -13,8 +13,8 @@ import { useSettingsStore } from '../stores/settings-store'
 import { VRMUtils } from '@pixiv/three-vrm'
 import type { VRM } from '@pixiv/three-vrm'
 import type { BackgroundType } from './background-settings'
-import { renderProfiler } from '../lib/perf/profiler-instances'
-import type { RendererInfo } from './performance-overlay'
+import { gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
+import { createGpuTimer, type GpuTimer } from '../lib/perf/gpu-timer'
 import { captureThumbnail } from '../lib/vrm/vrm-thumbnail'
 
 export interface AvatarSceneHandle {
@@ -34,7 +34,8 @@ interface AvatarSceneProps {
   backgroundImageUrl?: string
   onCameraReady?: (ready: boolean) => void
   drawingFps?: number | null
-  onRendererInfo?: (info: RendererInfo) => void
+  /** Times the render stage on the GPU, which costs a query per frame. */
+  measureGpu?: boolean
   ref?: Ref<AvatarSceneHandle>
 }
 
@@ -47,7 +48,7 @@ export function AvatarScene({
   backgroundImageUrl,
   onCameraReady,
   drawingFps = null,
-  onRendererInfo,
+  measureGpu = false,
   ref,
 }: AvatarSceneProps) {
   const [contextLost, setContextLost] = useState(false)
@@ -66,8 +67,8 @@ export function AvatarScene({
   followRef.current = onFollow
   const drawingFpsRef = useRef(drawingFps)
   drawingFpsRef.current = drawingFps
-  const onRendererInfoRef = useRef(onRendererInfo)
-  onRendererInfoRef.current = onRendererInfo
+  const measureGpuRef = useRef(measureGpu)
+  measureGpuRef.current = measureGpu
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -90,6 +91,7 @@ export function AvatarScene({
     rendererRef.current = renderer
 
     const canvas = renderer.domElement
+    let gpuTimer: GpuTimer | null | undefined
     const handleContextLost = (event: Event) => {
       // Without preventDefault(), the browser never restores the context.
       event.preventDefault()
@@ -97,6 +99,8 @@ export function AvatarScene({
       console.warn('[AvatarScene] WebGL context lost')
     }
     const handleContextRestored = () => {
+      // Queries die with the old context, so the next measured frame creates a new timer.
+      gpuTimer = undefined
       setContextLost(false)
       console.info('[AvatarScene] WebGL context restored')
     }
@@ -154,7 +158,7 @@ export function AvatarScene({
     let occlusion: ReturnType<typeof createAmbientOcclusion> | undefined
     const timer = new THREE.Timer()
     let lastFrameTime = 0
-    let rendererInfoCounter = 0
+    const recordGpu = (ms: number) => gpuProfiler.record('render', ms)
     const onCamera: OnCamera = (pose, follow) => {
       rig.applyPose(pose)
       followRef.current?.(follow, rig.camera.position)
@@ -175,7 +179,7 @@ export function AvatarScene({
         lastFrameTime = timestamp - (elapsed % frameInterval)
       }
 
-      renderProfiler.markFrame()
+      renderProfiler.markFrame(timestamp)
 
       timer.update(timestamp)
       const deltaTime = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1)
@@ -195,6 +199,10 @@ export function AvatarScene({
       renderProfiler.end('vrm_update')
 
       renderProfiler.begin('render')
+      if (measureGpuRef.current) {
+        if (gpuTimer === undefined) gpuTimer = createGpuTimer(renderer.getContext() as WebGL2RenderingContext)
+        gpuTimer?.begin()
+      }
       const { ao } = useSettingsStore.getState()
       if (ao > 0) {
         occlusion ??= createAmbientOcclusion(renderer, scene, camera)
@@ -204,16 +212,9 @@ export function AvatarScene({
         occlusion = undefined
         renderer.render(scene, camera)
       }
+      gpuTimer?.end()
       renderProfiler.end('render')
-
-      if (++rendererInfoCounter >= 60) {
-        rendererInfoCounter = 0
-        onRendererInfoRef.current?.({
-          drawCalls: renderer.info.render.calls,
-          triangles: renderer.info.render.triangles,
-          textures: renderer.info.memory.textures,
-        })
-      }
+      gpuTimer?.poll(recordGpu)
     }
     let animationId = requestAnimationFrame(animate)
 
@@ -237,6 +238,7 @@ export function AvatarScene({
       rig.dispose()
       rigRef.current = null
       occlusion?.dispose()
+      gpuTimer?.dispose()
       shadow.dispose()
       renderer.dispose()
       // dispose() keeps the WebGL context until garbage collection, and Chrome

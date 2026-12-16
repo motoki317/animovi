@@ -4,6 +4,8 @@ import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import HomePage from './page'
 import { updateThumbnail } from '../lib/vrm/vrm-storage'
+import { useSettingsStore } from '../stores/settings-store'
+import { useTrackingStore } from '../stores/tracking-store'
 import type { BackgroundConfig } from '../components/background-settings'
 
 const mocks = vi.hoisted(() => ({
@@ -84,12 +86,8 @@ vi.mock('../components/background-settings', () => ({
   },
 }))
 
-vi.mock('../components/tracking-debug-overlay', () => ({
-  TrackingDebugOverlay: () => <div data-testid="tracking-debug-overlay" />,
-}))
-
-vi.mock('../components/performance-overlay', () => ({
-  PerformanceOverlay: () => <div data-testid="performance-overlay" />,
+vi.mock('../components/debug-view', () => ({
+  DebugView: () => <section aria-label="Debug" />,
 }))
 
 vi.mock('../hooks/use-vrm-tracking', () => ({
@@ -123,24 +121,8 @@ vi.mock('../lib/vrm/vrm-storage', () => ({
 vi.mock(import('../stores/settings-store'), async (importOriginal) => {
   const { useSettingsStore } = await importOriginal()
   return { useSettingsStore: Object.assign(
-    () => ({ ...useSettingsStore.getInitialState(), ...mocks.settings }), useSettingsStore,
+    () => ({ ...useSettingsStore(), ...mocks.settings }), useSettingsStore,
   ) }
-})
-
-vi.mock('../stores/tracking-store', () => {
-  const state = {
-    debugData: null,
-    debugEnabled: false,
-    stickFigureEnabled: false,
-    setDebugData: vi.fn(),
-    setDebugEnabled: vi.fn(),
-    setStickFigureEnabled: vi.fn(),
-  }
-  const useTrackingStore = (selector?: (s: typeof state) => unknown) => {
-    return selector ? selector(state) : state
-  }
-  useTrackingStore.getState = () => state
-  return { useTrackingStore }
 })
 
 describe('HomePage', () => {
@@ -154,6 +136,8 @@ describe('HomePage', () => {
     mocks.trackingError = null
     mocks.isWaitingForVideo = false
     mocks.supported = true
+    useSettingsStore.setState(useSettingsStore.getInitialState())
+    useTrackingStore.setState(useTrackingStore.getInitialState())
   })
 
   afterEach(() => {
@@ -230,7 +214,7 @@ describe('HomePage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Camera error: Permission denied')
     expect(screen.getByRole('alert')).toHaveTextContent(/check your browser's camera permissions/i)
     expect(screen.getByRole('alert')).toHaveStyle({ pointerEvents: 'none' })
-    expect(screen.getByRole('button', { name: 'Hide Panel (H)' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Hide panel (P)' })).toBeVisible()
     expect(screen.queryByText('Waiting for camera...')).not.toBeInTheDocument()
   })
 
@@ -257,14 +241,30 @@ describe('HomePage', () => {
     expect(screen.getByText('Tracking error: Video did not become ready within 30000ms')).toBeInTheDocument()
   })
 
+  it('toggles the settings panel with P and the debug view with D', () => {
+    render(<HomePage />)
+    expect(screen.getByTestId('settings-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Debug' })).toBeNull()
+
+    act(() => { fireEvent.keyDown(window, { key: 'p' }) })
+    expect(screen.queryByTestId('settings-panel')).toBeNull()
+    act(() => { fireEvent.keyDown(window, { key: 'd' }) })
+    expect(screen.getByRole('region', { name: 'Debug' })).toBeInTheDocument()
+
+    act(() => { fireEvent.keyDown(window, { key: 'P', shiftKey: true }) })
+    expect(screen.getByTestId('settings-panel')).toBeInTheDocument()
+    act(() => { fireEvent.keyDown(window, { key: 'D', shiftKey: true }) })
+    expect(screen.queryByRole('region', { name: 'Debug' })).toBeNull()
+  })
+
   it('ignores shortcut keys pressed with a modifier', () => {
     render(<HomePage />)
-    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' })
-    perfToggle.focus()
+    const debugToggle = screen.getByRole('button', { name: 'Debug (D)' })
+    debugToggle.focus()
 
     for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) {
-      expect(fireEvent.keyDown(perfToggle, { key: 'p', [modifier]: true })).toBe(true)
-      expect(perfToggle).not.toBeChecked()
+      expect(fireEvent.keyDown(debugToggle, { key: 'd', [modifier]: true })).toBe(true)
+      expect(debugToggle).toHaveAttribute('aria-pressed', 'false')
     }
   })
 
@@ -274,19 +274,16 @@ describe('HomePage', () => {
   ])('keeps shortcuts and native keys available on a focused $role', async ({ role, name, nativeKey }) => {
     await act(async () => { render(<HomePage />) })
     const control = screen.getByRole(role, { name })
-    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' })
+    const debugToggle = screen.getByRole('button', { name: 'Debug (D)' })
 
     control.focus()
     expect(control).toHaveFocus()
     expect(fireEvent.keyDown(control, { key: nativeKey })).toBe(true)
-    expect(perfToggle).not.toBeChecked()
+    expect(debugToggle).toHaveAttribute('aria-pressed', 'false')
 
-    expect(fireEvent.keyDown(control, { key: 'p' })).toBe(true)
-    expect(perfToggle).toBeChecked()
+    act(() => { expect(fireEvent.keyDown(control, { key: 'd' })).toBe(true) })
+    expect(debugToggle).toHaveAttribute('aria-pressed', 'true')
     expect(control).toHaveFocus()
-
-    fireEvent.keyDown(control, { key: 'P', shiftKey: true })
-    expect(perfToggle).not.toBeChecked()
   })
 
   it('leaves shortcut letters to editable fields and select typeahead', async () => {
@@ -305,14 +302,14 @@ describe('HomePage', () => {
     const editor = screen.getByLabelText('Editor')
     const editableChild = screen.getByText('Editable text')
     Object.defineProperty(editableChild, 'isContentEditable', { value: true })
-    const perfToggle = screen.getByRole('checkbox', { name: 'Performance (P)' })
+    const debugToggle = screen.getByRole('button', { name: 'Debug (D)' })
 
     for (const label of ['Text field', 'Number field', 'Notes', 'Preset', 'Editor']) {
       const field = screen.getByLabelText(label)
       field.focus()
       expect(field).toHaveFocus()
-      expect(fireEvent.keyDown(field === editor ? editableChild : field, { key: 'p' })).toBe(true)
-      expect(perfToggle).not.toBeChecked()
+      expect(fireEvent.keyDown(field === editor ? editableChild : field, { key: 'd' })).toBe(true)
+      expect(debugToggle).toHaveAttribute('aria-pressed', 'false')
     }
   })
 

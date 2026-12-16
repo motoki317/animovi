@@ -80,7 +80,6 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     let generation = 0
     let raf: number | undefined
     let lastSubmit = 0
-    let lastResult: number | undefined
     const set = useTrackingStore.setState
     function loop(timestamp: number) {
       raf = requestAnimationFrame(loop)
@@ -88,8 +87,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       const elapsed = timestamp - lastSubmit
       if (elapsed >= interval && isVideoReady(video!)) {
         lastSubmit = timestamp - (elapsed % interval)
-        const { debugEnabled, stickFigureEnabled } = useTrackingStore.getState()
-        controller.submit(video!, timestamp, debugEnabled || stickFigureEnabled)
+        controller.submit(video!, timestamp, useTrackingStore.getState().debugEnabled)
       }
     }
     function stopLoop() {
@@ -175,18 +173,13 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           trackingProfiler.markFrame()
           for (const [stage, timing] of Object.entries(timings))
             trackingProfiler.record(stage, timing.lastMs)
-          const now = performance.now()
-          const elapsed = lastResult === undefined ? 0 : now - lastResult
-          lastResult = now
-          const { debugEnabled, stickFigureEnabled, setDebugData } = useTrackingStore.getState()
-          if (debugEnabled || stickFigureEnabled)
+          const { debugEnabled, setDebugData } = useTrackingStore.getState()
+          if (debugEnabled)
             setDebugData({
               counts,
               rawLandmarks: raw,
               blendshapes: driver.blendshapes,
               appliedRotations: { ...driver.snapshot },
-              performance: { fps: elapsed > 0 ? 1000 / elapsed : 0, frameTimeMs: elapsed },
-              lastUpdateTime: Date.now(),
             })
         },
       },

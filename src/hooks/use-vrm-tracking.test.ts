@@ -580,7 +580,6 @@ describe('useVRMTracking', () => {
     useTrackingStore.getState().setDebugEnabled(true)
     expect((await publish(200)).includeRaw).toBe(true)
     const debug = useTrackingStore.getState().debugData
-    expect(debug?.performance.fps).toBe(10)
     expect(debug?.blendshapes?.jawOpen).toBeCloseTo(development ? 0.9 : 0.45)
   })
 })
