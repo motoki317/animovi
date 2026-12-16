@@ -173,7 +173,7 @@ it.each([400, 800])('approaches each result every %i ms exponentially at any dra
   }
 })
 
-it('rests an arm only after frames that see the body miss its hand for over 500 ms', () => {
+it('rests an arm only after frames that see the body miss its pose arm for over 500 ms', () => {
   const core = new AvatarDriverCore(['leftUpperArm'], bindings)
   const body = { torso: null, leftArm, rightArm: null }
   const draw = (now: number) => core.update(now, 1 / 30, settings).rotations[0]!

@@ -27,8 +27,8 @@ function scene(aspect: number) {
   d.poseWorld[12] = { x: -0.2, y: 0, z: 0.4 }
   d.pose[13] = point(-0.2, 0.3, 0)
   d.pose[15] = point(-0.2, 0.3, -0.1, 0.7)
-  d.pose[14] = point(0.3, 0, 0.4)
-  d.pose[16] = point(0.4, 0, 0.4)
+  d.pose[14] = point(0.23, 0, 0.4)
+  d.pose[16] = point(0.26, 0, 0.4)
   for (const sign of [-1, 1]) {
     const hand = sign < 0 ? d.leftHand : d.rightHand
     hand.push(point(0, 0, 0))
@@ -56,7 +56,7 @@ it.each([16 / 9, 9 / 16])(
     expect(new Quaternion(...body!.torso!).angleTo(torso)).toBeLessThan(1e-6)
     expect(body!.leftArm!.elbow.y).toBeCloseTo(0.1)
     expect(body!.leftArm!.visibility).toBe(0.7)
-    expect(body!.rightArm!.hand.x).toBeCloseTo(0.2)
+    expect(body!.rightArm!.hand.x).toBeCloseTo(0.06)
     expect(body!.rightArm!.width).toBeCloseTo(Math.hypot(0.4, 0.2) * Math.SQRT2)
     for (const [hand, sign] of [
       [leftHand, -1],
@@ -83,7 +83,7 @@ it('loses each channel independently', () => {
   d.rightHand = []
   const solved = solveBodyFrame(observe(d))
   expect(solved.body!.leftArm).not.toBeNull()
-  expect(solved.body!.rightArm).toBeNull()
+  expect(solved.body!.rightArm).not.toBeNull()
   expect(solved.leftHand!.wrist).toBeNull()
   expect(solved.rightHand).toBeNull()
   d.pose = []
@@ -179,40 +179,29 @@ it.each([
   expect(median).toBeLessThan(max)
 })
 
-it('uses the hand wrist at face height and the pose depth sign when the pose wrist falls below the image', () => {
+it('refines wrist position with hand landmarks but keeps the pose depth sign', () => {
   const d = scene(1)
   d.leftHand[0] = { x: 0.6, y: 0.2, z: 0 }
-  d.pose[15] = { x: 0.8, y: 1.2, z: -0.1, visibility: 0.1 }
+  d.pose[15] = { x: 0.8, y: 0.7, z: -0.1, visibility: 1 }
   const arm = solveBodyFrame(observe(d)).body!.leftArm!
   expect(arm.hand.x).toBeCloseTo(0.1)
   expect(arm.hand.y).toBeCloseTo(0.1)
   expect(arm.hand.z).toBeLessThan(arm.elbow.z)
 })
 
-it('ignores a wrist guessed on the shoulder while the hand is out of view at the keyboard', () => {
+it.each([
+  [13, { visibility: 0.1 }], [15, { visibility: 0.1 }],
+  [13, { x: 1.01 }], [13, { y: 1.5 }], [15, { y: 1.01 }],
+] as const)('rejects an unseen pose joint %i even with a hand detection (%j)', (joint, change) => {
   const d = scene(1)
-  d.pose[16] = d.pose[12]
-  d.rightHand = []
+  Object.assign(d.pose[joint], change)
   const body = solveBodyFrame(observe(d)).body!
-  expect(body.rightArm).toBeNull()
-  expect(body.leftArm).not.toBeNull()
+  expect(body.leftArm).toBeNull()
+  expect(body.rightArm).not.toBeNull()
 })
 
-it('follows a detected hand even when the elbow falls below the image', () => {
+it('keeps the pose wrist when the hand detector extrapolates outside the image', () => {
   const d = scene(1)
-  d.pose[13] = { x: 0.7, y: 1.2, z: -0.1, visibility: 0.1 }
-  expect(solveBodyFrame(observe(d)).body!.leftArm).not.toBeNull()
-})
-
-it.each(['test', 'test2'] as const)('ignores recorded pose wrists in %s when neither hand is detected', clip => {
-  let trackedTorsos = 0
-  for (const { source, pose, poseWorld } of replay(loadFixture(clip))) {
-    const { body } = solveBodyFrame(observe({ source, pose: pose ?? [], poseWorld: poseWorld ?? [],
-      leftHand: [], rightHand: [], face: [], blendshapes: [] }))
-    if (!body) continue
-    trackedTorsos++
-    expect(body.leftArm).toBeNull()
-    expect(body.rightArm).toBeNull()
-  }
-  expect(trackedTorsos).toBeGreaterThan(0)
+  d.leftHand[0].y = 1.1
+  expect(solveBodyFrame(observe(d)).body!.leftArm!.hand.y).toBeCloseTo(0.1)
 })

@@ -212,7 +212,7 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
       timestamp: 1234,
       source: empty.source,
       face: { blendshapes: { jawOpen: 0.42 } },
-      body: { torso: [0, 0, 0, 1], leftArm: null },
+      body: { torso: [0, 0, 0, 1], leftArm: expect.any(Object) },
       placement: { anchor: { x: 0, y: 0 } },
       view: { shoulderVisibility: 1 },
       rightHand: { wrist: null, fingers: { index: { curl: 0 } } },
