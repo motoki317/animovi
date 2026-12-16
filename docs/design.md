@@ -21,7 +21,7 @@ animovi leaves out features that need a program outside the page. For example, t
 
 ## Track 10 times a second, draw at full rate
 
-Tracking is the expensive part, so animovi tracks 10 camera frames per second by default and draws the avatar on every display refresh. Between results, animovi predicts the head, spine, arms, and wrists from their last movement, so the avatar moves smoothly instead of stopping and starting. Prediction shows each movement about 40 ms sooner than blending between results, which matters because you watch your own avatar while you talk. You can adjust [Smoothing](settings.md#smoothing) and [Tracking FPS](settings.md#tracking-fps) to balance responsiveness against stability and CPU load.
+Tracking is the expensive part, so animovi tracks 10 camera frames per second by default and draws the avatar on every display refresh. On each drawn frame, the avatar moves part of the remaining way toward the latest tracking result, so it moves smoothly between results. When a result is late or tracking briefly loses you, the avatar stays at the last result instead of returning to its rest pose. This keeps a slow computer or a tracking slip from making the avatar move back and forth. You can adjust [Smoothing](settings.md#smoothing) and [Tracking FPS](settings.md#tracking-fps) to balance responsiveness against stability and CPU load.
 
 ## The view follows you
 

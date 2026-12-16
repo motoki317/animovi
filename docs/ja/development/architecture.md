@@ -30,7 +30,7 @@ AvatarSceneの描画ループ（Three.js + three-vrm）、描画するフレー�
 
 ## エンジンはネイティブのホストと共有する {#the-engine-is-shared-with-native-hosts}
 
-`Engine.observe`は検出結果を1つずつ受け取り、`Engine.draw`は描画するフレームごとに、カメラの追従、予測付きのスムージング、ボーンの回転、表情を更新します（検出が毎秒10回である理由は[設計](../design.md#track-10-times-a-second-draw-at-full-rate)で説明しています）。エンジンはブラウザの外でも動くので、[vutusi](https://github.com/kataomoi-zone/vutusi)のようなネイティブのホストも同じコードを使い、`observePhone`でiFacialMocapからiPhoneの顔のデータを渡せます。ブラウザはUDPを受信できないため、ブラウザ版はiFacialMocapを受信しません（[設計](../design.md#everything-runs-in-the-page)）。
+`Engine.observe`は検出結果を1つずつ受け取り、`Engine.draw`は描画するフレームごとに、カメラの追従、スムージング、ボーンの回転、表情を更新します（検出が毎秒10回である理由は[設計](../design.md#track-10-times-a-second-draw-at-full-rate)で説明しています）。エンジンはブラウザの外でも動くので、[vutusi](https://github.com/kataomoi-zone/vutusi)のようなネイティブのホストも同じコードを使い、`observePhone`でiFacialMocapからiPhoneの顔のデータを渡せます。ブラウザはUDPを受信できないため、ブラウザ版はiFacialMocapを受信しません（[設計](../design.md#everything-runs-in-the-page)）。
 
 ## アバターはVRMの仕様に従う {#the-avatar-follows-the-vrm-spec}
 

@@ -30,7 +30,7 @@ One Holistic Landmarker returns face, pose, and hand landmarks for the same fram
 
 ## The engine is shared with native hosts
 
-`Engine.observe` takes each detection, and `Engine.draw` runs once per drawn frame to advance camera follow, smoothing with prediction, bone rotations, and expressions ([Design](../design.md#track-10-times-a-second-draw-at-full-rate) explains the 10 detections per second). The engine also runs outside the browser, so a native host such as [vutusi](https://github.com/kataomoi-zone/vutusi) runs the same code and can also feed iPhone face data from iFacialMocap through `observePhone`. The browser app does not receive iFacialMocap, because a browser cannot receive UDP ([Design](../design.md#everything-runs-in-the-page)).
+`Engine.observe` takes each detection, and `Engine.draw` runs once per drawn frame to advance camera follow, smoothing, bone rotations, and expressions ([Design](../design.md#track-10-times-a-second-draw-at-full-rate) explains the 10 detections per second). The engine also runs outside the browser, so a native host such as [vutusi](https://github.com/kataomoi-zone/vutusi) runs the same code and can also feed iPhone face data from iFacialMocap through `observePhone`. The browser app does not receive iFacialMocap, because a browser cannot receive UDP ([Design](../design.md#everything-runs-in-the-page)).
 
 ## The avatar follows the VRM spec
 
