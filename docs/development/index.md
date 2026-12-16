@@ -15,7 +15,7 @@ The service worker registers only in a production build (`npm run build`, then `
 
 ## Test
 
-CI runs `npm test` (Vitest), `npm run typecheck`, and `npm run build`. `npm run test:e2e` runs the Playwright tests in [tests/e2e/](https://github.com/motoki317/animovi/tree/main/tests/e2e) against a dev server on port 3000. Unit tests sit next to their source (`foo.ts` and `foo.test.ts`). Follow the test requirements in [AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md), and see [Browser testing](browser-testing.md) for footage playback and diagnostic overlays.
+CI runs `npm test` (Vitest), `npm run typecheck`, and `npm run build`. `npm run test:e2e` runs the Playwright tests in [tests/e2e/](https://github.com/motoki317/animovi/tree/main/tests/e2e) against a dev server on port 3000. Unit tests sit next to their source (`foo.ts` and `foo.test.ts`). Follow the test requirements in [AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md), and see [Browser testing](browser-testing.md) for footage playback and the debug view.
 
 ## Docs
 
