@@ -1,3 +1,4 @@
+import { bodyVolumes } from './body-volumes'
 import { VRMHumanBoneName, type VRM } from '@pixiv/three-vrm'
 import { Euler, Quaternion } from 'three'
 import type { TrackingFrameBuffer } from '../tracking/frame-buffer'
@@ -26,7 +27,9 @@ export class AvatarAdapter {
       const node = vrm.humanoid.getNormalizedBoneNode(key)
       return node ? [{ key, node }] : []
     })
-    this.engine = new Engine(this.bones.map(({ key }) => key), rig.bindings, null, follower, vrm.humanoid.normalizedRestPose)
+    this.engine = new Engine(
+      this.bones.map(({ key }) => key), rig.bindings, null, follower, vrm.humanoid.normalizedRestPose, bodyVolumes(vrm),
+    )
     this.expressions = new ExpressionRouter(vrm, rig, this.engine.driver.expressions)
     this.sign = boneSign(vrm)
   }

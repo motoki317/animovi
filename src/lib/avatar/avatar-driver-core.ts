@@ -1,3 +1,4 @@
+import type { BodyVolumes } from './body-volumes'
 import { ArmTracker } from './arm-tracker'
 import { armLengths, type RestPose } from './rest-metrics'
 import { Euler } from 'three/src/math/Euler.js'
@@ -109,6 +110,17 @@ const armsDown = {
   right: rotation(0, 0, -ARMS_DOWN_ROLL),
 }
 
+function spineRotation(torso: Quaternion, orbit: Quaternion) {
+  const axis = xAxis.clone().applyQuaternion(torso).applyQuaternion(orbit)
+  const yaw = clamp(
+    Math.atan2(-axis.z, axis.x) * SPINE_YAW_GAIN,
+    -SPINE_YAW_CLAMP,
+    SPINE_YAW_CLAMP,
+  )
+  const lean = Math.atan2(axis.y, Math.hypot(axis.x, axis.z))
+  return new Quaternion(...headingLeanToQuat(yaw, lean))
+}
+
 export interface DriverSettings {
   headFront?: Quaternion
   smoothing: number
@@ -131,7 +143,7 @@ export class AvatarDriverCore {
   private arms: Record<typeof sides[number], ArmTracker>
 
   /** Present bone names define the slot order for the lifetime of the rig. */
-  constructor(bones: readonly string[], bindings: Bindings, pose?: RestPose) {
+  constructor(bones: readonly string[], bindings: Bindings, pose?: RestPose, private volumes?: BodyVolumes) {
     this.arms = {
       left: new ArmTracker('left', armLengths(pose, 'left')),
       right: new ArmTracker('right', armLengths(pose, 'right')),
@@ -155,23 +167,42 @@ export class AvatarDriverCore {
     return (this.phone?.targets ?? this.webcamFace).detectedHead
   }
 
-  private sample(f: TrackingFrame, parts: DriverSettings['parts']) {
+  private heldWrist(side: typeof sides[number]) {
+    const hand = this.rotations.get(`${side}Hand`)
+    const upper = this.rotations.get(`${side}UpperArm`)
+    const flex = this.values.get(`${side}LowerArm`)
+    if (hand?.active && upper?.active && flex?.active)
+      return upper.raw.clone().multiply(bend(side, flex.raw)).multiply(hand.raw)
+  }
+
+  private sample(
+    f: TrackingFrame, parts: DriverSettings['parts'], orbit: Quaternion,
+    face: FaceTargets, correction?: Quaternion, camera?: Vector3,
+  ) {
     const { timestamp: t, body } = f
     if (parts.torso && body?.torso) this.rotations.sample('spine', new Quaternion(...body.torso), t)
+    const torso = this.rotations.get('spine')
+    const inverse = orbit.clone().invert()
+    const spine = torso?.active && parts.torso ? inverse.clone().multiply(spineRotation(torso.raw, orbit)) : inverse
+    const head = face.rotations.get('head')
+    const eye = camera && this.volumes?.fromSpine(camera).applyQuaternion(inverse)
+    const headRotation = head?.active && parts.face ? (correction ? correction.clone().multiply(head.raw) : head.raw) : inverse
     for (const side of sides) {
       const measurement = parts.arms && body?.[`${side}Arm`]
-      const arm = measurement && this.arms[side].sample(measurement, t, holdMs),
-        hand = f[`${side}Hand`]
+      const hand = f[`${side}Hand`]
+      const wrist = hand?.wrist ? new Quaternion(...hand.wrist) : undefined
       const upper = `${side}UpperArm`, lower = `${side}LowerArm`
+      const arm = measurement && this.arms[side].sample(measurement, t, holdMs,
+        this.volumes?.[side](spine, headRotation, wrist ?? this.heldWrist(side), eye))
       if (arm) {
         const rotation = new Quaternion(...arm.upper)
         this.rotations.sample(upper, rotation, t)
         this.values.sample(lower, arm.elbowFlex, t)
-        if (hand?.wrist) {
+        if (wrist) {
           // Hold the bend relative to the forearm so a missed hand moves with the arm.
           const parent = this.slots.has(upper) ? rotation.clone() : new Quaternion()
           if (this.slots.has(lower)) parent.multiply(bend(side, arm.elbowFlex))
-          this.rotations.sample(`${side}Hand`, parent.invert().multiply(new Quaternion(...hand.wrist)), t)
+          this.rotations.sample(`${side}Hand`, parent.invert().multiply(wrist), t)
         }
       } else if (body && t - (this.rotations.get(upper)?.time ?? -Infinity) > holdMs) {
         for (const targets of [this.rotations, this.values])
@@ -186,7 +217,7 @@ export class AvatarDriverCore {
   }
 
   /** Consume both rotation arrays before the next draw; undefined slots receive no write. */
-  update(now: number, dt: number, settings: DriverSettings, cameraOrbit = rest, phone?: FaceSample) {
+  update(now: number, dt: number, settings: DriverSettings, cameraOrbit = rest, phone?: FaceSample, camera?: Vector3) {
     const selected = selectFace(now, this.webcam, phone)
     if (phone && selected === phone) {
       if (this.phone?.sample !== phone) {
@@ -195,14 +226,15 @@ export class AvatarDriverCore {
         this.phone = { sample: phone, targets }
       }
     } else this.phone = undefined
-    if (this.pending) {
-      this.webcamFace.sample(this.pending, settings.parts.face, false)
-      this.sample(this.pending, settings.parts)
-      this.pending = undefined
-    }
     const headCorrection = settings.headFront && !settings.headFront.equals(rest)
       ? settings.headFront.clone().invert()
       : undefined
+    const face = this.phone?.targets ?? this.webcamFace
+    if (this.pending) {
+      this.webcamFace.sample(this.pending, settings.parts.face, false)
+      this.sample(this.pending, settings.parts, cameraOrbit, face, headCorrection, camera)
+      this.pending = undefined
+    }
     const alpha = timeAlpha(dt, responseTime(clamp(1 - settings.smoothing, 0.1, 1)))
     const faceAlpha = timeAlpha(dt, fast)
     const enabled = (key: string) => settings.parts[key === 'spine' ? 'torso' : key.endsWith('Arm') || key.endsWith('Hand') ? 'arms' : 'hands']
@@ -210,7 +242,6 @@ export class AvatarDriverCore {
     this.values.advance(alpha, enabled)
     this.webcamFace.advance(now, alpha, faceAlpha, settings.parts.face)
     this.phone?.targets.advance(now, alpha, faceAlpha, settings.parts.face)
-    const face = this.phone?.targets ?? this.webcamFace
     this.retarget(cameraOrbit, 'raw', face, headCorrection)
     this.retarget(cameraOrbit, 'filtered', face, headCorrection)
     const input = face.expressionInput()
@@ -243,14 +274,7 @@ export class AvatarDriverCore {
     const torso = target(this.rotations, 'spine')
     let spine = rest
     if (torso) {
-      const axis = xAxis.clone().applyQuaternion(torso.value).applyQuaternion(orbit)
-      const yaw = clamp(
-        Math.atan2(-axis.z, axis.x) * SPINE_YAW_GAIN,
-        -SPINE_YAW_CLAMP,
-        SPINE_YAW_CLAMP,
-      )
-      const lean = Math.atan2(axis.y, Math.hypot(axis.x, axis.z))
-      const target = new Quaternion(...headingLeanToQuat(yaw, lean))
+      const target = spineRotation(torso.value, orbit)
       spine = write('spine', target.slerp(rest, 1 - torso.weight))
     }
     world('head', spine, rest)

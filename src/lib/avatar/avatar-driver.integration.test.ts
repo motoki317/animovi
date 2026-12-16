@@ -115,6 +115,30 @@ function runPipeline(fixture: PoseFixture, version: '0' | '1') {
 
 describe('procedural VRMHumanoid: rest pose sanity', () => {
   for (const metaVersion of ['0', '1'] as const) {
+    it(`VRM ${metaVersion}.x: a wrist aimed at the jaw clears the head mesh toward the camera`, () => {
+      const { vrm, scene, node } = buildProceduralVRM(metaVersion)
+      const mesh = new THREE.SkinnedMesh()
+      const front = metaVersion === '0' ? -0.1 : 0.1
+      mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.7, front], 3))
+      mesh.geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4))
+      mesh.geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0], 4))
+      const hair = new THREE.Bone()
+      node('head').add(hair)
+      mesh.bind(new THREE.Skeleton([hair]))
+      scene.add(mesh)
+      const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+      const e = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks })
+      e.frame.body!.rightArm = {
+        width: 0.52 / 1.55, visibility: 1,
+        elbow: { x: -0.14, y: 0.16, z: 0 }, hand: { x: -0.23, y: 0.35, z: 0 },
+      }
+      buffer.publish(e)
+      driver.update(0, 0.03, new THREE.Quaternion())
+      vrm.update(0.03)
+      const wrist = node('rightHand').getWorldPosition(new THREE.Vector3())
+      expect(wrist.z).toBeGreaterThan(Math.abs(front))
+    })
+
     it(`VRM ${metaVersion}.x: leftHand at world +X, rightHand at world -X after rotateVRM0`, () => {
       const { node } = buildProceduralVRM(metaVersion)
       expect(node('leftHand').getWorldPosition(new THREE.Vector3()).x).toBeGreaterThan(0)
