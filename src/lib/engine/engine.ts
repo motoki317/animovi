@@ -1,6 +1,6 @@
 import { AvatarDriverCore, type DriverSettings } from '../avatar/avatar-driver-core'
 import type { Bindings } from '../avatar/expression-router-core'
-import type { AvatarMetrics } from '../avatar/rest-metrics'
+import type { AvatarMetrics, RestPose } from '../avatar/rest-metrics'
 import { baseCamera, composeCamera, type CameraBase } from '../camera/compose-camera'
 import type { CameraFollow, FollowSmoothing } from '../camera/follow-controls'
 import type { CameraFraming } from '../camera/framing'
@@ -26,8 +26,9 @@ export class Engine {
     bindings: Bindings,
     private metrics: AvatarMetrics | null,
     readonly follower = new ViewpointFollower(),
+    pose?: RestPose,
   ) {
-    this.driver = new AvatarDriverCore(bones, bindings)
+    this.driver = new AvatarDriverCore(bones, bindings, pose)
   }
 
   observe(epoch: number, seq: number, frame: TrackingFrame, poseTracking = this.poseTracking) {

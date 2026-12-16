@@ -22,7 +22,7 @@ function bridge(config: Config) {
       ? { ...config.metrics, anchor: new Vector3(...config.metrics.anchor) }
       : restMetrics(config.rest.pose, new Matrix4().fromArray(config.rest.world))
   if (!metrics || !(metrics.unit > 0) || !Number.isFinite(metrics.unit)) throw new Error('Invalid avatar metrics')
-  const engine = new Engine(config.bones, config.bindings, metrics)
+  const engine = new Engine(config.bones, config.bindings, metrics, undefined, 'rest' in config ? config.rest.pose : undefined)
   const { targets, capabilities } = engine.driver.expressions
   let size = 0
   const reserve = (width: number) => {

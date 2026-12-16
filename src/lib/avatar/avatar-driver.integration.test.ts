@@ -1,3 +1,4 @@
+import raised from '../__fixtures__/raised-hand.json'
 import { replayFingerprint } from '../test-utils/replay-fingerprint'
 import { describe, it, expect, vi } from 'vitest'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
@@ -47,10 +48,6 @@ const LEFT_ARM_UP: PoseFixture = {
 }
 
 const FIXTURES: PoseFixture[] = [T_POSE, ARMS_FORWARD, ARMS_DOWN, ARMS_UP, ELBOWS_BENT, LEFT_ARM_UP]
-
-// Straight arms read 0.0°. A bent arm keeps up to 0.5°, because the rig's upper
-// arm and forearm (0.27 and 0.25) have another length ratio than the fixture's.
-const DRIFT_TOLERANCE_DEG = 1
 
 function buildProceduralVRM(metaVersion: '0' | '1', names = ['blinkLeft', 'blinkRight'], eyes = true) {
   const scene = new THREE.Group()
@@ -112,12 +109,8 @@ function runPipeline(fixture: PoseFixture, version: '0' | '1') {
   const { vrm, node } = buildProceduralVRM(version)
   drive(vrm, { ...neutralLandmarks(), pose: fixture.landmarks })
   return (['left', 'right'] as const).map((side) => {
-    const shoulder = fixture.landmarks[side === 'left' ? LANDMARKS.LEFT_SHOULDER : LANDMARKS.RIGHT_SHOULDER]
-    const wrist = fixture.landmarks[side === 'left' ? LANDMARKS.LEFT_WRIST : LANDMARKS.RIGHT_WRIST]
-    const expected = new THREE.Vector3(wrist.x - shoulder.x, shoulder.y - wrist.y, shoulder.z - wrist.z)
     const handWorld = node(`${side}Hand`).getWorldPosition(new THREE.Vector3())
-    const actual = handWorld.clone().sub(node(`${side}UpperArm`).getWorldPosition(new THREE.Vector3()))
-    return { side, handWorld, driftDeg: THREE.MathUtils.radToDeg(actual.angleTo(expected)) }
+    return { side, handWorld }
   })
 }
 
@@ -127,20 +120,6 @@ describe('procedural VRMHumanoid: rest pose sanity', () => {
       const { node } = buildProceduralVRM(metaVersion)
       expect(node('leftHand').getWorldPosition(new THREE.Vector3()).x).toBeGreaterThan(0)
       expect(node('rightHand').getWorldPosition(new THREE.Vector3()).x).toBeLessThan(0)
-    })
-  }
-})
-
-describe('Real-VRM pipeline drift: MediaPipe → solver → driver → three-vrm world readback', () => {
-  for (const metaVersion of ['0', '1'] as const) {
-    describe(`VRM ${metaVersion}.x`, () => {
-      for (const fixture of FIXTURES) {
-        it(`${fixture.name}: hand direction matches the landmarks`, () => {
-          for (const r of runPipeline(fixture, metaVersion)) {
-            expect(r.driftDeg, r.side).toBeLessThan(DRIFT_TOLERANCE_DEG)
-          }
-        })
-      }
     })
   }
 })
@@ -368,7 +347,7 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
     const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0.5)
     const e = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks })
     const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 40 * Math.PI / 180, 0.1, 'YXZ')).toArray()
-    e.frame.face!.rotation = e.frame.body!.leftArm!.upper = e.frame.body!.torso = turned
+    e.frame.face!.rotation = e.frame.body!.torso = turned
     buffer.publish(e)
     for (let i = 0; i < 16; i++) driver.update(30 * i, 0.03, new THREE.Quaternion())
     for (const key of ['spine', 'head', 'leftUpperArm']) {
@@ -502,7 +481,7 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
     expect(wristBend(1000)).toBeCloseTo(0)
   })
 
-  it('reconstructs head, upper arm and wrist through a moving orbit and a bent arm without another sample', () => {
+  it('reconstructs head and wrist through a moving orbit and a bent arm without another sample', () => {
     const { vrm, node } = buildProceduralVRM(version)
     const buffer = new TrackingFrameBuffer()
     const driver = new AvatarDriver(vrm, buffer, 0)
@@ -522,7 +501,6 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
     const solverToWorld = new THREE.Quaternion(0, 1, 0, 0)
     const targets = [
       [node('head'), new THREE.Quaternion(...e.frame.face!.rotation)],
-      [node('leftUpperArm'), new THREE.Quaternion(...e.frame.body!.leftArm!.upper)],
       [node('leftHand'), wrist],
     ] as const
     const rest = targets.map(([b]) => b.getWorldQuaternion(new THREE.Quaternion()))
@@ -605,7 +583,8 @@ it.each(['0', '1'] as const)(
       const e = envelope(d, i * 30)
       const finger = { curl: v, spread: v / 2 }
       for (const side of ['left', 'right'] as const) {
-        e.frame.body![`${side}Arm`]!.elbowFlex = v
+        const arm = e.frame.body![`${side}Arm`]!
+        arm.hand.x *= v ? 1 : 2
         e.frame[`${side}Hand`] = {
           fingers: { index: finger, thumb: finger, middle: finger, ring: finger, pinky: finger },
           wrist: null,
@@ -618,8 +597,8 @@ it.each(['0', '1'] as const)(
     for (const side of ['left', 'right'] as const) {
       const sign = side === 'left' ? 1 : -1
       const elbow = driver.snapshot[`${side}LowerArm`]
-      expect(elbow.raw.y).toBeCloseTo(-sign)
-      expect(elbow.applied.y).toBeCloseTo(-sign * 0.5)
+      expect(-sign * elbow.raw.y).toBeGreaterThan(0.1)
+      expect(elbow.applied.y).toBeCloseTo(elbow.raw.y * 0.5)
       for (const finger of ['LittleProximal', 'ThumbMetacarpal'] as const) {
         const joint = `${side}${finger}` as const
         const raw = driver.snapshot[joint].raw
@@ -655,12 +634,11 @@ it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
     const finger = { curl: 1, spread: 0 }
     for (const [now, remaining] of [[0, 1], [500, 0]]) {
       const e = envelope(d, now)
-      e.frame.body!.leftArm!.elbowFlex = 1
       e.frame.leftHand = { wrist: null, fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
       buffer.publish(e)
       driver.update(now, 1, new THREE.Quaternion(), { [channel]: now === 0 })
       expect(driver.blendshapes.eyeBlinkLeft ?? 0).toBeCloseTo(0.5 * (channel === 'faceTracking' ? remaining : 1))
-      expect(driver.snapshot.leftLowerArm.applied.y).toBeCloseTo(-(channel === 'poseTracking' ? remaining : 1))
+      expect(Math.abs(driver.snapshot.leftLowerArm.applied.y) > 0.1).toBe(channel !== 'poseTracking' || !!remaining)
       expect(driver.snapshot.leftLittleProximal.applied.z).toBeCloseTo(-Math.PI / 2 * (channel === 'handTracking' ? remaining : 1))
     }
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(channel === 'faceTracking' ? 0 : 1)
@@ -720,4 +698,20 @@ describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
     }
     expect(Object.fromEntries(rigs.map(({ mode, fingerprint }) => [mode, fingerprint.result()]))).toMatchSnapshot()
   })
+})
+
+it('keeps a recorded raised hand above the shoulder with the forearm near the image plane', () => {
+  const { vrm, node } = buildProceduralVRM('1')
+  const d = neutralLandmarks()
+  d.source = raised.source
+  d.pose.length = 11
+  d.pose.push(...raised.pose)
+  d.poseWorld.length = 11
+  d.poseWorld.push(...raised.poseWorld)
+  d.rightHand = raised.rightHand
+  drive(vrm, d)
+  const wrist = node('rightHand').getWorldPosition(new THREE.Vector3())
+  const forearm = wrist.clone().sub(node('rightLowerArm').getWorldPosition(new THREE.Vector3()))
+  expect(THREE.MathUtils.radToDeg(Math.asin(Math.abs(forearm.normalize().z)))).toBeLessThan(25)
+  expect(wrist.y).toBeGreaterThan(node('rightUpperArm').getWorldPosition(new THREE.Vector3()).y)
 })

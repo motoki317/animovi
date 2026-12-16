@@ -1,37 +1,22 @@
 import { solverAxes, type Observation } from '../estimation/observation'
-// Turbopack treats the worker as browser code and folds three’s typeof window guard to true.
-// Import only the math modules so worker startup never reads window.__THREE__.
-import { Quaternion } from 'three/src/math/Quaternion.js'
-import { Vector3 } from 'three/src/math/Vector3.js'
 import { headingLeanToQuat, rotationFromTwoPairs } from '../math/quaternion'
 import { sub, type Vector3 as Point } from '../math/vector'
 import { solveHand, type HandSide } from './hand-solver'
 
-const direction = (a: Point, b: Point) => new Vector3().copy(solverAxes(sub(b, a))).normalize()
-
-const MAX_BACKWARD_Z = Math.sin(Math.PI / 3)
-
-function arm(pose: Observation['pose'], handWrist: Point | undefined, side: HandSide) {
+function arm(pose: Observation['pose'], handWrist: Point | undefined, side: HandSide, width: number) {
   const i = side === 'left' ? 11 : 12
-  const shoulder = pose[i],
-    elbow = pose[i + 2],
-    wrist = pose[i + 4]
-  if (!shoulder || !elbow || !wrist || !handWrist) return null
-  const upperAxis = direction(shoulder, elbow)
-  if (upperAxis.z > MAX_BACKWARD_Z) return null
+  const shoulder = pose[i], elbow = pose[i + 2], wrist = pose[i + 4]
+  if (!width || !elbow || !wrist || !handWrist) return null
   // Hand depth is relative to the wrist, not to the body.
-  const forearmAxis = direction(elbow, { x: handWrist.x, y: handWrist.y, z: wrist.z })
-  if (!upperAxis.lengthSq() || !forearmAxis.lengthSq()) return null
-  const sign = side === 'left' ? -1 : 1
-  const rest = new Vector3(sign, 0, 0)
-  const hinge = new Vector3().crossVectors(upperAxis, forearmAxis)
-  // A nearly straight or folded elbow does not give a reliable upper-arm twist.
-  const upper =
-    hinge.length() < 0.01
-      ? new Quaternion().setFromUnitVectors(rest, upperAxis).toArray()
-      : rotationFromTwoPairs(rest, { x: 0, y: sign, z: 0 }, upperAxis, hinge.normalize())
-  return { upper, elbowFlex: Math.min(2.6, upperAxis.angleTo(forearmAxis)), visibility: shoulder.visibility! }
+  return {
+    elbow: solverAxes(sub(elbow, shoulder)),
+    hand: solverAxes(sub({ ...handWrist, z: wrist.z }, shoulder)),
+    width,
+    visibility: shoulder.visibility!,
+  }
 }
+
+export type ArmMeasurement = NonNullable<ReturnType<typeof arm>>
 
 function trackedTorso(heading: number, lean: number) {
   return Math.abs(lean) > 0.5 || Math.abs(heading) >= Math.PI / 2 ? null : headingLeanToQuat(heading, lean)
@@ -39,7 +24,7 @@ function trackedTorso(heading: number, lean: number) {
 
 function torso(dx: number, dy: number, poseWorld: Observation['poseWorld']) {
   const left = poseWorld[11], right = poseWorld[12]
-  if (!left || !right) return trackedTorso(0, Math.atan2(dy, Math.abs(dx)))
+  if (!left || !right) return { rotation: trackedTorso(0, Math.atan2(dy, Math.abs(dx))), cosHeading: 1 }
 
   const line = sub(left, right)
   const heading = Math.atan2(line.z, line.x)
@@ -49,17 +34,21 @@ function torso(dx: number, dy: number, poseWorld: Observation['poseWorld']) {
   const span = Math.hypot(dx, dy)
   // Near profile or when the cues disagree on shoulder order, the image slope is unreliable.
   const weight = span ? Math.max(0, cosHeading * dx / span) ** 2 : 0
-  return trackedTorso(heading, weight * imageLean + (1 - weight) * worldLean)
+  return { rotation: trackedTorso(heading, weight * imageLean + (1 - weight) * worldLean), cosHeading }
 }
 
 function body({ pose, poseWorld, leftHand, rightHand }: Observation) {
   const left = pose[11],
     right = pose[12]
   if ((left?.visibility ?? 0) < 0.5 || (right?.visibility ?? 0) < 0.5) return null
+  const dx = left.x - right.x, dy = right.y - left.y
+  const { rotation, cosHeading } = torso(dx, dy, poseWorld)
+  // Near profile, unprojecting the shoulder line amplifies even tiny landmark errors.
+  const width = Math.hypot(dx, dy) / Math.max(0.5, cosHeading)
   return {
-    torso: torso(left.x - right.x, right.y - left.y, poseWorld),
-    leftArm: arm(pose, leftHand[0], 'left'),
-    rightArm: arm(pose, rightHand[0], 'right'),
+    torso: rotation,
+    leftArm: arm(pose, leftHand[0], 'left', width),
+    rightArm: arm(pose, rightHand[0], 'right', width),
   }
 }
 

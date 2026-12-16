@@ -1,3 +1,5 @@
+import { ArmTracker } from './arm-tracker'
+import { armLengths, type RestPose } from './rest-metrics'
 import { Euler } from 'three/src/math/Euler.js'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Quaternion } from 'three/src/math/Quaternion.js'
@@ -129,8 +131,14 @@ export class AvatarDriverCore {
   private rotations = new HeldTargets(slerpRotation)
   private values = new HeldTargets(lerpScalar)
 
+  private arms: Record<typeof sides[number], ArmTracker>
+
   /** Present bone names define the slot order for the lifetime of the rig. */
-  constructor(bones: readonly string[], bindings: Bindings) {
+  constructor(bones: readonly string[], bindings: Bindings, pose?: RestPose) {
+    this.arms = {
+      left: new ArmTracker('left', armLengths(pose, 'left')),
+      right: new ArmTracker('right', armLengths(pose, 'right')),
+    }
     this.slots = new Map(bones.map((name, i) => [name, i]))
     this.raw = new Array(bones.length)
     this.filtered = new Array(bones.length)
@@ -140,6 +148,7 @@ export class AvatarDriverCore {
   observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
     const timestamp = this.webcam?.timestamp ?? -Infinity
     if (!newEpoch && (frame.timestamp < timestamp || (frame.timestamp === timestamp && seq <= this.seq))) return
+    if (newEpoch) for (const side of sides) this.arms[side].reset()
     this.webcam = frame
     this.pending = frame
     this.seq = seq
@@ -153,7 +162,8 @@ export class AvatarDriverCore {
     const { timestamp: t, body } = f
     if (parts.torso && body?.torso) this.rotations.sample('spine', new Quaternion(...body.torso), t)
     for (const side of sides) {
-      const arm = parts.arms && body?.[`${side}Arm`],
+      const measurement = parts.arms && body?.[`${side}Arm`]
+      const arm = measurement && this.arms[side].sample(measurement, t, holdMs),
         hand = parts.hands ? f[`${side}Hand`] : null
       if (arm) {
         this.rotations.sample(`${side}UpperArm`, new Quaternion(...arm.upper), t)

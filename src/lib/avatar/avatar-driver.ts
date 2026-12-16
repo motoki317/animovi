@@ -26,7 +26,7 @@ export class AvatarAdapter {
       const node = vrm.humanoid.getNormalizedBoneNode(key)
       return node ? [{ key, node }] : []
     })
-    this.engine = new Engine(this.bones.map(({ key }) => key), rig.bindings, null, follower)
+    this.engine = new Engine(this.bones.map(({ key }) => key), rig.bindings, null, follower, vrm.humanoid.normalizedRestPose)
     this.expressions = new ExpressionRouter(vrm, rig, this.engine.driver.expressions)
     this.sign = boneSign(vrm)
   }
