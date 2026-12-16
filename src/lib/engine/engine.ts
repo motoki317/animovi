@@ -33,7 +33,7 @@ export class Engine {
   observe(epoch: number, seq: number, frame: TrackingFrame, poseTracking = this.poseTracking) {
     if (epoch < this.epoch || (epoch === this.epoch && seq <= this.seq)) return false
     this.driver.observe(frame, seq, epoch !== this.epoch)
-    this.follower.observe(epoch, frame.timestamp, frame.placement, poseTracking && frame.body ? frame.view : null)
+    this.follower.observe(epoch, frame.placement, poseTracking && frame.body ? frame.view : null)
     this.epoch = epoch
     this.seq = seq
     return true
@@ -49,7 +49,7 @@ export class Engine {
 
   draw(now: number, dt: number, settings: DrawSettings, onCamera?: OnCamera) {
     this.poseTracking = settings.parts.torso
-    const state = this.follower.update(now, dt, settings.cameraFollow === 'position-and-angle', settings)
+    const state = this.follower.update(dt, settings.cameraFollow === 'position-and-angle', settings)
     const follow = settings.cameraFollow === 'off' ? BASE_VIEW : state
     const base = 'base' in settings ? settings.base : baseCamera(settings.framing, this.metrics!, settings.aspect)
     const { camera, C } = composeCamera(base, follow)

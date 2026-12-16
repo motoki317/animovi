@@ -502,7 +502,7 @@ describe('useVRMTracking', () => {
     }
     const first = await frame()
     const follower = result.current.follower
-    for (let i = 0; i < 15; i++) follower.observe(first.streamEpoch, i, { anchor: { x: 0, y: 0 }, scale: 1 })
+    for (let i = 0; i < 15; i++) follower.observe(first.streamEpoch, { anchor: { x: 0, y: 0 }, scale: 1 })
     for (const patch of [{ vrm: { ...mockVRM } }, { poseTracking: false }, { handTracking: true }]) {
       rerender((props = { ...props, ...patch }))
       const message = await frame()
