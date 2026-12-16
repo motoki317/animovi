@@ -30,7 +30,7 @@ On by default. Follows head movement, facial expressions, and gaze.
 
 On by default. Moves the spine and follows each arm as long as pose tracking can locate the elbow and wrist. If it sees your body but loses the arm for more than half a second, that arm rests at your side. If a shoulder tilt or turn is implausible, the spine keeps its last pose while the arms keep tracking.
 
-Wrist rotation follows the detected hand even with **Hand Tracking** off. When the hand detector misses a hand, the wrist keeps its last bend relative to the forearm until the arm rests.
+Even with **Hand Tracking** off, turning your palm twists the forearm. The wrist also bends within its natural range. If the hand detector misses a hand, the forearm keeps its twist and the wrist keeps its bend until the arm rests.
 
 ### Hand Tracking
 

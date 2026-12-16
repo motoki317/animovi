@@ -2,7 +2,7 @@ import type { BodyVolumes } from './body-volumes'
 import { ArmTracker } from './arm-tracker'
 import { armLengths, type RestPose } from './rest-metrics'
 import { Euler } from 'three/src/math/Euler.js'
-import { clamp } from 'three/src/math/MathUtils.js'
+import { clamp, degToRad } from 'three/src/math/MathUtils.js'
 import { Quaternion } from 'three/src/math/Quaternion.js'
 import { Vector3 } from 'three/src/math/Vector3.js'
 import { lerpScalar, responseTime, slerpRotation, timeAlpha } from '../math/exponential-smoother'
@@ -103,6 +103,21 @@ const rotation = (x: number, y: number, z: number) =>
   new Quaternion().setFromEuler(new Euler(x, y, z, 'ZYX'))
 
 const bend = (side: typeof sides[number], flex: number) => rotation(0, side === 'left' ? -flex : flex, 0)
+
+function rollForearmAndLimitWrist(side: typeof sides[number], relative: Quaternion, forearm: Quaternion) {
+  // The roll precedes the wrist in the bone chain, so factor it out on the left.
+  const twist = new Quaternion(relative.x, 0, 0, relative.w).normalize()
+  forearm.multiply(twist)
+  const swing = twist.invert().multiply(relative)
+  const magnitude = Math.hypot(swing.y, swing.z)
+  if (!magnitude) return rest
+  const sign = side === 'left' ? -1 : 1
+  // 38 CFR §4.71, Plate I: flexion 80°, extension 70°, radial deviation 20°, ulnar deviation 45°.
+  const deviation = degToRad(sign * swing.y > 0 ? 20 : 45)
+  const flexion = degToRad(sign * swing.z > 0 ? 70 : 80)
+  const limit = magnitude / Math.hypot(swing.y / deviation, swing.z / flexion)
+  return swing.angleTo(rest) > limit ? rest.clone().rotateTowards(swing, limit) : swing
+}
 
 const ARMS_DOWN_ROLL = Math.PI / 2.5
 const armsDown = {
@@ -283,9 +298,14 @@ export class AvatarDriverCore {
       world(`${side}UpperArm`, spine, armsDown[side])
       const elbow = `${side}LowerArm` as const
       const flex = scalar(elbow)
-      if (flex !== undefined) write(elbow, bend(side, flex))
       const wrist = target(this.rotations, `${side}Hand`)
-      write(`${side}Hand`, wrist ? rest.clone().slerp(wrist.value, wrist.weight) : rest)
+      let hand = wrist ? rest.clone().slerp(wrist.value, wrist.weight) : rest
+      if (flex !== undefined) {
+        const forearm = bend(side, flex)
+        if (wrist && this.slots.has(elbow)) hand = rollForearmAndLimitWrist(side, hand, forearm)
+        write(elbow, forearm)
+      }
+      write(`${side}Hand`, hand)
       for (const [finger, bone] of [
         ['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Little'],
       ] as const) {

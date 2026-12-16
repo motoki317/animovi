@@ -189,11 +189,27 @@ it('rests an arm only after frames that see the body miss its pose arm for over 
 
 it('tracks wrist rotation but not finger curl or spread with Hand Tracking off', () => {
   const core = new AvatarDriverCore(['leftUpperArm', 'leftLowerArm', 'leftHand', 'leftIndexProximal'], bindings)
+  const wristTarget = new Quaternion().setFromEuler(new Euler(0.2, 0.4, -0.8))
   const finger = { curl: 1, spread: 1 }
-  const hand = { wrist: turned.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
+  const hand = { wrist: wristTarget.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
   core.observe({ ...blank, body: { torso: null, leftArm, rightArm: null }, leftHand: hand })
   const { rotations } = core.update(0, 1 / 30, { ...settings, parts: { ...settings.parts, hands: false } })
   const wrist = rotations[0]!.clone().multiply(rotations[1]!).multiply(rotations[2]!)
-  expect(wrist.angleTo(turned)).toBeLessThan(1e-6)
+  expect(wrist.angleTo(wristTarget)).toBeLessThan(1e-6)
   expect(rotations[3]).toBeUndefined()
+})
+
+it.each([
+  ['left', 0, 90, 80], ['right', 0, 90, 70],
+  ['left', 90, 0, 45], ['right', 90, 0, 20],
+] as const)('limits %s wrist swing at y=%i, z=%i to %i degrees', (side, y, z, limit) => {
+  const core = new AvatarDriverCore([`${side}UpperArm`, `${side}LowerArm`, `${side}Hand`], bindings)
+  const sign = side === 'left' ? -1 : 1
+  const arm = { ...leftArm, elbow: { x: sign * 0.8, y: 0, z: 0 }, hand: { x: sign * 1.55, y: 0, z: 0 } }
+  const finger = { curl: 0, spread: 0 }
+  const wrist = new Quaternion().setFromEuler(new Euler(0, y * Math.PI / 180, z * Math.PI / 180))
+  core.observe({ ...blank, body: { torso: null, leftArm: arm, rightArm: arm },
+    [`${side}Hand`]: { wrist: wrist.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } } })
+  const hand = core.update(0, 1 / 30, settings).rotations[2]!
+  expect(hand.angleTo(orbit) * 180 / Math.PI).toBeCloseTo(limit)
 })
