@@ -32,7 +32,7 @@ On by default. Moves the spine and follows each arm while tracking sees its hand
 
 ### Hand Tracking
 
-Off by default. Follows finger and wrist movement. Wrist rotation also needs **Pose Tracking**.
+On by default. Follows finger and wrist movement. Wrist rotation also needs **Pose Tracking**.
 
 ### Tracking FPS
 

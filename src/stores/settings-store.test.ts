@@ -16,7 +16,7 @@ describe('useSettingsStore', () => {
     expect(state.drawingFps).toBeNull()
     expect(state.faceTrackingEnabled).toBe(true)
     expect(state.poseTrackingEnabled).toBe(true)
-    expect(state.handTrackingEnabled).toBe(false)
+    expect(state.handTrackingEnabled).toBe(true)
   })
 
   it.each([

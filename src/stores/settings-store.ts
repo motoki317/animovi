@@ -60,7 +60,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       faceTrackingEnabled: true,
       poseTrackingEnabled: true,
-      handTrackingEnabled: false,
+      handTrackingEnabled: true,
 
       backgroundType: 'solid',
       backgroundColor: '#1a1a2e',
