@@ -56,7 +56,7 @@ Moves the view closer or farther away. Range 0.8–6, default 3.4, in the same u
 
 ### Follow position
 
-On by default. Moves and resizes the avatar on screen as you move across the camera image or lean toward the camera. Tracking captures a neutral position from the first steady detections.
+On by default. Moves and resizes the avatar on screen as you move across the camera image or lean toward the camera. Tracking captures a neutral position from the first steady detections. When tracking loses you, the avatar stays where it was on screen.
 
 ### Moving camera
 
