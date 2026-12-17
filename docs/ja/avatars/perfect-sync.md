@@ -2,8 +2,6 @@
 
 パーフェクトシンク対応のアバターは、`JawOpen`や`BrowInnerUp`など、カメラがトラッキングする顔の動きごとに1つの表情を持っています。animoviは、MediaPipeが検出した同じ名前の顔ブレンドシェイプのスコアを使ってこれらの表情を動かします。VRChatのアバターにフェイストラッキング用のブレンドシェイプがあれば、animovi Perfect SyncのUnityパッケージで、VRMを書き出す前にこれらの表情を追加できます。
 
-同じようなボタンをNDMF VRM Exporter本体に追加するプルリクエストも出ています（[hkrn/ndmf-vrm-exporter#184](https://github.com/hkrn/ndmf-vrm-exporter/pull/184)）。今後のNDMF VRM Exporterのリリースに含まれたら、このパッケージの代わりにそのボタンを使えます。
-
 ## Unityで表情を追加する {#add-the-expressions-in-unity}
 
 1. VCC（VRChat Creator Companion）で**Settings → Packages → Add Repository**を開き、`https://animovi.toki317.dev/vpm.json`を追加します。次に、アバターのプロジェクトに**animovi Perfect Sync**を追加します。このパッケージには、NDMF VRM Exporter 1.5.0以降の1.xが必要です。
@@ -52,5 +50,3 @@ animoviは、次の両方を満たすカスタム表情を動かします。
 - 1つ以上のモーフターゲットのバインド。
 
 一部の表情だけでも動きます。animoviはチャンネルごとに代わりの表情を使うためです（[顔](index.md#face)）。VRMにLookAtの設定があれば、animoviは虹彩のランドマークから目を動かし、`eyeLook*`のカスタム表情は使いません。
-
-カメラでは試しにくい顔のチャンネルを試すには、[動画に出てこない顔のチャンネル](../development/browser-testing.md#face-channels-the-clips-do-not-show)を参照してください。

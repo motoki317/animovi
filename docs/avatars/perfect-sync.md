@@ -2,8 +2,6 @@
 
 A Perfect Sync avatar has one expression for each face movement that the camera tracks, such as `JawOpen` or `BrowInnerUp`. animovi drives each such expression with MediaPipe's face blendshape score of the same name. If your VRChat avatar has face-tracking blendshapes, the animovi Perfect Sync Unity package adds these expressions before you export the VRM.
 
-A pull request proposes a similar button in NDMF VRM Exporter itself ([hkrn/ndmf-vrm-exporter#184](https://github.com/hkrn/ndmf-vrm-exporter/pull/184)). If a later NDMF VRM Exporter release includes it, you can use that button instead of this package.
-
 ## Add the expressions in Unity
 
 1. In VCC (VRChat Creator Companion), open **Settings → Packages → Add Repository** and add `https://animovi.toki317.dev/vpm.json`. Then add **animovi Perfect Sync** to the avatar's project. The package requires NDMF VRM Exporter 1.5.0 or a later 1.x version.
@@ -52,5 +50,3 @@ animovi drives a custom expression that has both:
 - At least one morph target bind.
 
 A partial set works, because animovi falls back channel by channel ([Face](index.md#face)). When the VRM has a lookAt setup, animovi moves the eyes from the iris landmarks and ignores `eyeLook*` custom expressions.
-
-To try face channels that your camera does not exercise, see [Face channels the clips do not show](../development/browser-testing.md#face-channels-the-clips-do-not-show).
