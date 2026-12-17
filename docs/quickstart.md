@@ -10,10 +10,3 @@ You need a webcam, a browser with WebGL2, and a VRM avatar (`.vrm` or `.glb`, VR
 ![animovi with an avatar on the left and the settings panel on the right](./images/main.webp)
 
 animovi saves your avatar and settings in the browser and restores them on your next visit. When you move to a new seat, press R so that animovi takes your new position as the center of the view.
-
-## Next
-
-- [Streaming](streaming.md) explains how to put the avatar on your stream.
-- [Settings](settings.md) explains each control in the settings panel.
-- [Avatars](avatars/) explains what animovi needs from a VRM, and how to export a VRChat avatar.
-- [Design](design.md) explains why animovi works this way.
