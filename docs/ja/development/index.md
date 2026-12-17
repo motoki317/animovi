@@ -19,9 +19,7 @@ CIは`npm test`（Vitest）、`npm run typecheck`、`npm run build`を実行し�
 
 ## ドキュメント {#docs}
 
-このサイトは`docs/`から[VitePress](https://vitepress.dev)でビルドします。`docs/`で`npm ci && npm run dev`を実行するとプレビューできます。`docs/`での`npm run build`はリンク切れがあると失敗します。リポジトリのルートで`docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)`を実行すると、公開用のサイトを`http://localhost:8080`で配信します。
-
-英語の各ページには、同じファイル名の日本語版が`docs/ja/`にあります。英語のページを変更したら、同じ変更内で日本語版も更新してください。
+このサイトは`docs/`から[VitePress](https://vitepress.dev)でビルドします。`docs/`で`npm ci && npm run dev`を実行するとプレビューできます。`docs/`での`npm run build`はリンク切れがあると失敗します。リポジトリのルートで`docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)`を実行すると、公開用のサイトを`http://localhost:8080`で配信します。ページの書き方の決まりは、各ページに必要な日本語版も含めて[AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md#docs)にあります。
 
 ## Unityパッケージ {#unity-package}
 
