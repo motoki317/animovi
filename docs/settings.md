@@ -20,7 +20,7 @@ Click a thumbnail to switch avatars or its **X** to delete it. animovi saves up 
 
 ### Smoothing
 
-Defaults to 0.7. Set 0 for no smoothing or 0.9 for the strongest smoothing. On each drawn frame, the avatar moves part of the remaining way toward the latest tracking result at a rate independent of the frame rate. When a result is late or tracking loses you, the avatar stays at the last result instead of returning to its rest pose. Eyes and mouth use a fixed, faster rate.
+Steadies the avatar's movement. Range 0–0.9, default 0.7. Higher values steady it more but make it follow you with more delay, and 0 turns smoothing off. Facial expressions and gaze ignore this setting and follow at a fixed rate. [Design](design.md#track-10-times-a-second-draw-at-full-rate) explains how the avatar moves between tracking results.
 
 ### Face Tracking
 
@@ -128,4 +128,4 @@ Choose a file with **Upload Background Image**. After a reload, animovi shows th
 |-----|--------|
 | P | Show or hide the settings panel |
 | R | Recenter **Follow position** on your current position |
-| D | Show or hide the [debug view](development/browser-testing.md#read-the-debug-view), which shows the tracking status and how long each frame and stage takes against the frame budget. **Debug (D)** at the bottom of the panel does the same |
+| D | Show or hide the [debug view](development/browser-testing.md#read-the-debug-view) of tracking status and timings. **Debug (D)** at the bottom of the panel does the same |
