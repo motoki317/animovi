@@ -44,9 +44,8 @@ function HomePageContent() {
   const followReadout = useRef<HTMLOutputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
 
-  // Perf harness: `?footage=<url>` (`?footage=1` means /__perf_footage.webm) plays a
-  // looping video in place of the camera. The same input on every run makes CPU and
-  // GPU A/B measurements comparable.
+  // `?footage=<url>` replaces the camera with a looping video, so every CPU and GPU A/B
+  // run sees the same input.
   const footage = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('footage')
   const source = footage || stream
   const captureError = footage ? null : cameraError
