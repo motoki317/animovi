@@ -13,7 +13,15 @@ Keep part of the animovi window on screen, for example beside OBS or on a second
 
 OBS can also load animovi in a [browser source](https://obsproject.com/kb/browser-source). The source runs its own browser, so it needs its own camera access and its own copy of your avatar.
 
-1. Start OBS with the `--enable-media-stream` [launch parameter](https://obsproject.com/kb/launch-parameters). Without it, animovi shows "Camera error: Permission denied".
+1. Start OBS with the `--enable-media-stream` [launch parameter](https://obsproject.com/kb/launch-parameters). Without it, animovi shows "Camera error: Permission denied". If OBS is already running, quit it first because the parameter applies only when OBS starts.
+
+   On macOS, run this command to add an app named OBS (camera) to Applications:
+
+   ```sh
+   osacompile -o "/Applications/OBS (camera).app" -e 'do shell script "open -a OBS --args --enable-media-stream"'
+   ```
+
+   Open OBS from that app each time.
 2. Add a browser source with the URL `https://animovi.toki317.dev`, and set its width and height to your canvas size.
 3. Select the source and click **Interact**. In that window, click **Import VRM**, choose your avatar, and press P to hide the settings panel. OBS keeps the avatar and settings after a restart.
 4. For a transparent background, choose **Transparent (OBS)** under **Background** in the Interact window.

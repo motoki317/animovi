@@ -13,7 +13,15 @@ animoviのウィンドウは、OBSの横やサブディスプレイなどに、�
 
 OBSの[ブラウザソース](https://obsproject.com/kb/browser-source)でanimoviを読み込むこともできます。ブラウザソースは独自のブラウザで動くので、カメラへのアクセス許可とアバターの読み込みも、ブラウザソースで別に行います。
 
-1. OBSを[起動オプション](https://obsproject.com/kb/launch-parameters)`--enable-media-stream`付きで起動します。付けずに起動すると、animoviに「Camera error: Permission denied」と表示されます。
+1. OBSを[起動オプション](https://obsproject.com/kb/launch-parameters)`--enable-media-stream`付きで起動します。付けずに起動すると、animoviに「Camera error: Permission denied」と表示されます。起動オプションはOBSの起動時にだけ効くので、OBSがすでに動いているときは先に終了します。
+
+   macOSでは、次のコマンドを実行して「OBS (camera)」というアプリをアプリケーションフォルダに追加します。
+
+   ```sh
+   osacompile -o "/Applications/OBS (camera).app" -e 'do shell script "open -a OBS --args --enable-media-stream"'
+   ```
+
+   OBSは毎回「OBS (camera)」から開きます。
 2. URLを`https://animovi.toki317.dev`にしてブラウザソースを追加し、幅と高さをキャンバスのサイズに合わせます。
 3. ソースを選んで**Interact**（対話）をクリックします。開いたウィンドウで**Import VRM**をクリックしてアバターを選び、Pキーを押して設定パネルを隠します。アバターと設定は、OBSを再起動しても残ります。
 4. 背景を透過するには、Interactのウィンドウで**Background**の**Transparent (OBS)** を選びます。
