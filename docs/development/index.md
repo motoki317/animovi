@@ -19,9 +19,7 @@ CI runs `npm test` (Vitest), `npm run typecheck`, and `npm run build`. `npm run 
 
 ## Docs
 
-This site builds from `docs/` with [VitePress](https://vitepress.dev). Preview it with `npm ci && npm run dev` in `docs/`. `npm run build` in `docs/` fails on dead links, and `docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)` from the repository root serves the deployed site at `http://localhost:8080`.
-
-Each English page has a Japanese counterpart with the same file name under `docs/ja/`. Update it in the same change as the English page.
+This site builds from `docs/` with [VitePress](https://vitepress.dev). Preview it with `npm ci && npm run dev` in `docs/`. `npm run build` in `docs/` fails on dead links, and `docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)` from the repository root serves the deployed site at `http://localhost:8080`. [AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md#docs) holds the rules for these pages, including the Japanese counterpart that each page needs.
 
 ## Unity package
 
