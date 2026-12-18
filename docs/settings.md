@@ -108,7 +108,7 @@ Sets how dark the avatar's cast shadows are. Range 0–1, default 0.5. At 0, the
 
 ### Ambient occlusion
 
-Darkens creases and corners. Range 0–1, default 0 (off).
+Darkens creases and corners. Range 0–1, default 0 (off). To reduce GPU load, animovi computes only ambient occlusion at a quarter of the image width and height. Fine shading may look softer as a result.
 
 ## Background
 

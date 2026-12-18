@@ -360,7 +360,7 @@ describe('AvatarScene', () => {
     expect(composers[1].readBuffer).not.toBe(target)
   })
 
-  it('allocates and resizes multisampled AO buffers only while enabled', () => {
+  it('scales only AO and denoise, keeping the multisampled scene at full resolution', () => {
     const frame = animationFrames()
     const compose = vi.spyOn(EffectComposer.prototype, 'render')
     const composers = compose.mock.contexts as EffectComposer[]
@@ -381,12 +381,15 @@ describe('AvatarScene', () => {
     expect([target.width, target.height, target.samples]).toEqual([800, 600, 4])
     const ao = composer.passes.find(pass => pass instanceof GTAOPass)!
     expect(ao.depthTexture).toBe(target.depthTexture)
+    for (const buffer of [ao.gtaoRenderTarget, ao.pdRenderTarget]) {
+      expect([buffer.width, buffer.height]).toEqual([200, 150])
+    }
     expect(renderer.render).toHaveBeenCalledTimes(4)
     const disposed = vi.fn()
     const container = screen.getByTestId('avatar-scene')
     expect(compose.mock.invocationCallOrder[0]).toBeLessThan(fakeGl.fenceSync.mock.invocationCallOrder[1])
     renderer.setSize.mockClear()
-    for (const width of [500, 300]) {
+    for (const width of [500, 301]) {
       Object.defineProperties(container, { clientWidth: { value: width, configurable: true }, clientHeight: { value: 200 } })
       window.dispatchEvent(new Event('resize'))
     }
@@ -396,8 +399,8 @@ describe('AvatarScene', () => {
     expect(compose).toHaveBeenCalledOnce()
     act(() => useSettingsStore.setState({ ao: 1 }))
     frame(300)
-    expect(renderer.setSize).toHaveBeenCalledExactlyOnceWith(300, 200)
-    expect([target.width, target.height, ao.width, ao.height]).toEqual([600, 400, 600, 400])
+    expect(renderer.setSize).toHaveBeenCalledExactlyOnceWith(301, 200)
+    expect([target.width, target.height, ao.width, ao.height]).toEqual([602, 400, 151, 100])
     expect(composers[1]).toBe(composer)
     renderer.render.mockClear()
     target.addEventListener('dispose', disposed)
