@@ -19,20 +19,25 @@ const BONES: Array<[string, string | null, [number, number, number]]> = [
   ['rightFoot', 'rightLowerLeg', [0, -0.45, 0]],
 ]
 
-function minimalVrm(withTriangle = false): Buffer {
+type Shape = 'triangle' | 'step'
+
+function minimalVrm(shape?: Shape): Buffer {
   const index = new Map(BONES.map(([name], i) => [name, i]))
   const nodes = BONES.map(([name, , translation]) => ({
     name,
     translation,
-    ...(withTriangle && name === 'head' && { mesh: 0 }),
+    ...(shape && name === 'head' && { mesh: 0 }),
     children: BONES.filter(([, parent]) => parent === name).map(([child]) => index.get(child)!),
   }))
+  // Put a smaller copy just in front of the triangle, within the AO radius.
+  const step = shape === 'step' ? [{ mesh: 0, translation: [0, 0.08, 0.012], scale: [0.5, 0.5, 0.5] }] : []
+  if (step.length) nodes[index.get('head')!].children.push(nodes.length)
   const json = {
     asset: { version: '2.0' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes,
-    ...(withTriangle && {
+    nodes: [...nodes, ...step],
+    ...(shape && {
       buffers: [{ byteLength: 36, uri: `data:application/octet-stream;base64,${Buffer.from(
         new Float32Array([-0.25, 0, 0, 0.25, 0, 0, 0, 0.4, 0]).buffer,
       ).toString('base64')}` }],
@@ -41,7 +46,7 @@ function minimalVrm(withTriangle = false): Buffer {
       meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
       materials: [{ doubleSided: true, extensions: { KHR_materials_unlit: {} }, pbrMetallicRoughness: { baseColorFactor: [0.22, 0.22, 0.22, 1] } }],
     }),
-    extensionsUsed: withTriangle ? ['VRMC_vrm', 'KHR_materials_unlit'] : ['VRMC_vrm'],
+    extensionsUsed: shape ? ['VRMC_vrm', 'KHR_materials_unlit'] : ['VRMC_vrm'],
     extensions: {
       VRMC_vrm: {
         specVersion: '1.0',
@@ -193,31 +198,55 @@ test('flushes an orbit when navigation starts at pointerup', async ({ page }) =>
   expect(JSON.parse((await scene.getAttribute('data-camera-framing'))!).azimuth).toBeCloseTo(last.azimuth, 4)
 })
 
-// A flat triangle has no creases: AO must not darken or brighten its antialiased outline.
-test('preserves partial coverage over a transparent background with AO on', async ({ page }) => {
+async function renderShape(page: Page, shape: Shape) {
   await page.setViewportSize({ width: 640, height: 480 })
   await page.goto('/')
-  await page.getByTestId('vrm-file-input').setInputFiles({ name: 'triangle.vrm', mimeType: 'application/octet-stream', buffer: minimalVrm(true) })
+  await page.getByTestId('vrm-file-input').setInputFiles({ name: `${shape}.vrm`, mimeType: 'application/octet-stream', buffer: minimalVrm(shape) })
   await page.getByRole('radio', { name: 'Transparent (OBS)' }).check()
-  const sample = () => page.getByTestId('avatar-scene').locator('canvas').evaluate((canvas: HTMLCanvasElement) => new Promise<number[]>((resolve) => {
-    requestAnimationFrame(() => {
-      const gl = canvas.getContext('webgl2')!
-      const pixels = new Uint8Array(canvas.width * canvas.height * 4)
-      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-      let count = 0, red = 0
-      for (let i = 0; i < pixels.length; i += 4) {
-        const alpha = pixels[i + 3]
-        if (alpha > 0 && alpha < 255) { count++; red += pixels[i] * 255 / alpha }
+  const strength = page.getByRole('slider', { name: /^Ambient occlusion:/ })
+  const sample = () => page.getByTestId('avatar-scene').locator('canvas').evaluate(async (canvas: HTMLCanvasElement) => {
+    await new Promise(requestAnimationFrame)
+    const gl = canvas.getContext('webgl2')!
+    const pixels = new Uint8Array(canvas.width * canvas.height * 4)
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    let edges = 0, red = 0, darkest = 255, brightest = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      const alpha = pixels[i + 3]
+      if (alpha === 255) {
+        darkest = Math.min(darkest, pixels[i])
+        brightest = Math.max(brightest, pixels[i])
+      } else if (alpha > 0) {
+        edges++
+        red += pixels[i] * 255 / alpha
       }
-      resolve([pixels[3], count, red / count])
-    })
-  }))
-  let baseline: number[] = []
-  await expect.poll(async () => { baseline = await sample(); return baseline[1] }).toBeGreaterThan(20)
-  const [, count, color] = baseline
-  await page.getByRole('slider', { name: /^Ambient occlusion:/ }).press('ArrowRight')
+    }
+    return { background: pixels[3], edges, edgeColor: red / edges, darkest, brightest }
+  })
+  return { strength, sample }
+}
+
+test('preserves partial coverage over a transparent background with AO on', async ({ page }) => {
+  const { strength, sample } = await renderShape(page, 'triangle')
+  let baseline: Awaited<ReturnType<typeof sample>>
+  await expect.poll(async () => { baseline = await sample(); return baseline.edges }).toBeGreaterThan(20)
+  await strength.press('ArrowRight')
   await expect.poll(async () => {
-    const [backgroundAlpha, edgePixels, edgeColor] = await sample()
-    return backgroundAlpha === 0 && edgePixels === count && Math.abs(edgeColor - color) < 4
+    const { background, edges, edgeColor } = await sample()
+    return background === 0 && edges === baseline.edges && Math.abs(edgeColor - baseline.edgeColor) < 4
   }).toBe(true)
+})
+
+test('stronger ambient occlusion darkens the recess without dimming the whole avatar', async ({ page }) => {
+  const { strength, sample } = await renderShape(page, 'step')
+  // Both faces use the same unlit material. Only occlusion should separate their colors.
+  const contrast = async () => {
+    const { darkest, brightest } = await sample()
+    return brightest > 0 ? brightest - darkest : NaN
+  }
+  await strength.press('End')
+  await expect.poll(contrast).toBeGreaterThan(10)
+  await strength.fill('0.05')
+  await expect.poll(contrast).toBeLessThan(3)
+  await strength.press('Home')
+  await expect.poll(contrast).toBe(0)
 })

@@ -1,6 +1,6 @@
 import { frameOutcomes, gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { OutputShader } from 'three/addons/shaders/OutputShader.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
 import { useSettingsStore } from '../stores/settings-store'
 import { AmbientLight, DirectionalLight, Object3D, BoxGeometry, Mesh, Vector2, Vector3 } from 'three'
@@ -59,6 +59,13 @@ vi.mock('three', async (importOriginal) => {
       toBlob: vi.fn((callback: BlobCallback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' }))),
     })
     info = { reset: vi.fn(), autoReset: true }
+    outputColorSpace = 'srgb'
+    getRenderTarget = () => null
+    setRenderTarget = vi.fn()
+    getClearAlpha = () => 0
+    setClearAlpha = vi.fn()
+    getClearColor = vi.fn()
+    clear = vi.fn()
     getPixelRatio = () => 2
     getSize = (size: Vector2) => size.set(400, 300)
     shadowMap = { enabled: false }
@@ -318,6 +325,19 @@ describe('AvatarScene', () => {
     expect(fakeGl.fenceSync).toHaveBeenCalledTimes(2)
   })
 
+  it('rejects an incompatible Three.js output shader instead of silently losing AO or alpha correction', () => {
+    const original = OutputShader.fragmentShader
+    onTestFinished(() => {
+      OutputShader.fragmentShader = original
+      useSettingsStore.setState(useSettingsStore.getInitialState())
+    })
+    OutputShader.fragmentShader = 'void main() {}'
+    const frame = animationFrames()
+    useSettingsStore.setState({ ao: 0.5 })
+    render(<AvatarScene />)
+    expect(() => frame(100)).toThrow(/output shader/i)
+  })
+
   it('disposes AO resources on context loss and uses fresh buffers after restoration', () => {
     const compose = vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => {})
     const composers = compose.mock.contexts as EffectComposer[]
@@ -342,32 +362,28 @@ describe('AvatarScene', () => {
 
   it('allocates and resizes multisampled AO buffers only while enabled', () => {
     const frame = animationFrames()
-    const composers: EffectComposer[] = []
-    const compose = vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(function (this: EffectComposer) {
-      composers.push(this)
-    })
+    const compose = vi.spyOn(EffectComposer.prototype, 'render')
+    const composers = compose.mock.contexts as EffectComposer[]
     onTestFinished(() => {
       compose.mockRestore()
       useSettingsStore.setState(useSettingsStore.getInitialState())
     })
     const { unmount } = render(<AvatarScene />)
     frame(100)
-    expect(rendererInstances[0].render).toHaveBeenCalledTimes(1)
+    const renderer = rendererInstances[0]
+    expect(renderer.render).toHaveBeenCalledOnce()
+    renderer.render.mockClear()
     expect(compose).not.toHaveBeenCalled()
     act(() => useSettingsStore.setState({ ao: 0.5 }))
     frame(200)
     const composer = composers[0]!
-    const output = composer.passes.find(pass => pass instanceof OutputPass)!
-    expect(output.material.fragmentShader).not.toContain('sRGBTransferOETF( gl_FragColor )')
-    expect(output.material.fragmentShader).toContain('gl_FragColor.rgb / max(gl_FragColor.a,')
     const target = composer.readBuffer
     expect([target.width, target.height, target.samples]).toEqual([800, 600, 4])
     const ao = composer.passes.find(pass => pass instanceof GTAOPass)!
     expect(ao.depthTexture).toBe(target.depthTexture)
-    expect(ao.blendIntensity).toBe(0.5)
+    expect(renderer.render).toHaveBeenCalledTimes(4)
     const disposed = vi.fn()
     const container = screen.getByTestId('avatar-scene')
-    const renderer = rendererInstances[0]
     expect(compose.mock.invocationCallOrder[0]).toBeLessThan(fakeGl.fenceSync.mock.invocationCallOrder[1])
     renderer.setSize.mockClear()
     for (const width of [500, 300]) {
@@ -383,12 +399,12 @@ describe('AvatarScene', () => {
     expect(renderer.setSize).toHaveBeenCalledExactlyOnceWith(300, 200)
     expect([target.width, target.height, ao.width, ao.height]).toEqual([600, 400, 600, 400])
     expect(composers[1]).toBe(composer)
-    expect(ao.blendIntensity).toBe(1)
+    renderer.render.mockClear()
     target.addEventListener('dispose', disposed)
     act(() => useSettingsStore.setState({ ao: 0 }))
     frame(400)
     expect(disposed).toHaveBeenCalledOnce()
-    expect(rendererInstances[0].render).toHaveBeenCalledTimes(2)
+    expect(renderer.render).toHaveBeenCalledOnce()
     act(() => useSettingsStore.setState({ ao: 0.05 }))
     frame(500)
     const nextTarget = composers[2]!.readBuffer
