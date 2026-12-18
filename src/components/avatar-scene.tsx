@@ -15,7 +15,7 @@ import { VRMUtils } from '@pixiv/three-vrm'
 import type { VRM } from '@pixiv/three-vrm'
 import type { BackgroundType } from './background-settings'
 import { FramePacer } from '../lib/perf/frame-pacing'
-import { gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
+import { frameOutcomes, gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
 import { createGpuTimer, type GpuTimer } from '../lib/perf/gpu-timer'
 import { captureThumbnail } from '../lib/vrm/vrm-thumbnail'
 
@@ -122,6 +122,7 @@ export function AvatarScene({
       event.preventDefault()
       reportIssue('lost')
       fence = null
+      gpuProfiler.reset()
       gpuTimer = undefined
       occlusion?.dispose()
       occlusion = undefined
@@ -183,6 +184,9 @@ export function AvatarScene({
     rig.resize(container.clientWidth / container.clientHeight)
 
     const timer = new THREE.Timer()
+    frameOutcomes.reset()
+    renderProfiler.reset()
+    gpuProfiler.reset()
     const drawPacer = new FramePacer()
     const recordGpu = (ms: number) => gpuProfiler.record('render', ms)
     const onCamera: OnCamera = (pose, follow) => {
@@ -198,26 +202,30 @@ export function AvatarScene({
     }
     window.addEventListener('resize', handleResize)
 
-    function animate(timestamp: number) {
-      animationId = requestAnimationFrame(animate)
-      tickTrackingRef.current?.(timestamp)
-      if (issue === 'lost' || gl.isContextLost()) return
-
+    function blockedByGpu(timestamp: number) {
+      if (issue === 'lost' || gl.isContextLost()) return 'lost'
       if (fence) {
         const status = gl.clientWaitSync(fence, 0, 0)
         if (status === gl.TIMEOUT_EXPIRED) {
           // Give shader compilation on a fresh import time to finish before offering a reload.
           if (timestamp - drawPacer.lastTime >= 2000 && issue !== 'stalled') reportIssue('stalled')
-          return
+          return 'fence'
         }
         gl.deleteSync(fence)
         fence = null
         if (status === gl.WAIT_FAILED) reportIssue('degraded')
         else if (issue === 'stalled') reportIssue(null)
       }
+    }
 
+    function animate(timestamp: number) {
+      animationId = requestAnimationFrame(animate)
+      tickTrackingRef.current?.(timestamp)
+      renderProfiler.markFrame(timestamp)
+      const blocked = blockedByGpu(timestamp)
+      if (blocked) return frameOutcomes.count(blocked, timestamp)
       const cap = issue === 'degraded' ? drawingCap.min : drawingFpsRef.current
-      if (!drawPacer.admit(timestamp, cap)) return
+      if (!drawPacer.admit(timestamp, cap)) return frameOutcomes.count('early', timestamp)
 
       if (resizePending) {
         resizePending = false
@@ -230,9 +238,7 @@ export function AvatarScene({
       try {
         const thumbnail = thumbnailRef.current
         // Snapshot the base camera before the normal draw so the thumbnail never reaches the compositor.
-        if (thumbnail && !thumbnail.encoding) {
-          void drawThumbnail(thumbnail)
-        }
+        if (thumbnail && !thumbnail.encoding) void drawThumbnail(thumbnail)
         draw(timestamp)
       } finally {
         // rAF flushes the commands, including any final AO pass, without an explicit flush.
@@ -259,14 +265,14 @@ export function AvatarScene({
 
     function draw(timestamp: number) {
       renderProfiler.begin('frame')
-      renderProfiler.markFrame(timestamp)
 
       timer.update(timestamp)
       const deltaTime = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1)
 
       renderProfiler.begin('controls')
       rig.update()
-      if (updateAvatarRef.current) updateAvatarRef.current(performance.now(), deltaTime, rig.cameraBase, onCamera)
+      const now = performance.now()
+      if (updateAvatarRef.current) updateAvatarRef.current(now, deltaTime, rig.cameraBase, onCamera)
       else onCamera(rig.base, BASE_VIEW)
       const camera = rig.camera
       renderProfiler.end('driver')
@@ -281,6 +287,10 @@ export function AvatarScene({
       if (measureGpuRef.current) {
         if (gpuTimer === undefined) gpuTimer = createGpuTimer(gl)
         gpuTimer?.begin()
+      } else if (gpuTimer !== undefined) {
+        gpuTimer?.dispose()
+        gpuTimer = undefined
+        gpuProfiler.reset()
       }
       const { ao } = useSettingsStore.getState()
       if (ao > 0) {
@@ -295,6 +305,7 @@ export function AvatarScene({
       renderProfiler.end('render')
       gpuTimer?.poll(recordGpu)
       renderProfiler.end('frame')
+      frameOutcomes.draw(now)
     }
 
     return () => {

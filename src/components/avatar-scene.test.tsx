@@ -1,3 +1,4 @@
+import { frameOutcomes, gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
@@ -293,6 +294,10 @@ describe('AvatarScene', () => {
     frame(200)
     expect(fakeGl.beginQuery).toHaveBeenCalledOnce()
     expect(fakeGl.endQuery).toHaveBeenCalledOnce()
+    gpuProfiler.record('render', 12)
+    rerender(<AvatarScene />)
+    frame(300)
+    expect(gpuProfiler.getTimings()).toEqual({})
   })
 
   it('measures the GPU on the restored context after a context loss', () => {
@@ -394,6 +399,8 @@ describe('AvatarScene', () => {
   })
 
   it('ticks tracking before drawing, including when capped, GPU busy or context lost', () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(150)
+    onTestFinished(() => clock.mockRestore())
     const frame = animationFrames()
     const tickTracking = vi.fn()
     const updateAvatar = vi.fn()
@@ -407,6 +414,8 @@ describe('AvatarScene', () => {
     act(() => { rendererInstances[0].domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true })) })
     frame(250)
     expect(tickTracking.mock.calls).toEqual([[100], [110], [150], [200], [250]])
+    expect(frameOutcomes.read(270)).toMatchObject({ draws: 2, early: 1, fence: 1, lost: 1 })
+    expect(renderProfiler.getShortestFrameMs()).toBe(10)
     expect(updateAvatar).toHaveBeenCalledTimes(2)
   })
 
@@ -527,6 +536,8 @@ describe('AvatarScene', () => {
   })
 
   it('captures the base camera but presents the normal camera in the same fenced batch', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(120)
+    onTestFinished(() => now.mockRestore())
     const frame = animationFrames()
     const ref = createRef<AvatarSceneHandle>()
     const updateAvatar = vi.fn()
@@ -546,6 +557,7 @@ describe('AvatarScene', () => {
     expect(renderer.render.mock.invocationCallOrder[1]).toBeLessThan(toBlob.mock.invocationCallOrder[0])
     expect(toBlob.mock.invocationCallOrder[0]).toBeLessThan(renderer.render.mock.invocationCallOrder[2])
     expect(renderer.render.mock.calls[2][1]).toBe(renderer.render.mock.calls[0][1])
+    expect(frameOutcomes.read(140).draws).toBe(2)
     expect(fakeGl.fenceSync).toHaveBeenCalledTimes(2)
     expect(renderer.render.mock.invocationCallOrder[2]).toBeLessThan(fakeGl.fenceSync.mock.invocationCallOrder[1])
     fakeGl.clientWaitSync.mockReturnValueOnce(fakeGl.TIMEOUT_EXPIRED)

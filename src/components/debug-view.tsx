@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties, type Ref } from 'react'
 import type { VRM } from '@pixiv/three-vrm'
 import { useTrackingStore } from '../stores/tracking-store'
 import { useSettingsStore } from '../stores/settings-store'
-import { gpuProfiler, renderProfiler, trackingProfiler } from '../lib/perf/profiler-instances'
+import { frameOutcomes, gpuProfiler, renderProfiler, trackingProfiler } from '../lib/perf/profiler-instances'
 import type { PipelineProfiler, StageTiming } from '../lib/perf/pipeline-profiler'
 import { frameBudgetMs } from '../lib/perf/frame-budget'
 import { STICK_FIGURE_WIDTH, StickFigure } from './stick-figure'
@@ -92,7 +92,10 @@ function snapshot(profiler: PipelineProfiler): LoopSnapshot {
 }
 
 function useLoopSnapshots() {
-  const read = () => ({ tracking: snapshot(trackingProfiler), drawing: snapshot(renderProfiler), gpu: snapshot(gpuProfiler) })
+  const read = () => ({
+    outcomes: frameOutcomes.read(), tracking: snapshot(trackingProfiler), drawing: snapshot(renderProfiler),
+    gpuRender: gpuProfiler.getTimings().render,
+  })
   const [data, setData] = useState(read)
   useEffect(() => {
     const interval = setInterval(() => setData(read()), POLL_INTERVAL_MS)
@@ -101,20 +104,60 @@ function useLoopSnapshots() {
   return data
 }
 
+function Outcomes({ data, trackingFps, drawingFps }: {
+  data: ReturnType<typeof frameOutcomes.read>
+  trackingFps: number
+  drawingFps: number | null
+}) {
+  const times = [
+    ['Request to result', data.reply],
+    ['Result gap', data.gap],
+    ['Pose age at draw', data.pose],
+  ] as const
+  return (
+    <section aria-label="Frame outcomes" style={sectionStyle}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '1px 12px' }}>
+        <strong>{data.results} results/s</strong>
+        <span>{trackingFps} fps target</span>
+        <span>{data.requests} requests/s</span>
+        <strong>{data.draws} draws/s</strong>
+        <span>{drawingFps === null ? 'display' : `${drawingFps} fps`} target</span>
+      </div>
+      <div>{data.fresh} new poses drawn/s · {data.replaced} replaced before draw/s</div>
+      <dl style={{ display: 'grid', gridTemplateColumns: '1fr 10ch 15ch', margin: '5px 0' }}>
+        {times.map(([label, time]) => (
+          <div key={label} style={{ display: 'contents' }}>
+            <dt>{label}</dt>
+            <dd style={{ margin: 0, textAlign: 'right' }}>{time ? `${Math.round(time.last)} ms` : '—'}</dd>
+            <dd style={{ margin: 0, textAlign: 'right' }}>p95 {time ? `${Math.round(time.p95)} ms` : '—'}</dd>
+          </div>
+        ))}
+      </dl>
+      <div>Tracking skips/s: busy {data.busy} · no image {data.noImage}</div>
+      <div>
+        Draw skips/s: GPU busy {data.fence} · cap {data.early}
+        {data.lost > 0 && ` · context lost ${data.lost}`}
+      </div>
+    </section>
+  )
+}
+
 function Timing() {
   const trackingFps = useSettingsStore((s) => s.trackingFps)
   const drawingFps = useSettingsStore((s) => s.drawingFps)
-  const { tracking, drawing, gpu } = useLoopSnapshots()
-  const gpuRender = gpu.stages.find(([name]) => name === 'render')?.[1]
+  const { tracking, drawing, outcomes, gpuRender } = useLoopSnapshots()
 
   return (
-    <div style={{ ...sectionStyle, display: 'grid', gridTemplateColumns: '3ch 10ch 1fr 6ch', gap: '2px 4px', alignItems: 'center' }}>
-      <LoopRows title="Tracking" targetFps={trackingFps} loop={tracking} rows={tracking.stages.map(([name, t]) => ({ name, timing: t }))} />
-      <LoopRows title="Drawing" targetFps={drawingFps} loop={drawing} rows={[
-        ...drawing.stages.map(([name, t]) => ({ group: 'CPU', name, timing: t })),
-        { group: 'GPU', name: 'render', timing: gpuRender },
-      ]} />
-    </div>
+    <>
+      <Outcomes data={outcomes} trackingFps={trackingFps} drawingFps={drawingFps} />
+      <div style={{ ...sectionStyle, display: 'grid', gridTemplateColumns: '3ch 10ch 1fr 6ch', gap: '2px 4px', alignItems: 'center' }}>
+        <LoopRows title="Tracking" targetFps={trackingFps} loop={tracking} rows={tracking.stages.map(([name, t]) => ({ name, timing: t }))} />
+        <LoopRows title="Drawing" targetFps={drawingFps} loop={drawing} rows={[
+          ...drawing.stages.map(([name, t]) => ({ group: 'CPU', name, timing: t })),
+          { group: 'GPU', name: 'render', timing: gpuRender },
+        ]} />
+      </div>
+    </>
   )
 }
 
@@ -175,7 +218,7 @@ function StageMeter({ group, showGroup, label, timing, budget, axis, isFrame, me
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       {measurable ? (
         <Track axis={axis} budget={budget} role="meter" aria-label={name}
-          aria-valuemin={0} aria-valuemax={axis} aria-valuenow={ms ?? 0}
+          aria-valuemin={0} aria-valuemax={axis} aria-valuenow={Math.min(ms ?? 0, axis)}
           aria-valuetext={timing ? `${timing.avgMs.toFixed(1)} ms of ${budget?.toFixed(1) ?? '?'} ms${over ? ', over budget' : ''}, max ${timing.maxMs.toFixed(1)} ms` : 'no samples'}>
           {ms !== undefined && <div style={{ width: fill(ms), minWidth: ms > 0 ? 1 : 0, height: isFrame ? 10 : 6, background: over ? OVER : OK }} />}
           {timing && <div style={{ position: 'absolute', left: fill(timing.maxMs), top: 0, bottom: 0, width: 1, background: over ? OVER : OK, opacity: 0.6 }} />}

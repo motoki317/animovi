@@ -1,3 +1,4 @@
+import { frameOutcomes } from '../lib/perf/profiler-instances'
 import { Vector3, Object3D } from 'three'
 import { baseCamera } from '../lib/camera/compose-camera'
 import { DEFAULT_FRAMING } from '../lib/camera/framing'
@@ -27,6 +28,17 @@ function mockWorkers() {
     onerror!: () => void
     postMessage = vi.fn<(message: WorkerInMessage) => void>()
     terminate = vi.fn()
+    reply() {
+      const request = this.postMessage.mock.lastCall![0]
+      if (request.type !== 'frame') throw new Error('expected a frame')
+      this.onmessage({ data: { type: 'result', envelope: {
+        ...request, counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 }, timings: {},
+        frame: {
+          timestamp: request.timestamp, source: { width: 640, height: 480 },
+          face: null, body: null, leftHand: null, rightHand: null, view: null, placement: null,
+        },
+      } } })
+    }
     constructor() {
       workers.push(this)
     }
@@ -379,6 +391,37 @@ describe('useVRMTracking', () => {
     }
   }
 
+  it('times replies at receipt and excludes requests from the previous tracking rate', async () => {
+    const workers = mockWorkers()
+    vi.stubGlobal('createImageBitmap', async () => ({ close: vi.fn() }))
+    const { result, rerender } = renderHook((targetFps: number) => useVRMTracking({
+      vrm: mockVRM as never, videoRef: mockVideoRef, targetFps,
+    }), { initialProps: 10 })
+    const tick = result.current.tickTracking
+    const worker = workers[0]
+    await act(async () => worker.onmessage({ data: { type: 'ready' } }))
+    tick(100)
+    await Promise.resolve()
+    tick(200)
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(254)
+    onTestFinished(() => clock.mockRestore())
+    worker.reply()
+    tick(270)
+    expect(frameOutcomes.read(290)).toMatchObject({ requests: 2, busy: 1, results: 1, reply: { last: 154 } })
+    rerender(20)
+    tick(280)
+    expect(frameOutcomes.read(300)).toMatchObject({ results: 0, reply: undefined })
+    await Promise.resolve()
+    clock.mockReturnValue(350)
+    worker.reply()
+    expect(frameOutcomes.read(360).results).toBe(0)
+    tick(360)
+    await Promise.resolve()
+    clock.mockReturnValue(390)
+    worker.reply()
+    expect(frameOutcomes.read(420)).toMatchObject({ results: 1, reply: { last: 30 } })
+  })
+
   it('takes the newest video on the first free tick after a busy deadline, even across a loop', async () => {
     const workers = mockWorkers()
     const videoRef = videoFrames()
@@ -399,15 +442,7 @@ describe('useVRMTracking', () => {
     videoRef.present(0.01)
     tick(150)
     expect(samples).toEqual([5.8])
-    const first = worker.postMessage.mock.lastCall![0]
-    if (first.type !== 'frame') throw new Error('expected a frame')
-    worker.onmessage({ data: { type: 'result', envelope: {
-      ...first, counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 }, timings: {},
-      frame: {
-        timestamp: first.timestamp, source: { width: 640, height: 480 },
-        face: null, body: null, leftHand: null, rightHand: null, view: null, placement: null,
-      },
-    } } })
+    worker.reply()
     tick(154)
     await Promise.resolve()
     expect(samples).toEqual([5.8, 0.01])

@@ -8,28 +8,41 @@ export interface StageTimings {
   [stageName: string]: StageTiming
 }
 
+export const SAMPLE_WINDOW = 60
+// Five periods at the slowest Tracking FPS (5), so a stage that runs at any Tracking FPS keeps
+// its samples, while a stopped one (tracking off, no GPU timer) leaves the panel within a second.
+const STALE_MS = 1000
+
 interface StageData {
+  updated: number
   startTime: number | null
   samples: number[]
 }
 
 export class PipelineProfiler {
   private stages: Map<string, StageData> = new Map()
-  private windowSize: number
   private frameTimes: number[] = []
   private lastFrameTime: number | null = null
 
-  constructor(windowSize = 60) {
-    this.windowSize = windowSize
+  constructor(private windowSize = SAMPLE_WINDOW) {}
+
+  reset() {
+    this.stages.clear()
+    this.frameTimes.length = 0
+    this.lastFrameTime = null
+  }
+
+  private stage(name: string) {
+    let data = this.stages.get(name)
+    if (!data) {
+      data = { startTime: null, samples: [], updated: -Infinity }
+      this.stages.set(name, data)
+    }
+    return data
   }
 
   begin(stage: string): void {
-    let data = this.stages.get(stage)
-    if (!data) {
-      data = { startTime: null, samples: [] }
-      this.stages.set(stage, data)
-    }
-    data.startTime = performance.now()
+    this.stage(stage).startTime = performance.now()
   }
 
   /** Does nothing when no begin() is open for the stage. */
@@ -37,25 +50,34 @@ export class PipelineProfiler {
     const data = this.stages.get(stage)
     if (!data || data.startTime === null) return
 
-    const elapsed = performance.now() - data.startTime
+    const now = performance.now()
+    const elapsed = now - data.startTime
     data.startTime = null
-    this.record(stage, elapsed)
+    this.record(stage, elapsed, now)
   }
 
-  record(stage: string, elapsed: number): void {
-    const data = this.stages.get(stage) ?? { startTime: null, samples: [] }
-    this.stages.set(stage, data)
+  record(stage: string, elapsed: number, now = performance.now()): void {
+    const data = this.stage(stage)
+    if (now - data.updated >= STALE_MS) data.samples.length = 0
+    data.updated = now
     data.samples.push(elapsed)
     if (data.samples.length > this.windowSize) {
       data.samples.shift()
     }
   }
 
-  /** Omits stages that have no samples. */
-  getTimings(): StageTimings {
+  // Sort only on debug reads, not on each record() call.
+  latency(stage: string, now: number) {
+    const data = this.stages.get(stage)
+    if (!data || now - data.updated >= STALE_MS) return
+    const sorted = data.samples.toSorted((a, b) => a - b)
+    return { last: data.samples.at(-1)!, p95: sorted[Math.ceil(sorted.length * 0.95) - 1] }
+  }
+
+  getTimings(now = performance.now()): StageTimings {
     const result: StageTimings = {}
     for (const [name, data] of this.stages) {
-      if (data.samples.length === 0) continue
+      if (now - data.updated >= STALE_MS) continue
       const lastMs = data.samples[data.samples.length - 1]
       const avgMs = data.samples.reduce((s, v) => s + v, 0) / data.samples.length
       let maxMs = 0

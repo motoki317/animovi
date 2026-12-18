@@ -90,3 +90,11 @@ describe('PipelineProfiler', () => {
     expect(Object.keys(timings)).toHaveLength(0)
   })
 })
+
+it('stops showing a missing GPU measurement and starts a clean window when it returns', () => {
+  const profiler = new PipelineProfiler()
+  profiler.record('render', 80, 10)
+  expect(profiler.getTimings(1010)).toEqual({})
+  profiler.record('render', 3, 1050)
+  expect(profiler.getTimings(1100).render.avgMs).toBe(3)
+})
