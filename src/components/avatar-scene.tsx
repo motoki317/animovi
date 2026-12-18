@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import * as THREE from 'three'
 import { BASE_VIEW, type FollowState } from '../lib/camera/viewpoint-follower'
 import { createAmbientOcclusion } from '../lib/ambient-occlusion'
+import { drawingCap } from '../lib/tracking-controls'
 import { lightIntensity } from '../lib/lighting'
 import type { OnCamera } from '../lib/engine/engine'
 import type { UseVRMTrackingResult } from '../hooks/use-vrm-tracking'
@@ -16,6 +17,17 @@ import type { BackgroundType } from './background-settings'
 import { gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
 import { createGpuTimer, type GpuTimer } from '../lib/perf/gpu-timer'
 import { captureThumbnail } from '../lib/vrm/vrm-thumbnail'
+
+type GpuIssue = 'lost' | 'stalled' | 'degraded' | null
+
+// Recovery controls must stay above the debug panel even in a narrow window.
+const GPU_NOTICE_LAYER = 10000
+
+interface ThumbnailRequest {
+  encoding: boolean
+  resolve: (blob: Blob) => void
+  reject: (error: unknown) => void
+}
 
 export interface AvatarSceneHandle {
   /** Draws a frame and encodes it as a JPEG thumbnail. */
@@ -51,7 +63,8 @@ export function AvatarScene({
   measureGpu = false,
   ref,
 }: AvatarSceneProps) {
-  const [contextLost, setContextLost] = useState(false)
+  const [gpuIssue, setGpuIssue] = useState<GpuIssue>(null)
+  const thumbnailRef = useRef<ThumbnailRequest | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
@@ -73,7 +86,6 @@ export function AvatarScene({
   useEffect(() => {
     if (!containerRef.current) return
 
-    // The background effect below sets the initial background.
     const scene = new THREE.Scene()
     sceneRef.current = scene
 
@@ -91,17 +103,27 @@ export function AvatarScene({
     rendererRef.current = renderer
 
     const canvas = renderer.domElement
+    const gl = renderer.getContext() as WebGL2RenderingContext
     let gpuTimer: GpuTimer | null | undefined
+    let occlusion: ReturnType<typeof createAmbientOcclusion> | undefined
+    let fence: WebGLSync | null = null
+    let issue: GpuIssue = null
+    function reportIssue(next: GpuIssue) {
+      issue = next
+      setGpuIssue(next)
+    }
     const handleContextLost = (event: Event) => {
       // Without preventDefault(), the browser never restores the context.
       event.preventDefault()
-      setContextLost(true)
+      reportIssue('lost')
+      fence = null
+      gpuTimer = undefined
+      occlusion?.dispose()
+      occlusion = undefined
       console.warn('[AvatarScene] WebGL context lost')
     }
     const handleContextRestored = () => {
-      // Queries die with the old context, so the next measured frame creates a new timer.
-      gpuTimer = undefined
-      setContextLost(false)
+      reportIssue(null)
       console.info('[AvatarScene] WebGL context restored')
     }
     canvas.addEventListener('webglcontextlost', handleContextLost)
@@ -155,7 +177,6 @@ export function AvatarScene({
     rigRef.current = rig
     rig.resize(container.clientWidth / container.clientHeight)
 
-    let occlusion: ReturnType<typeof createAmbientOcclusion> | undefined
     const timer = new THREE.Timer()
     let lastFrameTime = 0
     const recordGpu = (ms: number) => gpuProfiler.record('render', ms)
@@ -165,20 +186,80 @@ export function AvatarScene({
       renderProfiler.end('controls')
       renderProfiler.begin('driver')
     }
+
+    let resizePending = false
+    function handleResize() {
+      resizePending = true
+    }
+    window.addEventListener('resize', handleResize)
+
     function animate(timestamp: number) {
       animationId = requestAnimationFrame(animate)
+      if (issue === 'lost' || gl.isContextLost()) return
 
-      const cap = drawingFpsRef.current
+      const elapsed = timestamp - lastFrameTime
+      if (fence) {
+        const status = gl.clientWaitSync(fence, 0, 0)
+        if (status === gl.TIMEOUT_EXPIRED) {
+          // Give shader compilation on a fresh import time to finish before offering a reload.
+          if (elapsed >= 2000 && issue !== 'stalled') reportIssue('stalled')
+          return
+        }
+        gl.deleteSync(fence)
+        fence = null
+        if (status === gl.WAIT_FAILED) reportIssue('degraded')
+        else if (issue === 'stalled') reportIssue(null)
+      }
+
+      const cap = issue === 'degraded' ? drawingCap.min : drawingFpsRef.current
       if (cap === null) {
         lastFrameTime = timestamp
       } else {
         const frameInterval = 1000 / cap
-        const elapsed = timestamp - lastFrameTime
         if (elapsed < frameInterval) return
         // Carry the remainder forward to keep the average rate at the target.
         lastFrameTime = timestamp - (elapsed % frameInterval)
       }
 
+      if (resizePending) {
+        resizePending = false
+        const { clientWidth: width, clientHeight: height } = container
+        rig.resize(width / height)
+        renderer.setSize(width, height)
+        occlusion?.resize(width, height)
+      }
+
+      try {
+        const thumbnail = thumbnailRef.current
+        // Snapshot the base camera before the normal draw so the thumbnail never reaches the compositor.
+        if (thumbnail && !thumbnail.encoding) {
+          void drawThumbnail(thumbnail)
+        }
+        draw(timestamp)
+      } finally {
+        // rAF flushes the commands, including any final AO pass, without an explicit flush.
+        if (issue !== 'degraded') {
+          fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+          if (!fence) reportIssue('degraded')
+        }
+      }
+    }
+    let animationId = requestAnimationFrame(animate)
+
+    async function drawThumbnail(request: ThumbnailRequest) {
+      request.encoding = true
+      try {
+        // The browser discards the drawing buffer after compositing, so read it in this task.
+        renderer.render(scene, rig.base)
+        request.resolve(await captureThumbnail(canvas))
+      } catch (error) {
+        request.reject(error)
+      } finally {
+        if (thumbnailRef.current === request) thumbnailRef.current = null
+      }
+    }
+
+    function draw(timestamp: number) {
       renderProfiler.begin('frame')
       renderProfiler.markFrame(timestamp)
 
@@ -186,7 +267,6 @@ export function AvatarScene({
       const deltaTime = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1)
 
       renderProfiler.begin('controls')
-      // Damping needs an update on every frame.
       rig.update()
       if (updateAvatarRef.current) updateAvatarRef.current(performance.now(), deltaTime, rig.cameraBase, onCamera)
       else onCamera(rig.base, BASE_VIEW)
@@ -201,7 +281,7 @@ export function AvatarScene({
 
       renderProfiler.begin('render')
       if (measureGpuRef.current) {
-        if (gpuTimer === undefined) gpuTimer = createGpuTimer(renderer.getContext() as WebGL2RenderingContext)
+        if (gpuTimer === undefined) gpuTimer = createGpuTimer(gl)
         gpuTimer?.begin()
       }
       const { ao } = useSettingsStore.getState()
@@ -218,22 +298,12 @@ export function AvatarScene({
       gpuTimer?.poll(recordGpu)
       renderProfiler.end('frame')
     }
-    let animationId = requestAnimationFrame(animate)
-
-    function handleResize() {
-      if (!containerRef.current) return
-      const width = containerRef.current.clientWidth
-      const height = containerRef.current.clientHeight
-      rig.resize(width / height)
-      renderer.setSize(width, height)
-      occlusion?.resize(width, height)
-    }
-    window.addEventListener('resize', handleResize)
 
     return () => {
       aimSunRef.current = null
       unsubscribeLighting()
       cancelAnimationFrame(animationId)
+      if (fence) gl.deleteSync(fence)
       window.removeEventListener('resize', handleResize)
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)
@@ -263,20 +333,21 @@ export function AvatarScene({
     rendererRef.current?.setClearColor(0x000000, canvasTransparent ? 0 : 1)
   }, [canvasTransparent, backgroundColor])
 
+  function cancelThumbnail() {
+    thumbnailRef.current?.reject(new Error('Thumbnail request cancelled'))
+    thumbnailRef.current = null
+  }
+  useEffect(() => cancelThumbnail, [vrm])
+
   useImperativeHandle(ref, () => ({
     editCamera: (field, value) => rigRef.current?.edit(field, value),
     resetView: () => rigRef.current?.reset(),
     captureThumbnail: () => {
-      const renderer = rendererRef.current
-      const scene = sceneRef.current
-      const camera = rigRef.current?.base
-      if (!renderer || !scene || !camera) {
-        return Promise.reject(new Error('The avatar scene is not mounted'))
-      }
-      // The drawing buffer is not preserved, so it is black once the browser composites
-      // the frame. Draw and read it in the same task.
-      renderer.render(scene, camera)
-      return captureThumbnail(renderer.domElement)
+      if (!rigRef.current) return Promise.reject(new Error('The avatar scene is not mounted'))
+      cancelThumbnail()
+      return new Promise<Blob>((resolve, reject) => {
+        thumbnailRef.current = { encoding: false, resolve, reject }
+      })
     },
   }), [])
 
@@ -320,8 +391,17 @@ export function AvatarScene({
           backgroundPosition: 'center',
         }}
       />
-      {contextLost && (
+      {gpuIssue === 'degraded' && (
+        <div role="status" style={{
+          position: 'absolute', bottom: 10, left: '50%', transform: 'translateX(-50%)',
+          zIndex: GPU_NOTICE_LAYER, padding: 8, color: '#fff', background: '#333', pointerEvents: 'none',
+        }}>
+          GPU sync unavailable. Drawing at up to {drawingCap.min} FPS. Reload to retry.
+        </div>
+      )}
+      {(gpuIssue === 'lost' || gpuIssue === 'stalled') && (
         <div
+          role="alert"
           data-testid="context-lost-overlay"
           style={{
             position: 'absolute',
@@ -332,12 +412,16 @@ export function AvatarScene({
             background: 'rgba(0, 0, 0, 0.8)',
             color: '#fff',
             fontFamily: 'sans-serif',
-            zIndex: 20,
+            zIndex: GPU_NOTICE_LAYER,
           }}
         >
           <div style={{ textAlign: 'center' }}>
-            <p style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>WebGL context lost</p>
-            <p style={{ color: '#aaa', fontSize: '0.875rem' }}>Waiting for GPU to recover...</p>
+            <p style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>
+              {gpuIssue === 'lost' ? 'WebGL context lost' : 'The GPU has not finished drawing.'}
+            </p>
+            {gpuIssue === 'lost'
+              ? <p style={{ color: '#aaa', fontSize: '0.875rem' }}>Waiting for GPU to recover...</p>
+              : <button onClick={() => window.location.reload()}>Reload page</button>}
           </div>
         </div>
       )}
