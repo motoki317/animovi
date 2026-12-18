@@ -46,6 +46,8 @@ VRM 0.xまたは1.xのアバターを含む`.vrm`か`.glb`ファイルを選び�
 
 どちらの場合も、GPUが前の描画を終えていなければ次の描画を見送ります。画質や保存設定は変わりません。Dキーで[実際の回数](development/browser-testing.md#read-the-debug-view)を確認できます。
 
+アバターの動きがカクついたり遅れたりするときは、デバッグ表示を開きます。**Draw skips/s**に**GPU busy**が数えられているときや、**GPU render**のバーが赤くなるときは、描画がGPUの時間を使いすぎています。まず[Ambient occlusion](#ambient-occlusion)を0にし、次に[Shadows](#shadows)を0にします。M4 MaxのMacBookでAmbient occlusionが0.1、Shadowsが0.5のとき、Ambient occlusionを切ると1描画あたりのGPU時間が約1.5 ms、Shadowsを切ると約0.9 ms減ります。
+
 ## Camera
 
 ドラッグで視点を回転、スクロールでズーム、右ドラッグで平行移動します。視点はアバターの大きさに対する相対値で保存されるので、再読み込みやアバターの切り替え後も同じ構図になります。
