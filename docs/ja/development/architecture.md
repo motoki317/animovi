@@ -53,4 +53,4 @@ MediaPipeのHolisticは、頭の姿勢も、カメラがユーザーをどの位
 | トラッキング | @mediapipe/tasks-vision | 1つのHolistic Landmarkerで、顔、ポーズ、手のランドマークが得られる。 |
 | 状態管理 | Zustand | persistミドルウェアで設定を`localStorage`に保存できる。 |
 
-1.3.0は、顔のブレンドシェイプ付きのHolisticをGPUで動かせる最初のリリースです。新しいリリースをGPUで確認できるまで、`@mediapipe/tasks-vision`は1.3.0に据え置きます。アプリはインストール済みのパッケージと同じバージョンのWASMファイルをCDNから読み込むので、パッケージのバージョンは完全に固定しています。
+`@mediapipe/tasks-vision`を1.5.0より新しいバージョンに更新する前に、GPUでHolisticを動かして顔のブレンドシェイプが得られることを確認してください。アプリはインストール済みのパッケージと同じバージョンのWASMファイルをCDNから読み込むので、パッケージのバージョンは完全に固定しています。

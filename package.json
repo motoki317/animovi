@@ -23,7 +23,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@mediapipe/tasks-vision": "1.3.0",
+    "@mediapipe/tasks-vision": "1.5.0",
     "@pixiv/three-vrm": "^3.6.1",
     "next": "^16.5.2",
     "react": "^19.3.1",
