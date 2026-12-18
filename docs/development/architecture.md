@@ -53,4 +53,4 @@ The driver assumes the T-pose rest pose that VRM 1.0 requires, as other VRM apps
 | Tracking | @mediapipe/tasks-vision | One Holistic Landmarker returns face, pose, and hand landmarks. |
 | State | Zustand | Its persist middleware keeps settings in `localStorage`. |
 
-`@mediapipe/tasks-vision` stays at 1.3.0, the first release that runs Holistic with face blendshapes on the GPU, until a newer release passes a check on a GPU. The app loads the WASM files from a CDN at the installed package's version, so `package.json` pins the exact version.
+Before upgrading `@mediapipe/tasks-vision` beyond 1.5.0, verify that Holistic returns face blendshapes on the GPU. The app loads the WASM files from a CDN at the installed package's version, so `package.json` pins the exact version.
