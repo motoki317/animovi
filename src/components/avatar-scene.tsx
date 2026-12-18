@@ -14,6 +14,7 @@ import { useSettingsStore } from '../stores/settings-store'
 import { VRMUtils } from '@pixiv/three-vrm'
 import type { VRM } from '@pixiv/three-vrm'
 import type { BackgroundType } from './background-settings'
+import { FramePacer } from '../lib/perf/frame-pacing'
 import { gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
 import { createGpuTimer, type GpuTimer } from '../lib/perf/gpu-timer'
 import { captureThumbnail } from '../lib/vrm/vrm-thumbnail'
@@ -38,6 +39,7 @@ export interface AvatarSceneHandle {
 
 interface AvatarSceneProps {
   onFollow?: (state: Readonly<FollowState>, position: THREE.Vector3) => void
+  tickTracking?: UseVRMTrackingResult['tickTracking']
   updateAvatar?: UseVRMTrackingResult['updateAvatar']
   vrm?: VRM | null
   backgroundType?: BackgroundType
@@ -53,6 +55,7 @@ interface AvatarSceneProps {
 
 export function AvatarScene({
   vrm,
+  tickTracking,
   updateAvatar,
   onFollow,
   backgroundType = 'solid',
@@ -74,6 +77,8 @@ export function AvatarScene({
   // The render loop starts once on mount, so it reads changing props through refs.
   const vrmRef = useRef<VRM | null>(null)
   vrmRef.current = vrm ?? null
+  const tickTrackingRef = useRef(tickTracking)
+  tickTrackingRef.current = tickTracking
   const updateAvatarRef = useRef(updateAvatar)
   updateAvatarRef.current = updateAvatar
   const followRef = useRef(onFollow)
@@ -178,7 +183,7 @@ export function AvatarScene({
     rig.resize(container.clientWidth / container.clientHeight)
 
     const timer = new THREE.Timer()
-    let lastFrameTime = 0
+    const drawPacer = new FramePacer()
     const recordGpu = (ms: number) => gpuProfiler.record('render', ms)
     const onCamera: OnCamera = (pose, follow) => {
       rig.applyPose(pose)
@@ -195,14 +200,14 @@ export function AvatarScene({
 
     function animate(timestamp: number) {
       animationId = requestAnimationFrame(animate)
+      tickTrackingRef.current?.(timestamp)
       if (issue === 'lost' || gl.isContextLost()) return
 
-      const elapsed = timestamp - lastFrameTime
       if (fence) {
         const status = gl.clientWaitSync(fence, 0, 0)
         if (status === gl.TIMEOUT_EXPIRED) {
           // Give shader compilation on a fresh import time to finish before offering a reload.
-          if (elapsed >= 2000 && issue !== 'stalled') reportIssue('stalled')
+          if (timestamp - drawPacer.lastTime >= 2000 && issue !== 'stalled') reportIssue('stalled')
           return
         }
         gl.deleteSync(fence)
@@ -212,14 +217,7 @@ export function AvatarScene({
       }
 
       const cap = issue === 'degraded' ? drawingCap.min : drawingFpsRef.current
-      if (cap === null) {
-        lastFrameTime = timestamp
-      } else {
-        const frameInterval = 1000 / cap
-        if (elapsed < frameInterval) return
-        // Carry the remainder forward to keep the average rate at the target.
-        lastFrameTime = timestamp - (elapsed % frameInterval)
-      }
+      if (!drawPacer.admit(timestamp, cap)) return
 
       if (resizePending) {
         resizePending = false

@@ -82,7 +82,7 @@ it('skips a silent worker after 15 seconds, including during inference', async (
   await vi.advanceTimersByTimeAsync(14999)
   expect(initialize).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
-  run.submit(video, 30, false)
+  expect(run.submit(video, 30, false)).toBe('accepted')
   expect(run.result.mock.lastCall?.[0]).toMatchObject({
     streamEpoch: 4,
     counts: { face: 0 },
@@ -137,11 +137,15 @@ function emptyEnvelope({ sessionId, streamEpoch, seq, timestamp }: FrameRequest)
 it('closes a late bitmap and ignores late replies without releasing the replacement session', async () => {
   const first = setup(),
     old = workers[0]
+  expect(first.submit(video, 0, false)).toBe('inactive')
   old.send({ type: 'ready' })
   const bitmap = Promise.withResolvers<ImageBitmap>()
   vi.mocked(createImageBitmap).mockReturnValueOnce(bitmap.promise)
-  first.submit(video, 10, true)
+  expect(first.submit(video, 10, true)).toBe('accepted')
+  expect(first.submit(video, 11, true)).toBe('busy')
+  expect(createImageBitmap).toHaveBeenCalledOnce()
   first.close()
+  expect(first.submit(video, 12, true)).toBe('inactive')
   const next = setup(),
     current = workers[1]
   current.send({ type: 'ready' })
@@ -159,9 +163,10 @@ it('closes a late bitmap and ignores late replies without releasing the replacem
   } as const
   old.send(stale)
   current.send(stale)
+  current.send({ type: 'result', envelope: emptyEnvelope({ ...request, streamEpoch: 3 }) })
   expect(first.result).not.toHaveBeenCalled()
   expect(next.result).not.toHaveBeenCalled()
-  next.submit(video, 30, true)
+  expect(next.submit(video, 30, true)).toBe('busy')
   await Promise.resolve()
   expect(current.postMessage).toHaveBeenCalledTimes(2)
   current.send({ type: 'result', envelope: emptyEnvelope(request) })

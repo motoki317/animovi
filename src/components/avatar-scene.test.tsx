@@ -393,6 +393,23 @@ describe('AvatarScene', () => {
     expect(disposed).toHaveBeenCalledTimes(2)
   })
 
+  it('ticks tracking before drawing, including when capped, GPU busy or context lost', () => {
+    const frame = animationFrames()
+    const tickTracking = vi.fn()
+    const updateAvatar = vi.fn()
+    render(<AvatarScene tickTracking={tickTracking} updateAvatar={updateAvatar} drawingFps={20} />)
+    frame(100)
+    expect(tickTracking).toHaveBeenCalledBefore(updateAvatar)
+    frame(110)
+    frame(150)
+    fakeGl.clientWaitSync.mockReturnValue(fakeGl.TIMEOUT_EXPIRED)
+    frame(200)
+    act(() => { rendererInstances[0].domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true })) })
+    frame(250)
+    expect(tickTracking.mock.calls).toEqual([[100], [110], [150], [200], [250]])
+    expect(updateAvatar).toHaveBeenCalledTimes(2)
+  })
+
   it('draws every animation frame unless capped, including after switching back', () => {
     const frame = animationFrames()
     const updateAvatar = vi.fn()

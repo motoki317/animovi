@@ -67,7 +67,7 @@ function HomePageContent() {
     }
   }, [source])
 
-  const { follower, updateAvatar, capabilities, isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
+  const { follower, tickTracking, updateAvatar, capabilities, isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
     vrm,
     videoRef,
     source,
@@ -217,6 +217,7 @@ function HomePageContent() {
 
       <div style={{ position: 'absolute', inset: 0 }}>
         <AvatarScene
+          tickTracking={tickTracking}
           updateAvatar={updateAvatar}
           onFollow={debugEnabled ? ({ k, x, y, azimuth, elevation, confidence }, position) => {
             if (!followReadout.current) return
