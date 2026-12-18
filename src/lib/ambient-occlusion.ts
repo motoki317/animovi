@@ -13,10 +13,27 @@ export function createAmbientOcclusion(renderer: WebGLRenderer, scene: Scene, ca
   const ao = new GTAOPass(scene, camera, size.x, size.y, { depthTexture })
   // 0.025 shades under the chin and between bangs and forehead; 0.05 adds a wide band and 0.012 barely shows.
   ao.updateGtaoMaterial({ radius: 0.025, thickness: 0.05 })
+  // Off still produces the denoised gtaoMap, without a copy and multiply into another MSAA target.
+  ao.output = GTAOPass.OUTPUT.Off
+  ao.needsSwap = false
   const output = new OutputPass()
-  // MSAA resolves covered samples against transparent black. Convert straight RGB
-  // to sRGB, then premultiply again for the browser's canvas compositor.
-  output.material.fragmentShader = output.material.fragmentShader.replace(
+  // Only readBuffer has depthTexture. Swapping would separate the scene color from its depth on alternating draws.
+  output.needsSwap = false
+  output.uniforms.tAO = { value: ao.gtaoMap }
+  output.uniforms.aoStrength = { value: 0 }
+  function replace(anchor: string, code: string) {
+    const shader = output.material.fragmentShader
+    if (!shader.includes(anchor)) throw new Error(`Unexpected Three.js output shader: missing ${anchor}`)
+    output.material.fragmentShader = shader.replace(anchor, code)
+  }
+  replace('uniform sampler2D tDiffuse;', `$&
+    uniform sampler2D tAO;
+    uniform float aoStrength;`)
+  // AO must darken linear color, not the sRGB values sent to the canvas.
+  replace('gl_FragColor = texture2D( tDiffuse, vUv );', `$&
+    gl_FragColor.rgb *= mix(vec3(1.0), texture2D(tAO, vUv).rgb, aoStrength);`)
+  // MSAA partially covers transparent edges. Converting premultiplied RGB directly would brighten them.
+  replace(
     'sRGBTransferOETF( gl_FragColor )',
     'vec4(sRGBTransferOETF(vec4(gl_FragColor.rgb / max(gl_FragColor.a, 0.00001), 1.0)).rgb * gl_FragColor.a, gl_FragColor.a)',
   )
@@ -27,7 +44,7 @@ export function createAmbientOcclusion(renderer: WebGLRenderer, scene: Scene, ca
   renderer.info.autoReset = false
   return {
     render(strength: number, dt: number) {
-      ao.blendIntensity = strength
+      output.uniforms.aoStrength.value = strength
       renderer.info.reset()
       composer.render(dt)
     },
@@ -35,9 +52,8 @@ export function createAmbientOcclusion(renderer: WebGLRenderer, scene: Scene, ca
     dispose() {
       renderer.info.autoReset = true
       ao.dispose()
-      // GTAOPass.dispose() in r187 omits these two materials.
+      // GTAOPass.dispose() in r187 leaves the GTAO shader allocated.
       ao.gtaoMaterial.dispose()
-      ao.blendMaterial.dispose()
       output.dispose()
       composer.dispose()
     },
