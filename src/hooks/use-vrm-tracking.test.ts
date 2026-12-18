@@ -360,11 +360,118 @@ describe('useVRMTracking', () => {
     )
   })
 
-  it('applies a new target FPS to the running loop', async () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    vi.stubGlobal('cancelAnimationFrame', () => {})
+  function videoFrames() {
+    const callbacks: VideoFrameRequestCallback[] = []
+    const video = {
+      ...mockVideoRef.current,
+      paused: false,
+      currentTime: 0,
+      requestVideoFrameCallback: (cb: VideoFrameRequestCallback) => callbacks.push(cb),
+      cancelVideoFrameCallback: vi.fn(),
+    }
+    return {
+      current: video,
+      callbacks,
+      present(time: number) {
+        video.currentTime = time
+        callbacks.at(-1)!(0, { mediaTime: time } as VideoFrameCallbackMetadata)
+      },
+    }
+  }
 
+  it('takes the newest video on the first free tick after a busy deadline, even across a loop', async () => {
+    const workers = mockWorkers()
+    const videoRef = videoFrames()
+    const samples: number[] = []
+    vi.stubGlobal('createImageBitmap', async (video: HTMLVideoElement) => {
+      samples.push(video.currentTime)
+      return { close: vi.fn() }
+    })
+    const { result } = renderHook(() => useVRMTracking({ vrm: mockVRM as never, videoRef, targetFps: 10 }))
+    const worker = workers[0]
+    await act(async () => worker.onmessage({ data: { type: 'ready' } }))
+    const tick = result.current.tickTracking
+    videoRef.present(5.8)
+    tick(0)
+    await Promise.resolve()
+    videoRef.present(5.9)
+    tick(100)
+    videoRef.present(0.01)
+    tick(150)
+    expect(samples).toEqual([5.8])
+    const first = worker.postMessage.mock.lastCall![0]
+    if (first.type !== 'frame') throw new Error('expected a frame')
+    worker.onmessage({ data: { type: 'result', envelope: {
+      ...first, counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 }, timings: {},
+      frame: {
+        timestamp: first.timestamp, source: { width: 640, height: 480 },
+        face: null, body: null, leftHand: null, rightHand: null, view: null, placement: null,
+      },
+    } } })
+    tick(154)
+    await Promise.resolve()
+    expect(samples).toEqual([5.8, 0.01])
+    expect(worker.postMessage.mock.lastCall![0]).toMatchObject({ timestamp: 154, seq: 2 })
+    worker.onmessage({ data: { type: 'error', message: 'bad frame' } })
+    videoRef.present(0.05)
+    tick(200)
+    tick(253)
+    expect(samples).toHaveLength(2)
+    tick(254)
+    expect(samples).toEqual([5.8, 0.01, 0.05])
+  })
+
+  it('does not reuse a frame on pause, source replacement, stop, or teardown', async () => {
+    const workers = mockWorkers()
+    const videoRef = videoFrames()
+    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('frame unavailable')))
+    const { result, rerender, unmount } = renderHook((source: string) => useVRMTracking({
+      vrm: mockVRM as never, videoRef, source,
+    }), { initialProps: '/first.webm' })
+    await act(async () => workers[0].onmessage({ data: { type: 'ready' } }))
+    const tick = result.current.tickTracking
+    videoRef.present(0)
+    tick(100)
+    await Promise.resolve()
+    tick(200)
+    videoRef.current.paused = true
+    videoRef.present(0.1)
+    tick(300)
+    expect(createImageBitmap).toHaveBeenCalledOnce()
+    videoRef.current.paused = false
+    videoRef.present(0.2)
+    tick(400)
+    await Promise.resolve()
+    expect(createImageBitmap).toHaveBeenCalledTimes(2)
+    const old = videoRef.callbacks.at(-1)!
+    const staleId = videoRef.callbacks.length
+    rerender('/second.webm')
+    expect(videoRef.current.cancelVideoFrameCallback).toHaveBeenCalledExactlyOnceWith(staleId)
+    await act(async () => workers[1].onmessage({ data: { type: 'ready' } }))
+    old(0, {} as VideoFrameCallbackMetadata)
+    expect(result.current.tickTracking).toBe(tick)
+    tick(500)
+    expect(createImageBitmap).toHaveBeenCalledTimes(2)
+    videoRef.present(0)
+    tick(510)
+    await Promise.resolve()
+    expect(createImageBitmap).toHaveBeenCalledTimes(3)
+    videoRef.present(0.05)
+    act(() => result.current.stop())
+    tick(600)
+    act(() => result.current.start())
+    tick(700)
+    expect(createImageBitmap).toHaveBeenCalledTimes(3)
+    videoRef.present(0.1)
+    tick(710)
+    expect(createImageBitmap).toHaveBeenCalledTimes(4)
+    unmount()
+    expect(videoRef.current.cancelVideoFrameCallback).toHaveBeenCalledTimes(3)
+    tick(900)
+    expect(createImageBitmap).toHaveBeenCalledTimes(4)
+  })
+
+  it('applies a new target FPS to the running session without a video callback API', async () => {
     const { result, rerender } = renderHook(
       ({ targetFps }) =>
         useVRMTracking({
@@ -376,16 +483,15 @@ describe('useVRMTracking', () => {
         }),
       { initialProps: { targetFps: undefined as number | undefined } },
     )
-    await vi.waitFor(() => {
-      expect(result.current.isTracking).toBe(true)
-    })
+    await act(async () => {})
+    expect(result.current.isTracking).toBe(true)
 
     vi.mocked(detect).mockClear()
-    for (let t = 0; t <= 1000; t += 10) frames.splice(0).forEach(cb => cb(t))
+    for (let t = 10; t <= 1000; t += 10) result.current.tickTracking(t)
     expect(detect).toHaveBeenCalledTimes(10)
     rerender({ targetFps: 20 })
     vi.mocked(detect).mockClear()
-    for (let t = 1010; t <= 2000; t += 10) frames.splice(0).forEach(cb => cb(t))
+    for (let t = 1010; t <= 2000; t += 10) result.current.tickTracking(t)
     expect(detect).toHaveBeenCalledTimes(20)
   })
 
@@ -413,30 +519,8 @@ describe('useVRMTracking', () => {
   })
 
   it('falls back to main-thread tracking when the worker fails after init', async () => {
-    const workers: FakeWorker[] = []
-    class FakeWorker {
-      onmessage: ((e: { data: unknown }) => void) | null = null
-      onerror: (() => void) | null = null
-      postMessage = vi.fn()
-      terminate = vi.fn()
-      constructor() {
-        workers.push(this)
-      }
-    }
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('Worker', FakeWorker)
+    const workers = mockWorkers()
     vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close: vi.fn() }))
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    vi.stubGlobal('cancelAnimationFrame', () => {})
-    let now = 0
-    const runFrames = async (count: number) => {
-      for (let i = 0; i < count; i++) {
-        now += 100
-        frames.splice(0).forEach((cb) => cb(now))
-        await act(async () => {})
-      }
-    }
-
     const { result } = renderHook(() =>
       useVRMTracking({
         vrm: mockVRM as never,
@@ -454,7 +538,7 @@ describe('useVRMTracking', () => {
     await vi.waitFor(() => {
       expect(result.current.isTracking).toBe(true)
     })
-    await runFrames(1)
+    await act(async () => result.current.tickTracking(100))
     expect(workers[0].postMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: 'frame' }),
       expect.anything(),
@@ -464,19 +548,12 @@ describe('useVRMTracking', () => {
       workers[0].onerror!()
     })
     vi.mocked(detect).mockClear()
-    await runFrames(3)
-
-    expect(detect).toHaveBeenCalled()
+    for (const t of [200, 210, 300, 310, 400]) result.current.tickTracking(t)
+    expect(detect).toHaveBeenCalledTimes(3)
   })
 
   it('changes sessions on every restart but changes epoch only for input or re-enable', async () => {
     const workers = mockWorkers()
-    let tick!: FrameRequestCallback
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      tick = cb
-      return 1
-    })
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
     vi.stubGlobal(
       'createImageBitmap',
       vi.fn(async () => ({ close: vi.fn() })),
@@ -495,7 +572,7 @@ describe('useVRMTracking', () => {
     async function frame() {
       const worker = workers.at(-1)!
       await act(async () => worker.onmessage({ data: { type: 'ready' } }))
-      await act(async () => tick(100))
+      await act(async () => result.current.tickTracking(100))
       const message = worker.postMessage.mock.lastCall![0]
       if (message.type !== 'frame') throw new Error('expected frame')
       return message
@@ -524,9 +601,6 @@ describe('useVRMTracking', () => {
 
   async function faceSession(options: { faceTracking?: boolean; smoothing?: number } = {}) {
     const workers = mockWorkers()
-    let tick!: FrameRequestCallback
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { tick = cb; return 1 })
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
     vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ close: vi.fn() })))
     const head = new Object3D()
     const vrm = { ...mockVRM, humanoid: { getNormalizedBoneNode: (name: string) => name === 'head' ? head : null } }
@@ -536,7 +610,7 @@ describe('useVRMTracking', () => {
     const clock = vi.spyOn(performance, 'now')
     onTestFinished(() => clock.mockRestore())
     async function publish(time: number) {
-      await act(async () => tick(time))
+      await act(async () => result.current.tickTracking(time))
       const request = worker.postMessage.mock.lastCall![0]
       if (request.type !== 'frame') throw new Error('expected frame')
       clock.mockReturnValue(time)

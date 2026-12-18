@@ -9,6 +9,7 @@ import { AvatarAdapter, trackingParts, type TrackingChannels } from '../lib/avat
 import { ViewpointFollower } from '../lib/camera/viewpoint-follower'
 import { isVideoReady, waitForVideoReady } from '../lib/capture/video-readiness'
 import { useTrackingStore } from '../stores/tracking-store'
+import { FramePacer } from '../lib/perf/frame-pacing'
 import { trackingProfiler } from '../lib/perf/profiler-instances'
 
 export interface UseVRMTrackingOptions extends TrackingChannels {
@@ -16,9 +17,7 @@ export interface UseVRMTrackingOptions extends TrackingChannels {
   videoRef: React.RefObject<HTMLVideoElement | null>
   source?: MediaStream | string | null
   captureFailed?: boolean
-  /** Default: true. */
   enabled?: boolean
-  /** Range and default: {@link smoothingControl}. */
   smoothing?: number
   /** Target submissions per second. Range and default: {@link trackingRate}. */
   targetFps?: number
@@ -27,12 +26,13 @@ export interface UseVRMTrackingOptions extends TrackingChannels {
 export interface UseVRMTrackingResult {
   follower: ViewpointFollower
   capabilities?: AvatarAdapter['expressions']['capabilities']
+  tickTracking: (timestamp: number) => void
   updateAvatar: (now: number, dt: number, base: CameraBase, onCamera?: OnCamera) => void
   isTracking: boolean
   isInitializing: boolean
   isWaitingForVideo: boolean
   error: Error | null
-  /** Restarts the frame loop after stop(). Does nothing before init finishes. */
+  /** Resumes tracking after stop(). Does nothing before init finishes. */
   start: () => void
   stop: () => void
 }
@@ -54,6 +54,8 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   const error = useTrackingStore((s) => s.error)
   const settings = useRef(options)
   settings.current = options
+  const tickRef = useRef<((timestamp: number) => void) | null>(null)
+  const tickTracking = useCallback((timestamp: number) => tickRef.current?.(timestamp), [])
   const controls = useRef<{ start(): void; stop(): void } | null>(null)
   const stopForCaptureFailure = useRef<(() => void) | null>(null)
   const follower = useMemo(() => new ViewpointFollower(), [])
@@ -78,31 +80,39 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     let paused = false
     let videoWait: AbortController | undefined
     let generation = 0
-    let raf: number | undefined
-    let lastSubmit = 0
+    let videoFrame: number | undefined
     const set = useTrackingStore.setState
-    function loop(timestamp: number) {
-      raf = requestAnimationFrame(loop)
-      const interval = 1000 / (settings.current.targetFps ?? trackingRate.initial)
-      const elapsed = timestamp - lastSubmit
-      if (elapsed >= interval && isVideoReady(video!)) {
-        lastSubmit = timestamp - (elapsed % interval)
-        controller.submit(video!, timestamp, useTrackingStore.getState().debugEnabled)
-      }
+    const stopTicks = () => {
+      tickRef.current = null
+      if (videoFrame !== undefined) video.cancelVideoFrameCallback(videoFrame)
+      videoFrame = undefined
     }
-    function stopLoop() {
-      if (raf !== undefined) cancelAnimationFrame(raf)
-      raf = undefined
-    }
-    function startLoop() {
-      if (raf === undefined && !paused) {
-        set({ pipelineState: 'tracking' })
-        raf = requestAnimationFrame(loop)
+    const startTicks = () => {
+      if (tickRef.current) return
+      const pacer = new FramePacer()
+      let fresh = false
+      const markFresh = () => {
+        if (tickRef.current !== tick) return
+        fresh = true
+        videoFrame = video.requestVideoFrameCallback(markFresh)
       }
+      const submit = (timestamp: number) => {
+        if (videoFrame !== undefined && !fresh) return false
+        if (video.paused || !isVideoReady(video)) return false
+        if (controller.submit(video, timestamp, useTrackingStore.getState().debugEnabled) !== 'accepted') return false
+        fresh = false
+        return true
+      }
+      const tick = (timestamp: number) => {
+        pacer.admit(timestamp, settings.current.targetFps ?? trackingRate.initial, submit)
+      }
+      tickRef.current = tick
+      videoFrame = video.requestVideoFrameCallback?.(markFresh)
+      set({ pipelineState: 'tracking' })
     }
     function fail(error: Error) {
       active = false
-      stopLoop()
+      stopTicks()
       controls.current = null
       set({ pipelineState: 'error', error })
     }
@@ -110,7 +120,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       active = false
       controller.close()
       videoWait?.abort()
-      stopLoop()
+      stopTicks()
       controls.current = null
       stopForCaptureFailure.current = null
       set({ pipelineState: 'idle', pipelineStatus: null, error: null, debugData: null })
@@ -122,7 +132,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
         status(pipelineStatus) {
           generation++
           videoWait?.abort()
-          stopLoop()
+          stopTicks()
           controls.current = null
           set({ pipelineState: 'initializing', pipelineStatus, error: null, debugData: null })
         },
@@ -149,16 +159,16 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
           controls.current = {
             start() {
               paused = false
-              startLoop()
+              startTicks()
             },
             stop() {
               paused = true
-              stopLoop()
+              stopTicks()
               set({ pipelineState: 'idle' })
             },
           }
           if (paused) set({ pipelineState: 'idle' })
-          else startLoop()
+          else startTicks()
         },
         error(reason) {
           fail(new Error(reason))
@@ -201,6 +211,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   return {
     follower,
     capabilities: driver?.expressions.capabilities,
+    tickTracking,
     updateAvatar,
     isTracking: state === 'tracking',
     isInitializing: state === 'initializing',

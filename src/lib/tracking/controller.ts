@@ -14,6 +14,7 @@ interface Callbacks {
   error(reason: string): void
   result(envelope: TrackingEnvelope): void
 }
+type Submission = 'accepted' | 'busy' | 'inactive'
 const ladder = [
   ['worker', 'GPU'],
   ['worker', 'CPU'],
@@ -25,7 +26,7 @@ let nextId = 0
 
 export function startPipeline(landmarker: Landmarker, streamEpoch: number, callbacks: Callbacks, sequence = { current: 0 }) {
   let submit:
-    ((video: HTMLVideoElement, timestamp: number, includeRaw: boolean) => void) | undefined
+    ((video: HTMLVideoElement, timestamp: number, includeRaw: boolean) => Submission) | undefined
   let dispose: (() => void) | undefined
 
   function attempt(index: number, degradedReason?: string) {
@@ -39,8 +40,7 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
     const sessionId = ++nextId
     let active = true
     let ready = false
-    let busy = false
-    let seq = 0
+    let pending: FrameRequest | undefined
     let failures = 0
     let worker: Worker | undefined
     let pipeline: TrackingPipeline | undefined
@@ -63,7 +63,10 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
       if (!active) return
       if (
         message.type === 'result' &&
-        (!busy || message.envelope.sessionId !== sessionId || message.envelope.seq !== seq)
+        (!pending ||
+          message.envelope.sessionId !== pending.sessionId ||
+          message.envelope.streamEpoch !== pending.streamEpoch ||
+          message.envelope.seq !== pending.seq)
       ) {
         return
       }
@@ -72,19 +75,19 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
         ready = true
         callbacks.ready()
       } else if (message.type === 'error') {
-        busy = false
+        pending = undefined
         if (!ready || ++failures >= 3) fallback(message.message)
       } else {
-        busy = false
+        pending = undefined
         failures = 0
         callbacks.result(message.envelope)
       }
     }
     submit = (video, timestamp, includeRaw) => {
-      if (!ready || busy) return
-      busy = true
-      seq = ++sequence.current
-      const request: FrameRequest = { sessionId, streamEpoch, seq, timestamp, includeRaw }
+      if (!ready) return 'inactive'
+      if (pending) return 'busy'
+      const request: FrameRequest = { sessionId, streamEpoch, seq: ++sequence.current, timestamp, includeRaw }
+      pending = request
       if (worker) {
         const target = worker
         watch()
@@ -94,7 +97,7 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
             bitmap = await createImageBitmap(video)
           } catch {
             clearTimeout(timeout)
-            busy = false
+            pending = undefined
             return
           }
           if (!active) {
@@ -112,18 +115,15 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
         }
         void sendFrame()
       } else {
-        let envelope: TrackingEnvelope
+        let message: WorkerOutMessage
         try {
-          envelope = pipeline!.process(video, request)
+          message = { type: 'result', envelope: pipeline!.process(video, request) }
         } catch (error) {
-          receive({
-            type: 'error',
-            message: error instanceof Error ? error.message : String(error),
-          })
-          return
+          message = { type: 'error', message: error instanceof Error ? error.message : String(error) }
         }
-        receive({ type: 'result', envelope })
+        receive(message)
       }
+      return 'accepted'
     }
     if (transport === 'worker') {
       try {
@@ -151,8 +151,8 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
   }
   attempt(0)
   return {
-    submit(video: HTMLVideoElement, timestamp: number, includeRaw: boolean) {
-      submit?.(video, timestamp, includeRaw)
+    submit(video: HTMLVideoElement, timestamp: number, includeRaw: boolean): Submission {
+      return submit?.(video, timestamp, includeRaw) ?? 'inactive'
     },
     close() {
       dispose?.()
