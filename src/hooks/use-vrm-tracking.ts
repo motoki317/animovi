@@ -10,7 +10,7 @@ import { ViewpointFollower } from '../lib/camera/viewpoint-follower'
 import { isVideoReady, waitForVideoReady } from '../lib/capture/video-readiness'
 import { useTrackingStore } from '../stores/tracking-store'
 import { FramePacer } from '../lib/perf/frame-pacing'
-import { trackingProfiler } from '../lib/perf/profiler-instances'
+import { frameOutcomes, trackingProfiler } from '../lib/perf/profiler-instances'
 
 export interface UseVRMTrackingOptions extends TrackingChannels {
   vrm: VRM | null
@@ -54,7 +54,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
   const error = useTrackingStore((s) => s.error)
   const settings = useRef(options)
   settings.current = options
-  const tickRef = useRef<((timestamp: number) => void) | null>(null)
+  const tickRef = useRef<UseVRMTrackingResult['tickTracking'] | null>(null)
   const tickTracking = useCallback((timestamp: number) => tickRef.current?.(timestamp), [])
   const controls = useRef<{ start(): void; stop(): void } | null>(null)
   const stopForCaptureFailure = useRef<(() => void) | null>(null)
@@ -81,8 +81,18 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     let videoWait: AbortController | undefined
     let generation = 0
     let videoFrame: number | undefined
+    let measuredFps: number | undefined
+    let firstSeq = 0
     const set = useTrackingStore.setState
+    const resetMetrics = () => {
+      if (measuredFps === undefined) return
+      measuredFps = undefined
+      frameOutcomes.reset()
+      trackingProfiler.reset()
+    }
+    document.addEventListener('visibilitychange', resetMetrics)
     const stopTicks = () => {
+      resetMetrics()
       tickRef.current = null
       if (videoFrame !== undefined) video.cancelVideoFrameCallback(videoFrame)
       videoFrame = undefined
@@ -97,14 +107,27 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
         videoFrame = video.requestVideoFrameCallback(markFresh)
       }
       const submit = (timestamp: number) => {
-        if (videoFrame !== undefined && !fresh) return false
-        if (video.paused || !isVideoReady(video)) return false
-        if (controller.submit(video, timestamp, useTrackingStore.getState().debugEnabled) !== 'accepted') return false
+        if (video.paused) return false
+        if ((videoFrame !== undefined && !fresh) || !isVideoReady(video)) {
+          frameOutcomes.count('noImage', timestamp)
+          return false
+        }
+        const status = controller.submit(video, timestamp, useTrackingStore.getState().debugEnabled)
+        if (status === 'busy') frameOutcomes.count('busy', timestamp)
+        if (status !== 'accepted') return false
+        if (measuredFps !== undefined) frameOutcomes.count('requests', timestamp)
         fresh = false
         return true
       }
       const tick = (timestamp: number) => {
-        pacer.admit(timestamp, settings.current.targetFps ?? trackingRate.initial, submit)
+        const fps = settings.current.targetFps ?? trackingRate.initial
+        if (video.paused) resetMetrics()
+        else if (measuredFps !== fps) {
+          resetMetrics()
+          firstSeq = sequence.current + 1
+          measuredFps = fps
+        }
+        pacer.admit(timestamp, fps, submit)
       }
       tickRef.current = tick
       videoFrame = video.requestVideoFrameCallback?.(markFresh)
@@ -175,13 +198,18 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
         },
         result(envelope) {
           if (!active || paused) return
+          const receivedAt = performance.now()
           const { counts, raw, timings } = envelope
           if (process.env.NODE_ENV === 'development' && envelope.frame.face) {
             Object.assign(envelope.frame.face.blendshapes, window.animoviBlendshapes)
           }
           if (!driver.engine.observe(envelope.streamEpoch, envelope.seq, envelope.frame, poseTracking)) return
-          for (const [stage, timing] of Object.entries(timings))
-            trackingProfiler.record(stage, timing.lastMs)
+          if (measuredFps !== undefined && envelope.seq >= firstSeq) {
+            frameOutcomes.result(envelope.seq, envelope.frame.timestamp, receivedAt)
+            for (const [stage, timing] of Object.entries(timings)) {
+              trackingProfiler.record(stage, timing.lastMs, receivedAt)
+            }
+          }
           const { debugEnabled, setDebugData } = useTrackingStore.getState()
           if (debugEnabled)
             setDebugData({
@@ -199,7 +227,10 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
       if (pipelineState === 'initializing' || (error && !(error instanceof VideoReadinessError))) return
       dispose()
     }
-    return dispose
+    return () => {
+      document.removeEventListener('visibilitychange', resetMetrics)
+      dispose()
+    }
   }, [enabled, source, videoRef, driver, poseTracking, handTracking])
 
   useEffect(() => {

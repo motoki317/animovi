@@ -23,7 +23,7 @@ export interface TrackingEnvelope extends Pick<FrameRequest, 'sessionId' | 'stre
 }
 
 export class TrackingPipeline {
-  private profiler = new PipelineProfiler(60)
+  private profiler = new PipelineProfiler()
   private constructor(private session: LandmarkerSession) {}
 
   static async open(mode: Landmarker, delegate: Delegate) {
