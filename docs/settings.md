@@ -46,6 +46,8 @@ Sets the maximum number of camera frames animovi sends to tracking per second (5
 
 In either mode, animovi skips a draw if the GPU is still working on the previous one. It leaves image quality and your saved limit unchanged. Press D to compare [actual rates](development/browser-testing.md#read-the-debug-view) with your settings.
 
+If the avatar moves in steps or lags behind you, open the debug view. When **Draw skips/s** counts **GPU busy** ticks, or the **GPU render** bar turns red, drawing is using too much GPU time. Set [Ambient occlusion](#ambient-occlusion) to 0 first, then [Shadows](#shadows). On an M4 Max MacBook with ambient occlusion at 0.1 and shadows at 0.5, turning off ambient occlusion saves about 1.5 ms of GPU time per draw, and turning off shadows saves about 0.9 ms.
+
 ## Camera
 
 Drag to orbit, scroll to zoom, and right-drag to pan. animovi saves the view relative to avatar size, so the shot survives reloads and avatar switches.
