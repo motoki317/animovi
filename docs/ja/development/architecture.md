@@ -24,6 +24,12 @@ AvatarSceneの描画ループ（Three.js + three-vrm）、描画するフレー�
 
 トラッキングの処理時間のほとんどはMediaPipeの推論が占めており、ときどき40msまで跳ね上がります。メインスレッドで動かすと、そのあいだ描画が止まります。そのため、検出とソルバーはWeb Workerで動かします。GPUで失敗すると、[startPipeline](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/controller.ts)はワーカーのCPU、メインスレッドのGPU、メインスレッドのCPUの順に切り替えます。ワーカー自体が失敗したときは、直接メインスレッドに切り替えます。これで、ワーカーやGPUが動かないブラウザでもトラッキングが動き続けます。Dキーを押すと、現在使用中の経路と最後に切り替えた理由を確認できます。
 
+## トラッキングを優先する理由 {#why-tracking-goes-first}
+
+描画がGPUを占有すると、同じGPUを使うトラッキングが遅れます。そのため画面の更新ごとに、描画より先にトラッキングを試みます。古い動きを追わないよう、画像はため込まず、前の処理が終わってから最新の1枚だけを送ります。
+
+WebGLのフェンスで前の描画が未完了とわかれば、待たずに描画を見送ります。
+
 ## ランドマークを回転に変える {#landmarks-become-rotations}
 
 MediaPipeのHolisticは、頭の姿勢も、カメラがユーザーをどの位置から見ているかも返しません。そのため、[推定器](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts)がランドマークから頭の姿勢、位置、視点を求めます。
