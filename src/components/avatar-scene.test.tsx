@@ -6,9 +6,11 @@ import { AmbientLight, DirectionalLight, Object3D, BoxGeometry, Mesh, Vector2, V
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { StrictMode, createRef } from 'react'
+import { CameraRig } from '../lib/camera/camera-rig'
 import { AvatarScene, type AvatarSceneHandle } from './avatar-scene'
 
 const rendererInstances: {
+  setSize: ReturnType<typeof vi.fn>
   shadowMap: { enabled: boolean }
   render: ReturnType<typeof vi.fn>
   setClearColor: ReturnType<typeof vi.fn>
@@ -23,6 +25,15 @@ const sceneInstances: {
 }[] = []
 const timerInstances: { update: ReturnType<typeof vi.fn>; getDelta: ReturnType<typeof vi.fn> }[] = []
 const fakeGl = vi.hoisted(() => ({
+  SYNC_GPU_COMMANDS_COMPLETE: 0x9117,
+  ALREADY_SIGNALED: 0x911a,
+  TIMEOUT_EXPIRED: 0x911b,
+  CONDITION_SATISFIED: 0x911c,
+  WAIT_FAILED: 0x911d,
+  fenceSync: vi.fn((): WebGLSync | null => ({})),
+  clientWaitSync: vi.fn(),
+  deleteSync: vi.fn(),
+  isContextLost: () => false,
   beginQuery: vi.fn(),
   endQuery: vi.fn(),
   createQuery: () => ({}),
@@ -81,10 +92,18 @@ vi.mock('three', async (importOriginal) => {
   }
 })
 
+function animationFrames() {
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+  onTestFinished(() => { vi.unstubAllGlobals() })
+  return (at: number) => act(() => frames.shift()!(at))
+}
+
 describe('AvatarScene', () => {
   beforeEach(() => {
     rendererInstances.length = 0
     vi.clearAllMocks()
+    fakeGl.clientWaitSync.mockReturnValue(fakeGl.ALREADY_SIGNALED)
   })
 
   it('should render canvas element', () => {
@@ -265,49 +284,68 @@ describe('AvatarScene', () => {
   })
 
   it('times drawing on the GPU only while asked to', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    onTestFinished(() => { vi.unstubAllGlobals() })
+    const frame = animationFrames()
     const { rerender } = render(<AvatarScene />)
-    frames.shift()!(100)
+    frame(100)
     expect(fakeGl.beginQuery).not.toHaveBeenCalled()
 
     rerender(<AvatarScene measureGpu />)
-    frames.shift()!(200)
+    frame(200)
     expect(fakeGl.beginQuery).toHaveBeenCalledOnce()
     expect(fakeGl.endQuery).toHaveBeenCalledOnce()
   })
 
   it('measures the GPU on the restored context after a context loss', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    onTestFinished(() => { vi.unstubAllGlobals() })
+    const frame = animationFrames()
     render(<AvatarScene measureGpu />)
-    frames.shift()!(100)
+    frame(100)
     const canvas = rendererInstances[0].domElement
     act(() => { canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })) })
-    frames.shift()!(200)
+    frame(200)
+    expect(rendererInstances[0].render).toHaveBeenCalledOnce()
     expect(fakeGl.getExtension).toHaveBeenCalledOnce()
 
     act(() => { canvas.dispatchEvent(new Event('webglcontextrestored')) })
-    frames.shift()!(300)
+    frame(300)
     expect(fakeGl.getExtension).toHaveBeenCalledTimes(2)
+    expect(rendererInstances[0].render).toHaveBeenCalledTimes(2)
+    expect(fakeGl.clientWaitSync).not.toHaveBeenCalled()
+    expect(fakeGl.fenceSync).toHaveBeenCalledTimes(2)
+  })
+
+  it('disposes AO resources on context loss and uses fresh buffers after restoration', () => {
+    const compose = vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => {})
+    const composers = compose.mock.contexts as EffectComposer[]
+    onTestFinished(() => {
+      compose.mockRestore()
+      useSettingsStore.setState(useSettingsStore.getInitialState())
+    })
+    const frame = animationFrames()
+    useSettingsStore.setState({ ao: 0.5 })
+    render(<AvatarScene />)
+    frame(100)
+    const target = composers[0].readBuffer
+    const disposed = vi.fn()
+    target.addEventListener('dispose', disposed)
+    const canvas = rendererInstances[0].domElement
+    act(() => { canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })) })
+    expect(disposed).toHaveBeenCalledOnce()
+    act(() => { canvas.dispatchEvent(new Event('webglcontextrestored')) })
+    frame(200)
+    expect(composers[1].readBuffer).not.toBe(target)
   })
 
   it('allocates and resizes multisampled AO buffers only while enabled', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    const frame = animationFrames()
     const composers: EffectComposer[] = []
     const compose = vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(function (this: EffectComposer) {
       composers.push(this)
     })
     onTestFinished(() => {
       compose.mockRestore()
-      vi.unstubAllGlobals()
       useSettingsStore.setState(useSettingsStore.getInitialState())
     })
     const { unmount } = render(<AvatarScene />)
-    const frame = (at: number) => frames.shift()!(at)
     frame(100)
     expect(rendererInstances[0].render).toHaveBeenCalledTimes(1)
     expect(compose).not.toHaveBeenCalled()
@@ -324,14 +362,24 @@ describe('AvatarScene', () => {
     expect(ao.blendIntensity).toBe(0.5)
     const disposed = vi.fn()
     const container = screen.getByTestId('avatar-scene')
-    Object.defineProperties(container, { clientWidth: { value: 300 }, clientHeight: { value: 200 } })
-    window.dispatchEvent(new Event('resize'))
-    expect([target.width, target.height, ao.width, ao.height]).toEqual([600, 400, 600, 400])
-    target.addEventListener('dispose', disposed)
+    const renderer = rendererInstances[0]
+    expect(compose.mock.invocationCallOrder[0]).toBeLessThan(fakeGl.fenceSync.mock.invocationCallOrder[1])
+    renderer.setSize.mockClear()
+    for (const width of [500, 300]) {
+      Object.defineProperties(container, { clientWidth: { value: width, configurable: true }, clientHeight: { value: 200 } })
+      window.dispatchEvent(new Event('resize'))
+    }
+    fakeGl.clientWaitSync.mockReturnValueOnce(fakeGl.TIMEOUT_EXPIRED)
+    frame(250)
+    expect(renderer.setSize).not.toHaveBeenCalled()
+    expect(compose).toHaveBeenCalledOnce()
     act(() => useSettingsStore.setState({ ao: 1 }))
     frame(300)
+    expect(renderer.setSize).toHaveBeenCalledExactlyOnceWith(300, 200)
+    expect([target.width, target.height, ao.width, ao.height]).toEqual([600, 400, 600, 400])
     expect(composers[1]).toBe(composer)
     expect(ao.blendIntensity).toBe(1)
+    target.addEventListener('dispose', disposed)
     act(() => useSettingsStore.setState({ ao: 0 }))
     frame(400)
     expect(disposed).toHaveBeenCalledOnce()
@@ -346,12 +394,9 @@ describe('AvatarScene', () => {
   })
 
   it('draws every animation frame unless capped, including after switching back', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    onTestFinished(() => { vi.unstubAllGlobals() })
+    const frame = animationFrames()
     const updateAvatar = vi.fn()
     const { rerender } = render(<AvatarScene updateAvatar={updateAvatar} />)
-    const frame = (at: number) => frames.shift()!(at)
     expect(updateAvatar).not.toHaveBeenCalled()
     frame(100)
     frame(108)
@@ -370,12 +415,7 @@ describe('AvatarScene', () => {
   })
 
   it('advances the VRM by the Timer delta on each drawn frame', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    vi.stubGlobal('cancelAnimationFrame', () => {})
-    onTestFinished(() => {
-      vi.unstubAllGlobals()
-    })
+    const frame = animationFrames()
     timerInstances.length = 0
     const mockVRM = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
 
@@ -383,7 +423,7 @@ describe('AvatarScene', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(12345)
     onTestFinished(() => now.mockRestore())
     render(<AvatarScene vrm={mockVRM as never} drawingFps={60} updateAvatar={updateAvatar} />)
-    frames.splice(0).forEach((cb) => cb(100))
+    frame(100)
 
     expect(updateAvatar).toHaveBeenCalledExactlyOnceWith(12345, 0.016, expect.objectContaining({ camera: expect.objectContaining({ isPerspectiveCamera: true }) }), expect.any(Function))
     expect(updateAvatar).toHaveBeenCalledBefore(mockVRM.update)
@@ -392,26 +432,143 @@ describe('AvatarScene', () => {
     expect(mockVRM.update).toHaveBeenCalledWith(0.016)
     for (const [time, delta, expected] of [[200, 2, 0.1], [300, -1, 0]]) {
       timerInstances[0].getDelta.mockReturnValue(delta)
-      frames.splice(0).forEach((cb) => cb(time))
+      frame(time)
       expect(mockVRM.update).toHaveBeenLastCalledWith(expected)
       expect(updateAvatar.mock.lastCall?.[1]).toBe(expected)
     }
   })
 
-  it('captures a thumbnail from a frame drawn in the same task', async () => {
-    const ref = createRef<AvatarSceneHandle>()
-    render(<AvatarScene ref={ref} />)
+  it('skips all draw work until the previous batch finishes, then resumes without catching up', () => {
+    const frame = animationFrames()
+    const vrm = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
+    const updateAvatar = vi.fn()
+    const controls = vi.spyOn(CameraRig.prototype, 'update')
+    onTestFinished(() => controls.mockRestore())
+    const { unmount } = render(<AvatarScene drawingFps={120} vrm={vrm as never} updateAvatar={updateAvatar} />)
     const renderer = rendererInstances[0]
-    renderer.render.mockClear()
+    frame(100)
+    fakeGl.clientWaitSync.mockReturnValue(fakeGl.TIMEOUT_EXPIRED)
+    frame(110)
+    frame(120)
+    const work = [controls, updateAvatar, vrm.update, renderer.render, fakeGl.fenceSync, timerInstances.at(-1)!.update]
+    for (const fn of work) expect(fn).toHaveBeenCalledOnce()
+    const sync = fakeGl.fenceSync.mock.results[0].value
+    expect(fakeGl.fenceSync).toHaveBeenCalledWith(fakeGl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    expect(fakeGl.clientWaitSync.mock.calls).toEqual([[sync, 0, 0], [sync, 0, 0]])
+    expect(fakeGl.deleteSync).not.toHaveBeenCalled()
 
+    fakeGl.clientWaitSync.mockReturnValue(fakeGl.CONDITION_SATISFIED)
+    frame(130)
+    expect(fakeGl.deleteSync).toHaveBeenCalledExactlyOnceWith(sync)
+    for (const fn of work) expect(fn).toHaveBeenCalledTimes(2)
+    unmount()
+    expect(fakeGl.deleteSync).toHaveBeenCalledTimes(2)
+    expect(fakeGl.deleteSync.mock.lastCall?.[0]).toBe(fakeGl.fenceSync.mock.results[1].value)
+  })
+
+  it('offers reload for a stalled draw but never submits over it', () => {
+    const frame = animationFrames()
+    render(<AvatarScene />)
+    frame(100)
+    fakeGl.clientWaitSync.mockReturnValue(fakeGl.TIMEOUT_EXPIRED)
+    frame(120)
+    expect(screen.queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
+    frame(5000)
+    frame(10000)
+    expect(screen.getByRole('button', { name: /reload/i })).toBeVisible()
+    expect(rendererInstances[0].render).toHaveBeenCalledOnce()
+    fakeGl.clientWaitSync.mockReturnValue(fakeGl.ALREADY_SIGNALED)
+    frame(10010)
+    expect(screen.queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
+    expect(rendererInstances[0].render).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['null fence', 'failed wait'])('limits drawing to the lowest cap after a %s until restore', (failure) => {
+    const frame = animationFrames()
+    if (failure === 'null fence') fakeGl.fenceSync.mockReturnValueOnce(null)
+    else fakeGl.clientWaitSync.mockReturnValueOnce(fakeGl.WAIT_FAILED)
+    render(<AvatarScene />)
+    const { render: draw, domElement } = rendererInstances[0]
+    frame(100)
+    frame(110)
+    frame(166)
+    expect(draw).toHaveBeenCalledOnce()
+    expect(screen.getByRole('status')).toHaveTextContent('15 FPS')
+    if (failure === 'failed wait') expect(fakeGl.deleteSync).toHaveBeenCalledExactlyOnceWith(fakeGl.fenceSync.mock.results[0].value)
+    frame(167)
+    frame(180)
+    expect(draw).toHaveBeenCalledTimes(2)
+    expect(fakeGl.fenceSync).toHaveBeenCalledOnce()
+
+    act(() => { domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true })) })
+    act(() => { domElement.dispatchEvent(new Event('webglcontextrestored')) })
+    frame(190)
+    frame(200)
+    expect(draw).toHaveBeenCalledTimes(4)
+    expect(fakeGl.fenceSync).toHaveBeenCalledTimes(3)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('captures the base camera but presents the normal camera in the same fenced batch', async () => {
+    const frame = animationFrames()
+    const ref = createRef<AvatarSceneHandle>()
+    const updateAvatar = vi.fn()
+    render(<AvatarScene ref={ref} drawingFps={120} updateAvatar={updateAvatar} />)
+    const renderer = rendererInstances[0]
+    const { toBlob } = renderer.domElement
+    frame(100)
     const blob = ref.current!.captureThumbnail()
-
-    // The drawing buffer is not preserved, so toBlob() must run before the browser composites.
-    expect(renderer.render).toHaveBeenCalledTimes(1)
-    expect(renderer.domElement.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.7)
-    expect(renderer.render.mock.invocationCallOrder[0])
-      .toBeLessThan(renderer.domElement.toBlob.mock.invocationCallOrder[0])
+    fakeGl.clientWaitSync.mockReturnValueOnce(fakeGl.TIMEOUT_EXPIRED)
+    frame(110)
+    expect(renderer.render).toHaveBeenCalledOnce()
+    expect(toBlob).not.toHaveBeenCalled()
+    frame(120)
+    expect(renderer.render).toHaveBeenCalledTimes(3)
+    expect(renderer.render.mock.calls[1][1]).toBe(updateAvatar.mock.lastCall?.[2].camera)
+    expect(toBlob).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'image/jpeg', 0.7)
+    expect(renderer.render.mock.invocationCallOrder[1]).toBeLessThan(toBlob.mock.invocationCallOrder[0])
+    expect(toBlob.mock.invocationCallOrder[0]).toBeLessThan(renderer.render.mock.invocationCallOrder[2])
+    expect(renderer.render.mock.calls[2][1]).toBe(renderer.render.mock.calls[0][1])
+    expect(fakeGl.fenceSync).toHaveBeenCalledTimes(2)
+    expect(renderer.render.mock.invocationCallOrder[2]).toBeLessThan(fakeGl.fenceSync.mock.invocationCallOrder[1])
+    fakeGl.clientWaitSync.mockReturnValueOnce(fakeGl.TIMEOUT_EXPIRED)
+    frame(130)
+    expect(updateAvatar).toHaveBeenCalledTimes(2)
+    expect(renderer.render).toHaveBeenCalledTimes(3)
+    frame(140)
+    expect(updateAvatar).toHaveBeenCalledTimes(3)
     await expect(blob).resolves.toBeInstanceOf(Blob)
+  })
+
+  it('cancels an unfinished JPEG on unmount without blocking normal draws during encoding', async () => {
+    const frame = animationFrames()
+    const ref = createRef<AvatarSceneHandle>()
+    const { unmount } = render(<AvatarScene ref={ref} />)
+    const { domElement, render: draw } = rendererInstances[0]
+    domElement.toBlob.mockImplementationOnce(() => {})
+    const request = ref.current!.captureThumbnail()
+    frame(100)
+    frame(120)
+    expect(draw).toHaveBeenCalledTimes(3)
+    expect(domElement.toBlob).toHaveBeenCalledOnce()
+    unmount()
+    domElement.toBlob.mock.calls[0][0](new Blob(['stale']))
+    await expect(request).rejects.toThrow()
+  })
+
+  it('rejects superseded thumbnails and never captures a replacement avatar', async () => {
+    const frame = animationFrames()
+    const ref = createRef<AvatarSceneHandle>()
+    const vrm = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
+    const { rerender, unmount } = render(<AvatarScene ref={ref} vrm={vrm as never} />)
+    const first = ref.current!.captureThumbnail()
+    const second = ref.current!.captureThumbnail()
+    rerender(<AvatarScene ref={ref} vrm={{ ...vrm, scene: new Object3D() } as never} />)
+    frame(100)
+    const last = ref.current!.captureThumbnail()
+    unmount()
+    for (const request of [first, second, last]) await expect(request).rejects.toThrow()
+    expect(rendererInstances[0].domElement.toBlob).not.toHaveBeenCalled()
   })
 })
 
