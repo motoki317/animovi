@@ -38,11 +38,13 @@ On by default. Follows finger curl and spread. If the hand detector misses a han
 
 ### Tracking FPS
 
-Sets the maximum number of camera frames per second sent to tracking (5–20, default 10). Lower values use less CPU, and a slow computer can process fewer frames than the setting.
+Sets the maximum number of camera frames animovi sends to tracking per second (5–20, default 10). Lower values reduce CPU use but leave more time between updates.
 
 ### Drawing FPS
 
-By default, **Match display refresh rate** draws the avatar once per display refresh. Uncheck it to cap drawing at 15–120 frames per second (60 when you first uncheck it).
+**Match display refresh rate** (on by default) limits drawing to one frame per display refresh. Uncheck it to set a limit of 15–120 fps (initially 60).
+
+In either mode, animovi skips a draw if the GPU is still working on the previous one. It leaves image quality and your saved limit unchanged. Press D to compare [actual rates](development/browser-testing.md#read-the-debug-view) with your settings.
 
 ## Camera
 

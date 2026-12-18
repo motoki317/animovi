@@ -19,9 +19,11 @@ animovi leaves out features that need a program outside the page. For example, t
 
 [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/holistic_landmarker) finds face, body, and hand landmarks in the same camera frame. animovi turns those landmarks into head, spine, arm, wrist, and finger rotations, and turns the face blendshape scores into expressions. An arm moves only while the camera sees its hand, so an arm outside the frame rests at your side and does not stretch out in a T-pose.
 
-## Track 10 times a second, draw at full rate
+## Keep the avatar close to your movements {#track-10-times-a-second-draw-at-full-rate}
 
-Tracking is the expensive part, so animovi tracks 10 camera frames per second by default and draws the avatar on every display refresh. On each drawn frame, the avatar moves part of the remaining way toward the latest tracking result, so it moves smoothly between results. When a result is late or tracking briefly loses you, the avatar stays at the last result instead of returning to its rest pose. This keeps a slow computer or a tracking slip from making the avatar move back and forth. You can adjust [Smoothing](settings.md#smoothing) and [Tracking FPS](settings.md#tracking-fps) to balance responsiveness against stability and CPU load.
+By default, animovi tracks up to 10 camera frames a second and draws up to once per display refresh. Each draw moves the avatar toward the latest pose. If tracking briefly loses you, the avatar holds the last pose instead of snapping back to rest.
+
+If the GPU is still working on the previous draw, animovi skips the next one so tracking can continue. The next draw accounts for elapsed time, so fewer draws need not mean slower movement. You can adjust [Smoothing](settings.md#smoothing), [Tracking FPS](settings.md#tracking-fps), and [Drawing FPS](settings.md#drawing-fps) in settings.
 
 ## The view follows you
 

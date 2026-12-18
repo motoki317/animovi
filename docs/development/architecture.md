@@ -24,6 +24,12 @@ AvatarScene render loop (Three.js + three-vrm), on every drawn frame:
 
 Detection and the solvers run in a Web Worker, because MediaPipe inference takes almost all of the tracking time and can spike to 40 ms, which would stall drawing on the main thread. When the GPU fails, [startPipeline](https://github.com/motoki317/animovi/blob/main/src/lib/tracking/controller.ts) falls back to the worker on the CPU, then to the main thread (GPU, then CPU). When the worker itself fails, `startPipeline` skips directly to the main thread. Tracking thus keeps working on a browser where the worker or the GPU fails. Press D to see the active path and the last fallback reason.
 
+## Why tracking goes first
+
+Rendering can tie up the GPU that tracking needs. On each display tick, animovi tries tracking before drawing. It submits only the latest image after the previous request finishes, because queueing images makes the avatar follow old movements.
+
+While the GPU finishes the previous draw, a WebGL fence lets animovi skip drawing without blocking tracking.
+
 ## Landmarks become rotations
 
 MediaPipe Holistic returns landmarks without a head pose or camera viewpoint, so [estimators](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts) derive head pose, placement, and viewpoint from the landmarks.
