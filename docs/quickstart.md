@@ -4,6 +4,9 @@ You need a webcam, a browser with WebGL2, and a VRM avatar (`.vrm` or `.glb`, VR
 
 1. Open [animovi.toki317.dev](https://animovi.toki317.dev) and allow camera access.
 2. In the settings panel on the right, click **Import VRM** and choose your avatar file.
+
+   ![Import VRM button at the top of the settings panel](./images/import.webp)
+
 3. Face the camera, then blink, talk, and raise a hand. The avatar follows.
 4. Press P to hide the settings panel, and press P again to bring it back.
 

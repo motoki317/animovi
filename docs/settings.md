@@ -134,6 +134,8 @@ Choose a file with **Upload Background Image**. After a reload, animovi shows th
 
 Press D or click **Debug (D)** at the bottom of the settings panel to see what animovi detects and how fast it tracks and draws. Repeat either action to hide the view.
 
+![Draw skips/s and GPU render in the debug view](./images/debug.webp)
+
 - **Detection:** A green dot means animovi detects your face, pose, or the corresponding hand.
 - **Frame rates:** Compare each **target** with the last second. **requests/s** counts accepted tracking requests. **results/s** counts replies. **draws/s** counts draws submitted to the GPU, not frames shown on screen.
 - **Tracking skips/s:** Counts ticks skipped because tracking was still busy (**busy**) or had no new image (**no image**).
