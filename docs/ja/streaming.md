@@ -1,32 +1,32 @@
 # 配信
 
-animoviをアプリとしてインストールし、そのウィンドウを配信ソフトでキャプチャします。以下は[OBS Studio](https://obsproject.com/)での手順です。ほかの配信ソフトにも、同じようなウィンドウキャプチャとクロマキーの機能があります。
+配信ソフトでアプリのウィンドウを取り込みます。ここでは[OBS Studio](https://obsproject.com/)を使います。
 
-1. Chromeで[animovi.toki317.dev](https://animovi.toki317.dev)を開き、[アプリとしてインストール](https://support.google.com/chrome/answer/9658361?hl=ja)します。animoviが専用のウィンドウで開きます。
-2. **Background**で**Solid Color**を選び、緑のプリセットをクリックします。Pキーを押して設定パネルを隠します。
+1. Chromeで[animovi](https://animovi.toki317.dev)を開き、[アプリとしてインストール](https://support.google.com/chrome/answer/9658361?hl=ja)します。
+2. **Background** の **Solid Color** で緑を選び、**P** キーでパネルを隠します。
 
    ![BackgroundのSolid Colorと緑のプリセット](../images/background-solid.webp)
 
-3. OBSで、animoviのウィンドウをキャプチャするソースを追加します。macOSでは[macOS画面キャプチャ](https://obsproject.com/kb/macos-screen-capture-source)、WindowsとLinuxでは[ウィンドウキャプチャ](https://obsproject.com/kb/window-capture-sources)を使います。ソースからウィンドウのタイトルバーをクロップして取り除きます。
-4. ソースに[クロマキー](https://obsproject.com/kb/chroma-key-filter)フィルタを追加します。標準のキーの色が緑なので、そのまま背景が消えます。
+3. macOSでは[macOS画面キャプチャ](https://obsproject.com/kb/macos-screen-capture-source)、WindowsとLinuxでは[ウィンドウキャプチャ](https://obsproject.com/kb/window-capture-sources)でanimoviを取り込み、タイトルバーを切り取ります。
+4. [クロマキー](https://obsproject.com/kb/chroma-key-filter)フィルタを追加します。色は標準の緑のままにします。
 
-animoviのウィンドウは、OBSの横やサブディスプレイなどに、一部でも画面に出しておいてください。ほかのウィンドウで完全に隠れると、ブラウザが描画を止めます。その間、ウィンドウが再び見えるようになるまで、OBSには停止直前のフレームが映り続けます。
+> 映像が止まらないように、ウィンドウの一部は常に画面に出しておきます。
 
 ## OBSのブラウザソース {#browser-source-in-obs}
 
-OBSの[ブラウザソース](https://obsproject.com/kb/browser-source)でanimoviを読み込むこともできます。ブラウザソースは独自のブラウザで動くので、カメラへのアクセス許可とアバターの読み込みも、ブラウザソースで別に行います。
+[OBSのブラウザソース](https://obsproject.com/kb/browser-source)では、カメラの許可とアバターの読み込みが別途必要です。
 
-1. OBSを[起動オプション](https://obsproject.com/kb/launch-parameters)`--enable-media-stream`付きで起動します。付けずに起動すると、animoviに「Camera error: Permission denied」と表示されます。起動オプションはOBSの起動時にだけ効くので、OBSがすでに動いているときは先に終了します。
+1. OBSを終了し、[`--enable-media-stream`](https://obsproject.com/kb/launch-parameters)を付けて起動します。付けないとカメラを使えません。
 
-   macOSでは、次のコマンドを実行して「OBS (camera)」というアプリをアプリケーションフォルダに追加します。
+   macOSでは初回だけ、次のコマンドで起動用アプリを作ります。
 
    ```sh
    osacompile -o "/Applications/OBS (camera).app" -e 'do shell script "open -a OBS --args --enable-media-stream"'
    ```
 
-   OBSは毎回「OBS (camera)」から開きます。
-2. URLを`https://animovi.toki317.dev`にしてブラウザソースを追加し、幅と高さをキャンバスのサイズに合わせます。
-3. ソースを選んで**Interact**（対話）をクリックします。開いたウィンドウで**Import VRM**をクリックしてアバターを選び、Pキーを押して設定パネルを隠します。アバターと設定は、OBSを再起動しても残ります。
-4. 背景を透過するには、Interactのウィンドウで**Background**の**Transparent (OBS)** を選びます。
+   毎回「アプリケーション」の **OBS (camera)** から起動します。
+2. ブラウザソースに `https://animovi.toki317.dev` を指定し、幅と高さをキャンバスに合わせます。
+3. ソース → **Interact**（対話）→ **Import VRM** でアバターを選び、**P** キーでパネルを隠します。
+4. 透過するには **Interact** で **Background → Transparent (OBS)** を選びます。
 
    ![BackgroundのTransparent (OBS)](../images/background-obs.webp)

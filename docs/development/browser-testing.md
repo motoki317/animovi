@@ -1,35 +1,28 @@
 # Browser testing
 
-Test tracking with a local clip in a regular browser or with the [agent-browser](https://github.com/vercel-labs/agent-browser) CLI.
+Use a local clip in a browser or [agent-browser](https://github.com/vercel-labs/agent-browser).
 
 ## Feed a video instead of the camera
 
-Bring your own video and VRM. The `?footage=` parameter sends a looping video through the camera tracking pipeline.
-
-1. Copy a video of a person to `public/`, with a name that matches `public/__perf_footage.*`. Git and Docker ignore that pattern.
+1. Copy a video of a person to `public/` with a name matching `public/__perf_footage.*`. Git and Docker ignore that pattern.
 2. Run `npm run dev`, open `http://localhost:3000`, and import a VRM with **Import VRM**. In agent-browser, run `agent-browser upload '[data-testid="vrm-file-input"]' <path to the .vrm file>`.
 3. Open `/?footage=/<file name>`, for example `/?footage=/__perf_footage.mp4`. The app restores the last-used VRM. `/?footage=1` is short for `/?footage=/__perf_footage.webm`.
 
-Press D to see stage timings. Use the same clip for each comparison. A video without a person, such as a solid color, keeps the avatar in its rest pose, which suits screenshots on a machine without a camera.
+Reuse the same clip for comparisons. For rest-pose screenshots, use a solid-color clip.
 
 ## Read the debug view
 
-See [Debug view](../settings.md#debug-view) for detection, frame rates, skips, and time bars. For a closer look:
+Press **D**. [Check GPU load](../settings.md#debug-view) while the clip loops.
 
-- Tracking status: the pipeline state, the transport, delegate, and landmarker in use, the last fallback reason. If GPU synchronization fails, animovi limits drawing to 15 FPS.
-- **new poses drawn/s** counts each result only on its first draw. If it stays below **results/s**, check **replaced before draw/s** for results overwritten before use.
-- Each reply gives **Request to result** (from the request tick) and **Result gap** (since the previous reply). Each draw gives **Pose age at draw** from the same request tick. Each row shows the latest time and **p95** (95th percentile) of up to 60 samples.
-- **frame** shows how long it takes to process one frame, excluding the wait for the next one. **Tracking** measures from the start of MediaPipe detection to the end of the solver. **Drawing** measures the main thread’s work for one draw, including submitting commands to the GPU.
-- With **Match display refresh rate** on, the drawing budget uses the shortest of the last 60 animation intervals, including skipped draws, up to 16.7 ms.
-- **CPU** rows measure main-thread JavaScript. **GPU render** measures GPU time only with the debug view open.
-- Camera follow: follow mode, dolly factor, pan in source heights, footage time when a clip plays, azimuth and elevation in degrees, angle confidence, and render camera position. The mode is `off`, `position`, `position-and-angle`, or `calibrating` while the follower captures a neutral sample. Use the footage time to find the matching video frame.
-- **Pose: raw vs applied**, collapsed by default: two stick figures, the raw MediaPipe landmarks and the VRM bones. Drag to rotate them. For shoulders, elbows, spine, and head, `raw` shows what the latest detection would write and `app` shows the applied rotation after smoothing. Both readouts use degrees and include the spine yaw gain and VRM-version sign correction. They converge when the pose holds still. agent-browser can read the table as page text.
-- **Blendshapes**, collapsed by default: the smoothed face blendshape scores as bars.
+- **Dropped poses:** Compare **results/s** with **new poses drawn/s**. Check **replaced before draw/s** for overwritten results.
+- **Lag:** Compare **Request to result** with **Pose age at draw** to spot delays after tracking. **GPU render** only measures while the debug view is open.
+- **Wrong pose:** Use the footage time to match a frame. Open **Pose: raw vs applied** and drag to rotate. Hold still to compare `raw` with the smoothed `app` angles.
+- **Face:** Expand **Blendshapes** to check the smoothed scores.
 
 ## Face channels the clips do not show
 
-In a development build (`npm run dev`), set `window.animoviBlendshapes = { browInnerUp: 1 }` in the browser console to test a raised brow. The override replaces only the named scores when MediaPipe detects a face. Set `window.animoviBlendshapes = undefined` to clear it.
+With a face in view during `npm run dev`, run `window.animoviBlendshapes = { browInnerUp: 1 }` in the dev console to raise the brows. Clear it with `window.animoviBlendshapes = undefined`.
 
 ## Tabs stuck at about:blank
 
-If every tab resets to `about:blank`, run `agent-browser doctor` to clear stale daemon files left by a version mismatch. If the problem persists, `agent-browser doctor --fix` can reinstall Chrome as part of its repairs.
+Run `agent-browser doctor`. If tabs still reset, run `agent-browser doctor --fix`. This command may reinstall Chrome.

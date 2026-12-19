@@ -1,6 +1,6 @@
 # Settings
 
-The settings panel on the right of animovi holds every setting, from top to bottom in the order of this page. animovi saves the settings in your browser and restores them on your next visit. Press P to hide or show the panel.
+Press **P** to show or hide the panel. This browser saves your settings.
 
 ## Avatar
 
@@ -8,19 +8,17 @@ The settings panel on the right of animovi holds every setting, from top to bott
 
 ### Import VRM
 
-Choose a `.vrm` or `.glb` file with a VRM 0.x or 1.x avatar. animovi starts without an avatar until you import one. [Avatars](avatars/) explains what animovi needs from the file.
-
-The line above **Import VRM** shows how animovi drives the loaded avatar's face, for example "Perfect Sync 0 · preset blink · preset mouth · bone gaze". [Face](avatars/#face) explains each item.
+Choose a [VRM avatar](avatars/) (`.vrm` or `.glb`, VRM 0.x or 1.x). [Check face support](avatars/#face).
 
 ### Avatar gallery
 
-Click a thumbnail to switch avatars or its **X** to delete it. animovi saves up to 10 avatars in your browser and restores the last one you used. Importing an 11th avatar removes the least recently used one.
+Click a thumbnail to switch or **X** to delete. The browser restores your last avatar. Importing an 11th removes the least recently used of the 10 saved avatars.
 
 ## Tracking
 
 ### Smoothing
 
-Steadies the avatar's movement. Range 0–0.9, default 0.7. Higher values steady it more but make it follow you with more delay, and 0 turns smoothing off. Facial expressions and gaze ignore this setting and follow at a fixed rate. [Design](design.md#track-10-times-a-second-draw-at-full-rate) explains how the avatar moves between tracking results.
+0–0.9, default 0.7. Higher values reduce jitter but add delay. Set to 0 to turn off. Does not affect facial expressions or gaze.
 
 ### Face Tracking
 
@@ -28,57 +26,55 @@ On by default. Follows head movement, facial expressions, and gaze.
 
 ### Pose Tracking
 
-On by default. Keep your elbows and wrists in view so the avatar can follow your arms. An arm drops to your side if the camera loses it.
-
-Forearm rotation and wrist movement work even with **Hand Tracking** off.
+On by default. Keep elbows and wrists visible or the avatar may lower its arms. Wrist tracking works without **Hand Tracking**.
 
 ### Hand Tracking
 
-On by default. Follows finger curl and spread. If the hand detector misses a hand, the fingers hold their last pose until the arm rests.
+On by default. Tracks finger curl and spread.
 
 ### Tracking FPS
 
-Sets the maximum number of camera frames animovi sends to tracking per second (5–20, default 10). Lower values reduce CPU use but leave more time between updates.
+5–20 fps, default 10. Lower values save CPU but update the pose less often.
 
 ### Drawing FPS
 
-**Match display refresh rate** (on by default) limits drawing to one frame per display refresh. Uncheck it to set a limit of 15–120 fps (initially 60).
+**Match display refresh rate** is on by default. Turn it off to set 15–120 fps (initially 60).
 
 #### If the avatar moves in steps or lags
 
-Press D to open the [debug view](#debug-view). If **Draw skips/s** shows a **GPU busy** count above 0 or the **GPU render** bar is red, set [Ambient occlusion](#ambient-occlusion) to 0. If the avatar still lags, set [Shadows](#shadows) to 0.
+[Check GPU load in the debug view](#debug-view).
 
 ## Camera
 
-Drag to orbit, scroll to zoom, and right-drag to pan. animovi saves the view relative to avatar size, so the shot survives reloads and avatar switches.
+Drag to orbit · Scroll to zoom · Right-drag to pan
 
 ### Height
 
-Moves the view up or down. Range −1.5 to 0.5, default 0.2, measured in rest-pose hip-to-head lengths.
+−1.5 to 0.5, default 0.2 (rest-pose hip-to-head lengths). Moves the view up or down.
 
 ### Distance
 
-Moves the view closer or farther away. Range 0.8–6, default 3.4, in the same units as **Height**.
+0.8–6, default 3.4 (same units as **Height**). Moves the view closer or farther away.
 
 ### Follow position
 
-On by default. Moves and resizes the avatar on screen as you move across the camera image or lean toward the camera. When tracking loses you, the avatar stays where it was on screen.
+On by default. Follows your position and distance from the camera.
 
 ### Moving camera
 
-Off by default and available when **Follow position** is on. Turns the view as the physical camera moves above, below, or around you. Turning your head and shoulders in front of a fixed camera can also turn the view.
+Off by default. Requires **Follow position**. Turns the view with the camera. Turning your head or shoulders can also turn the view.
 
 ### Position smoothing
 
-Sets how quickly the view follows your position. Range 0–1 s, default 0.30 s. At 0 s, it follows immediately.
+0–1 s, default 0.30 s. Smooths changes in position. Set to 0 for immediate movement.
 
 ### Angle smoothing
 
-Sets how quickly the view turns when **Moving camera** is on. Range 0–2 s, default 0.80 s. At 0 s, it turns immediately.
+0–2 s, default 0.80 s. Turn smoothing for **Moving camera**. Set to 0 for immediate turns.
 
 ### Recenter (R)
 
-Captures a new neutral position for camera follow. Press R or click **Recenter (R)**.
+Press **R** or click **Recenter** to center the view on your current position.
 
 ### Reset view
 
@@ -88,33 +84,33 @@ Restores the default head-and-chest shot.
 
 ### Light
 
-Sets sun brightness. Range 0–2, default 1.
+0–2, default 1. Sets sun brightness.
 
 ### Ambient
 
-Brightens shaded areas. Range 0–1, default 0.
+0–1, default 0. Brightens shaded areas.
 
 ### Sun yaw
 
-Turns the sun around the avatar. Range −180° to 180°, default −55°. The sun stays in place when the view moves.
+−180° to 180°, default −55°. Sets sun direction around the avatar.
 
 ### Sun pitch
 
-Raises or lowers the sun. Range −30° to 90°, default 40°.
+−30° to 90°, default 40°. Raises or lowers the sun.
 
 ### Shadows
 
-Sets how dark the avatar's cast shadows are. Range 0–1, default 0.5. At 0, the sun casts no shadows.
+0–1, default 0.5. Sets shadow darkness. Set to 0 for no shadows.
 
 ### Ambient occlusion
 
-Darkens creases and corners. Range 0–1, default 0 (off).
+0–1, default 0 (off). Darkens creases and corners.
 
 ## Background
 
 ### Solid Color
 
-Fills the background with the color you pick in **Color**, or with a preset such as green for [chroma keying](streaming.md).
+Pick a color or a preset such as green for [chroma keying](streaming.md).
 
 ### Transparent (OBS)
 
@@ -126,15 +122,14 @@ Choose a file with **Upload Background Image**. After a reload, animovi shows th
 
 ## Debug view
 
-Press D or click **Debug (D)** at the bottom of the settings panel to see what animovi detects and how fast it tracks and draws. Repeat either action to hide the view.
+Press **D** or click **Debug (D)**.
 
 ![Draw skips/s and GPU render in the debug view](./images/debug.webp)
 
-- **Detection:** A green dot means animovi detects your face, pose, or the corresponding hand.
-- **Frame rates:** Compare each **target** with the last second. **requests/s** counts accepted tracking requests. **results/s** counts replies. **draws/s** counts draws submitted to the GPU, not frames shown on screen.
-- **Tracking skips/s:** Counts ticks skipped because tracking was still busy (**busy**) or had no new image (**no image**).
-- **Draw skips/s:** Counts ticks skipped because the GPU was still working on the previous draw (**GPU busy**) or the next draw was not due yet (**cap**).
-- **Time bars:** Red means the average exceeds the time available per frame (the dashed line). Stripes mean no recent GPU reading.
+If **GPU busy** is above 0 or the **GPU render** bar is red:
+
+1. Set [Ambient occlusion](#ambient-occlusion) to 0.
+2. Still lagging? Set [Shadows](#shadows) to 0.
 
 ## Keyboard shortcuts
 

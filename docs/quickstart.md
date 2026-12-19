@@ -1,15 +1,15 @@
 # Quickstart
 
-You need a webcam, a browser with WebGL2, and a VRM avatar (`.vrm` or `.glb`, VRM 0.x or 1.x). If you do not have an avatar yet, you can create one in [VRoid Studio](https://vroid.com/en/studio) or find one on [VRoid Hub](https://hub.vroid.com/en).
+You need a webcam, a WebGL2 browser, and a VRM 0.x or 1.x avatar (`.vrm` or `.glb`). If you do not have an avatar, [make one](https://vroid.com/en/studio) or [find one](https://hub.vroid.com/en).
 
-1. Open [animovi.toki317.dev](https://animovi.toki317.dev) and allow camera access.
-2. In the settings panel on the right, click **Import VRM** and choose your avatar file.
+1. Open [animovi](https://animovi.toki317.dev) and allow camera access.
+2. Click **Import VRM** and choose your file.
 
    ![Import VRM button at the top of the settings panel](./images/import.webp)
 
-3. Face the camera, then blink, talk, and raise a hand. The avatar follows.
-4. Press P to hide the settings panel, and press P again to bring it back.
+3. Face the camera. Blink, talk, and raise a hand.
+4. Press **P** to hide or show the panel.
 
 ![animovi with an avatar on the left and the settings panel on the right](./images/main.webp)
 
-animovi saves your avatar and settings in the browser and restores them on your next visit. When you move to a new seat, press R so that animovi takes your new position as the center of the view.
+If you change seats, press **R** to recenter.
