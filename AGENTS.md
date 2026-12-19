@@ -17,9 +17,10 @@
 - `docs/quickstart.md` holds the only quick start: open the app, import a VRM, and move, readable in a minute.
 - `docs/streaming.md` leads with the installed app captured as a window, the path with the fewest pitfalls in any streaming software. An OBS browser source follows as the OBS-only alternative. Check each step on a real streaming setup before you change it.
 - `docs/settings.md` follows the settings panel from top to bottom, one section per control with its range and default. When you add, rename, or move a control, update its section in the same change.
-- Write only what a reader needs to use, understand, or configure animovi. Link to vendor docs for facts they own, such as OBS, Unity, and VRChat settings. Put contributor instructions in `docs/development/`, and history in commit messages.
+- Link to vendor docs for facts they own, such as OBS, Unity, and VRChat settings. Put contributor instructions in `docs/development/`, and history in commit messages.
 - The design and architecture pages state only the why, about as long as noctiluca's [design page](https://github.com/motoki317/noctiluca/blob/main/docs/design.md). Code-level detail lives in code comments.
 - Tracked files are public. Name test avatars by role (avatar A, a test VRM), and leave out personal names, avatar names, machine names, and home paths.
+- Write only what a user needs to use the app, and show it with a screenshot, a diagram, or structure before text. Cut measurement setups, per-case tables, and test environment names. Memory and disk use stand alone, and a rough speed guide names only the CPU model.
 - Take screenshots from the real app with a freely licensed avatar such as ニコニ立体ちゃん (Alicia Solid), and never commit the avatar file. Crop each screenshot to what its text explains, and save it as WebP under `docs/images/`.
 - Capture the docs site in light mode and the app in its dark theme. Highlight controls with `outline: 3px solid #ff2e93; outline-offset: 2px` on the element. Keep its corner radius.
 - Every docs page has a Japanese counterpart under `docs/ja/` with the same file name, updated in the same PR, and its Japanese text goes through gemini-rewrite.
