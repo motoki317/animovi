@@ -17,7 +17,7 @@ To prepare an avatar:
   aria-label="With your arms level, a T-pose avatar holds its arms level too. An A-pose avatar bends its arms about 40° too far toward the body and its hands cross."
 />
 
-animovi expects the avatar's rest pose to be a T-pose with the arms horizontal, as VRM 1.0 requires ([VRM T-pose](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/tpose.md)). animovi rotates each bone relative to the rest pose. Fingers that are curled at rest stay curled even when you open your hand.
+animovi expects the avatar's rest pose to be a T-pose with the arms horizontal, as VRM 1.0 requires ([VRM T-pose](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/tpose.md)). Fingers that are curled at rest stay curled even when you open your hand.
 
 ## Face
 

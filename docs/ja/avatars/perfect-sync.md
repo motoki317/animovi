@@ -36,9 +36,9 @@
 
 ## 笑顔のまばたき {#smiling-blink}
 
-アニメ調の顔の`^^`のような、笑って目を閉じるブレンドシェイプがアバターにあれば、`EyeBlinkSmileLeft`と`EyeBlinkSmileRight`として追加してください。笑ったときは目を閉じることがよくありますが、この表情がないと、口元が笑っていても目は普通の閉じ方になります。
+アニメ調の顔の`^^`のような、笑って目を閉じるブレンドシェイプがアバターにあれば、`EyeBlinkSmileLeft`と`EyeBlinkSmileRight`として追加してください。
 
-笑っているあいだ、animoviは笑顔の度合いに応じて、それぞれの目の閉じ方を、通常のまばたきの表情（`EyeBlinkLeft`/`EyeBlinkRight`、またはプリセットの`blinkLeft`/`blinkRight`）から`EyeBlinkSmileLeft`/`EyeBlinkSmileRight`へ切り替えます。どちらの表情でも、目の閉じ具合は同じです。両目共通のプリセット`blink`しかない目は普通の閉じ目のままです。このプリセットは両目を一緒に閉じるためです。
+笑顔のまばたきには、左右別のまばたきの表情（`EyeBlinkLeft` と `EyeBlinkRight`、または `blinkLeft` と `blinkRight`）が必要です。両目共通の `blink` だけでは使えません。
 
 これらの名前はARKitの名前ではないので、**Add Perfect Sync Expressions…** のウィンドウには表示されず、ほかのVRMアプリでは無視されます。[フェイストラッキング用のブレンドシェイプがないアバター](#avatars-without-face-tracking-blendshapes)と同じ方法で、手作業で追加してください。少なくとも片方の目でこの表情が使えると、設定パネルのAvatarブロックに「smiling blink」と表示されます。
 

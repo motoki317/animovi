@@ -19,17 +19,15 @@ animovi turns one webcam and one web page into a VTubing setup. It reads your fa
 
 You open a URL and start. Tracking, the avatar, and your settings all live in the browser, so there is nothing to install and the camera image stays on your computer. To stream, you can [install animovi as an app](streaming.md) and capture its window.
 
-animovi leaves out features that need a program outside the page. For example, the iPhone app [iFacialMocap](https://www.ifacialmocap.com/) sends face data over UDP, which a browser cannot receive, so animovi does not read it.
-
 ## One camera tracks the whole upper body
 
-[MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/holistic_landmarker) finds face, body, and hand landmarks in the same camera frame. animovi turns those landmarks into head, spine, arm, wrist, and finger rotations, and turns the face blendshape scores into expressions. An arm moves only while the camera sees its hand, so an arm outside the frame rests at your side and does not stretch out in a T-pose.
+Keep your face, elbows, wrists, and hands in view.
 
 ## Keep the avatar close to your movements {#track-10-times-a-second-draw-at-full-rate}
 
 By default, animovi tracks up to 10 camera frames a second and draws up to once per display refresh. Each draw moves the avatar toward the latest pose. If tracking briefly loses you, the avatar holds the last pose instead of snapping back to rest.
 
-If the GPU is still working on the previous draw, animovi skips the next one so tracking can continue. The next draw accounts for elapsed time, so fewer draws need not mean slower movement. You can adjust [Smoothing](settings.md#smoothing), [Tracking FPS](settings.md#tracking-fps), and [Drawing FPS](settings.md#drawing-fps) in settings.
+For less delay, lower [Smoothing](settings.md#smoothing). If movement looks choppy, check [Tracking FPS](settings.md#tracking-fps) and [Drawing FPS](settings.md#if-the-avatar-moves-in-steps-or-lags).
 
 ## The view follows you
 

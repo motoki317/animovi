@@ -19,17 +19,15 @@ animoviは、Webカメラ1台とWebページ1つでVTuberの環境を作りま�
 
 URLを開けばすぐに始められます。トラッキング、アバター、設定はすべてブラウザ内にあるため、インストールは不要で、カメラ映像もPCの外に出ません。配信では、[animoviをアプリとしてインストール](streaming.md)して、そのウィンドウをキャプチャできます。
 
-ページの外のプログラムが必要な機能は採用していません。たとえばiPhoneアプリの[iFacialMocap](https://www.ifacialmocap.com/)は顔のデータをUDPで送ります。ブラウザはUDPを受信できないため、animoviはこのデータを読みません。
-
 ## カメラ1台で上半身全体を追う {#one-camera-tracks-the-whole-upper-body}
 
-[MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/holistic_landmarker)は、同じカメラフレームから顔、体、手のランドマークを検出します。animoviはこのランドマークを頭、背骨、腕、手首、指の回転に変換し、顔のブレンドシェイプのスコアを表情に変換します。腕は、その手がカメラに映っているあいだだけ動きます。そのため、カメラの枠外に出た腕は体の横に下りたままで、Tポーズのように横へ伸びません。
+顔、ひじ、手首、手が映るようにカメラを置きます。
 
 ## 動きに遅れずに追従するために {#track-10-times-a-second-draw-at-full-rate}
 
 標準では毎秒10回までトラッキングし、画面の更新1回につき最大1回描画します。描画のたびに最新の姿勢へ近づき、一瞬見失っても初期姿勢に戻らず最後の姿勢を保ちます。
 
-GPUが前の描画を終えていなければ、次の描画を見送ってトラッキングを続けます。動きが遅くならないように、次の描画では経過時間に応じて姿勢を変えます。[Smoothing](settings.md#smoothing)、[Tracking FPS](settings.md#tracking-fps)、[Drawing FPS](settings.md#drawing-fps)は設定で調整できます。
+動きの遅れを減らすには[Smoothing](settings.md#smoothing)を下げます。動きがカクつくときは[Tracking FPS](settings.md#tracking-fps)と[Drawing FPS](settings.md#if-the-avatar-moves-in-steps-or-lags)を確認します。
 
 ## 視点があなたを追う {#the-view-follows-you}
 
