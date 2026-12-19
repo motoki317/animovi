@@ -17,7 +17,7 @@ animoviは、`.vrm`または`.glb`ファイルからVRM 0.xまたは1.xのアバ
   aria-label="腕を水平にすると、Tポーズのアバターは腕が水平になります。Aポーズのアバターは腕が体側に約40°曲がりすぎて、両手が交差します。"
 />
 
-animoviは、VRM 1.0の仕様どおり、アバターのレストポーズが腕を水平に伸ばしたTポーズであることを前提にしています（[VRM T-pose](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/tpose.md)）。animoviは各ボーンをレストポーズを基準に回転させるためです。レストポーズで指が曲がっていると、手を開いても指は曲がったままです。
+animoviは、VRM 1.0の仕様どおり、アバターのレストポーズが腕を水平に伸ばしたTポーズであることを前提にしています（[VRM T-pose](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/tpose.md)）。レストポーズで指が曲がっていると、手を開いても指は曲がったままです。
 
 ## 顔 {#face}
 

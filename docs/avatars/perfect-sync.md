@@ -36,9 +36,9 @@ If the avatar's blendshapes use other names, for example Japanese names, the win
 
 ## Smiling blink
 
-If your avatar has a closed-eye smile blendshape, such as the arched `^^` eyes of an anime-style face, add it as `EyeBlinkSmileLeft` and `EyeBlinkSmileRight`. When you laugh, your eyes often close, and without these expressions the avatar closes its eyes with its plain closed-eye shape even under a smiling mouth.
+If your avatar has a closed-eye smile blendshape, such as the arched `^^` eyes of an anime-style face, add it as `EyeBlinkSmileLeft` and `EyeBlinkSmileRight`.
 
-While you smile, animovi shifts each eye's closure from its own blink expression (`EyeBlinkLeft` or `EyeBlinkRight`, or the `blinkLeft` or `blinkRight` preset) to `EyeBlinkSmileLeft` or `EyeBlinkSmileRight` in proportion to the smile. The eye closes by the same amount either way. An eye that has only the combined `blink` preset keeps its plain closed eye, because that preset closes both eyes together.
+Each eye needs its own blink expression (`EyeBlinkLeft` and `EyeBlinkRight`, or `blinkLeft` and `blinkRight`). The combined `blink` preset alone won’t work.
 
 These names are not ARKit names, so the **Add Perfect Sync Expressions…** window does not list them, and other VRM apps ignore them. Add them by hand as in [Avatars without face-tracking blendshapes](#avatars-without-face-tracking-blendshapes). When at least one eye can use them, the Avatar block of the settings panel shows "smiling blink".
 
