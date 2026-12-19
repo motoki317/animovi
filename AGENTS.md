@@ -12,7 +12,7 @@
 ## Docs
 
 - `docs/` is the source of the site at https://animovi-docs.toki317.dev (VitePress, `docs/.vitepress/config.mts`). README.md says what animovi does and links to the site.
-- The sidebar runs in this order: Design (why animovi works this way), Quickstart, Streaming, Settings, Avatars, and Development. Siblings at each level are of one kind and named in the reader's words.
+- The sidebar runs in this order: Quickstart, Streaming, Settings, Avatars, Design, and Development. Siblings at each level are of one kind and named in the reader's words.
 - One topic, one page. A parent page holds what its children share, and each child holds one variant, as in `docs/avatars/` (what animovi reads from a VRM, then Export from VRChat and Add Perfect Sync) and `docs/development/`.
 - `docs/quickstart.md` holds the only quick start: open the app, import a VRM, and move, readable in a minute.
 - `docs/streaming.md` leads with the installed app captured as a window, the path with the fewest pitfalls in any streaming software. An OBS browser source follows as the OBS-only alternative. Check each step on a real streaming setup before you change it.
@@ -21,5 +21,6 @@
 - The design and architecture pages state only the why, about as long as noctiluca's [design page](https://github.com/motoki317/noctiluca/blob/main/docs/design.md). Code-level detail lives in code comments.
 - Tracked files are public. Name test avatars by role (avatar A, a test VRM), and leave out personal names, avatar names, machine names, and home paths.
 - Take screenshots from the real app with a freely licensed avatar such as ニコニ立体ちゃん (Alicia Solid), and never commit the avatar file. Crop each screenshot to what its text explains, and save it as WebP under `docs/images/`.
+- Capture the docs site in light mode and the app in its dark theme. Highlight controls with `outline: 3px solid #ff2e93; outline-offset: 2px` on the element. Keep its corner radius.
 - Every docs page has a Japanese counterpart under `docs/ja/` with the same file name, updated in the same PR, and its Japanese text goes through gemini-rewrite.
 - After a docs change, run `npm ci && npm run build` in `docs/`. The build fails on dead links. [Development](docs/development/index.md#docs) shows how to preview the site and serve the deployed image.

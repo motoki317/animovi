@@ -10,7 +10,6 @@ type Label = Record<Locale, string>
 // One sidebar for every locale, so a page added here appears in both languages.
 // Each parent page holds what its children share, and each child holds one variant.
 const pages: { link: string; text: Label; items?: { link: string; text: Label }[] }[] = [
-  { link: 'design', text: { en: 'Design', ja: '設計' } },
   { link: 'quickstart', text: { en: 'Quickstart', ja: 'クイックスタート' } },
   { link: 'streaming', text: { en: 'Streaming', ja: '配信' } },
   { link: 'settings', text: { en: 'Settings', ja: '設定' } },
@@ -22,6 +21,7 @@ const pages: { link: string; text: Label; items?: { link: string; text: Label }[
       { link: 'avatars/perfect-sync', text: { en: 'Add Perfect Sync', ja: 'パーフェクトシンクを追加' } },
     ],
   },
+  { link: 'design', text: { en: 'Design', ja: '設計' } },
   {
     link: 'development/',
     text: { en: 'Development', ja: '開発' },

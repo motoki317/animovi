@@ -44,9 +44,13 @@ Sets the maximum number of camera frames animovi sends to tracking per second (5
 
 **Match display refresh rate** (on by default) limits drawing to one frame per display refresh. Uncheck it to set a limit of 15–120 fps (initially 60).
 
-In either mode, animovi skips a draw if the GPU is still working on the previous one. It leaves image quality and your saved limit unchanged. Press D to compare [actual rates](development/browser-testing.md#read-the-debug-view) with your settings.
+In either mode, animovi skips a draw if the GPU is still working on the previous one. It leaves image quality and your saved limit unchanged. Press D to compare [actual rates](#debug-view) with your settings.
 
-If the avatar moves in steps or lags behind you, open the debug view. When **Draw skips/s** counts **GPU busy** ticks, or the **GPU render** bar turns red, drawing is using too much GPU time. Set [Ambient occlusion](#ambient-occlusion) to 0 first, then [Shadows](#shadows). On an M4 Max MacBook with ambient occlusion at 0.1 and shadows at 0.5, turning off ambient occlusion saves about 1.5 ms of GPU time per draw, and turning off shadows saves about 0.9 ms.
+#### If the avatar moves in steps or lags
+
+Press D to open the [debug view](#debug-view). If **Draw skips/s** shows a **GPU busy** count above 0 or the **GPU render** bar is red, set [Ambient occlusion](#ambient-occlusion) to 0. If the avatar still lags, set [Shadows](#shadows) to 0.
+
+On an M4 Max MacBook with ambient occlusion at 0.1 and shadows at 0.5, turning off ambient occlusion saves about 1.5 ms of GPU time per draw, and turning off shadows saves about 0.9 ms.
 
 ## Camera
 
@@ -126,10 +130,20 @@ Leaves the background transparent for an [OBS browser source](streaming.md#brows
 
 Choose a file with **Upload Background Image**. After a reload, animovi shows the solid color until you choose an image again.
 
+## Debug view
+
+Press D or click **Debug (D)** at the bottom of the settings panel to see what animovi detects and how fast it tracks and draws. Repeat either action to hide the view.
+
+- **Detection:** A green dot means animovi detects your face, pose, or the corresponding hand.
+- **Frame rates:** Compare each **target** with the last second. **requests/s** counts accepted tracking requests. **results/s** counts replies. **draws/s** counts draws submitted to the GPU, not frames shown on screen.
+- **Tracking skips/s:** Counts ticks skipped because tracking was still busy (**busy**) or had no new image (**no image**).
+- **Draw skips/s:** Counts ticks skipped because the GPU was still working on the previous draw (**GPU busy**) or the next draw was not due yet (**cap**).
+- **Time bars:** Each bar shows the average of the last 60 samples. The thin tick marks the maximum. A bar turns red when the average exceeds the dashed line, which marks the time available per frame (100 ms at 10 fps). Stripes on **GPU render** mean no measurement in the last second.
+
 ## Keyboard shortcuts
 
 | Key | Action |
 |-----|--------|
 | P | Show or hide the settings panel |
 | R | Recenter **Follow position** on your current position |
-| D | Show or hide the [debug view](development/browser-testing.md#read-the-debug-view) of tracking status and timings. **Debug (D)** at the bottom of the panel does the same |
+| D | Show or hide the [debug view](#debug-view) of tracking status and timings. **Debug (D)** at the bottom of the panel does the same |

@@ -44,9 +44,13 @@ VRM 0.xまたは1.xのアバターを含む`.vrm`か`.glb`ファイルを選び�
 
 標準では**Match display refresh rate**がオンで、画面の更新ごとに最大1回描画します。外すと毎秒15〜120回で上限を指定できます（初期値60）。
 
-どちらの場合も、GPUが前の描画を終えていなければ次の描画を見送ります。画質や保存設定は変わりません。Dキーで[実際の回数](development/browser-testing.md#read-the-debug-view)を確認できます。
+どちらの場合も、GPUが前の描画を終えていなければ次の描画を見送ります。画質や保存設定は変わりません。Dキーで[実際の回数](#debug-view)を確認できます。
 
-アバターの動きがカクついたり遅れたりするときは、デバッグ表示を開きます。**Draw skips/s**に**GPU busy**が数えられているときや、**GPU render**のバーが赤くなるときは、描画がGPUの時間を使いすぎています。まず[Ambient occlusion](#ambient-occlusion)を0にし、次に[Shadows](#shadows)を0にします。M4 MaxのMacBookでAmbient occlusionが0.1、Shadowsが0.5のとき、Ambient occlusionを切ると1描画あたりのGPU時間が約1.5 ms、Shadowsを切ると約0.9 ms減ります。
+#### アバターの動きがカクつく、遅れるとき {#if-the-avatar-moves-in-steps-or-lags}
+
+Dキーで[デバッグ表示](#debug-view)を開きます。**Draw skips/s**の**GPU busy**が0より大きいか、**GPU render**のバーが赤くなっていたら、まず[Ambient occlusion](#ambient-occlusion)を0にします。それでも遅れる場合は[Shadows](#shadows)を0にします。
+
+M4 MaxのMacBookでAmbient occlusionが0.1、Shadowsが0.5のとき、Ambient occlusionを切ると1描画あたりのGPU時間が約1.5 ms、Shadowsを切ると約0.9 ms減ります。
 
 ## Camera
 
@@ -126,10 +130,20 @@ VRM 0.xまたは1.xのアバターを含む`.vrm`か`.glb`ファイルを選び�
 
 **Upload Background Image**でファイルを選びます。再読み込みすると、画像を選び直すまでは単色の背景が表示されます。
 
+## デバッグ表示 {#debug-view}
+
+Dキーを押すか、設定パネル下部の **Debug (D)** をクリックすると、検出状況とトラッキングや描画の速さを確認できます。もう一度同じ操作をすると閉じます。
+
+- **検出状況**：顔、姿勢、左右の手のうち、検出できている項目の点が緑になります。
+- **フレームレート**：目標値（**target**）と直近1秒の回数を比べます。**requests/s**はトラッキングの依頼を受け付けた回数、**results/s**は結果を受け取った回数、**draws/s**はGPUに描画を指示した回数です。画面に表示された回数ではありません。
+- **Tracking skips/s**：処理中（**busy**）または新しい画像がない（**no image**）ためにトラッキングを見送った回数です。
+- **Draw skips/s**：前の描画をGPUが処理中（**GPU busy**）のため、または次の描画時刻の前（**cap**）のために描画を見送った回数です。
+- **処理時間**：バーは直近60回の平均、細い目盛りは最大値です。平均が破線（1フレームに使える時間、10 fpsなら100 ms）を超えるとバーが赤くなります。**GPU render**の斜線は直近1秒に測定値がないことを示します。
+
 ## キーボードショートカット {#keyboard-shortcuts}
 
 | キー | 動作 |
 |-----|--------|
 | P | 設定パネルの表示と非表示を切り替える |
 | R | **Follow position**の基準を現在の位置に取り直す |
-| D | トラッキングの状態と処理時間を示す[デバッグ表示](development/browser-testing.md#read-the-debug-view)の表示と非表示を切り替える。パネル下部の **Debug (D)** でも切り替えられる |
+| D | トラッキングの状態と処理時間を示す[デバッグ表示](#debug-view)の表示と非表示を切り替える。パネル下部の **Debug (D)** でも切り替えられる |
