@@ -2,16 +2,22 @@
 
 animovi turns one webcam and one web page into a VTubing setup. It reads your face, upper body, and hands from the camera image and moves a VRM avatar to match.
 
-```
-          your browser (the animovi page)
-         ┌───────────────────────────────────┐
-Webcam ─►│ tracking ─► VRM avatar ─► drawing │─► window capture in your streaming software
-         └───────────────────────────────────┘
-```
+<DesignFlow
+  camera="Webcam"
+  cdn="Public CDNs"
+  downloads="Runtime and models"
+  browser="Your browser"
+  tracking="Tracking"
+  avatar="VRM avatar"
+  drawing="Drawing"
+  capture="Window capture"
+  streaming="Streaming software"
+  aria-label="Camera images stay in the browser. MediaPipe uses the runtime and models from public CDNs to track movement. Streaming software captures only the drawn avatar window."
+/>
 
 ## Everything runs in the page
 
-You open a URL and start. Tracking, the avatar, and your settings all live in the browser, so there is nothing to install and the camera image stays on your computer. The page downloads only the tracking runtime and models from public CDNs. To stream, you can [install animovi as an app](streaming.md) and capture its window.
+You open a URL and start. Tracking, the avatar, and your settings all live in the browser, so there is nothing to install and the camera image stays on your computer. To stream, you can [install animovi as an app](streaming.md) and capture its window.
 
 animovi leaves out features that need a program outside the page. For example, the iPhone app [iFacialMocap](https://www.ifacialmocap.com/) sends face data over UDP, which a browser cannot receive, so animovi does not read it.
 
