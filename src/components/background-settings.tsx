@@ -9,7 +9,6 @@ export type { BackgroundType }
 export interface BackgroundConfig {
   type: BackgroundType
   color?: string
-  imageUrl?: string
   imageFile?: File
 }
 
@@ -41,7 +40,6 @@ export function BackgroundSettings({
     onChange({
       type: newType,
       color: newType === 'solid' ? color : undefined,
-      imageUrl: newType === 'image' ? imageUrl : undefined,
     })
   }
 
@@ -62,6 +60,7 @@ export function BackgroundSettings({
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
+      e.target.value = ''
       onChange({
         type: 'image',
         imageFile: file,

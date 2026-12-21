@@ -21,7 +21,6 @@ interface SettingsState extends Record<SliderKey, number> {
 
   backgroundType: BackgroundType
   backgroundColor: string
-  backgroundImageUrl?: string
 
   cameraFollow: CameraFollow
   setCameraFollow: (mode: CameraFollow) => void
@@ -40,7 +39,6 @@ interface SettingsState extends Record<SliderKey, number> {
 
   setBackgroundType: (type: BackgroundType) => void
   setBackgroundColor: (color: string) => void
-  setBackgroundImageUrl: (url: string | undefined) => void
 
   setCameraFraming: (framing: CameraFraming | null) => void
 
@@ -64,7 +62,6 @@ export const useSettingsStore = create<SettingsState>()(
 
       backgroundType: 'solid',
       backgroundColor: '#1a1a2e',
-      backgroundImageUrl: undefined,
 
       cameraFollow: DEFAULT_CAMERA_FOLLOW,
       setCameraFollow: (cameraFollow) => set({ cameraFollow }),
@@ -82,7 +79,6 @@ export const useSettingsStore = create<SettingsState>()(
 
       setBackgroundType: (backgroundType) => set({ backgroundType }),
       setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
-      setBackgroundImageUrl: (backgroundImageUrl) => set({ backgroundImageUrl }),
 
       setCameraFraming: (cameraFraming) => set({ cameraFraming }),
 
@@ -105,20 +101,17 @@ export const useSettingsStore = create<SettingsState>()(
         if (rest.smoothing === 0.5) rest.smoothing = smoothingControl.initial
         return rest as Partial<SettingsState>
       },
-      // A blob: URL dies with the page, so a stored one never loads after a reload.
-      partialize: ({ backgroundImageUrl: _, ...persisted }) => persisted,
       // Earlier versions stored the URL. Ignore it.
       merge: (persisted, current) => {
-        const saved = persisted as Partial<SettingsState> | undefined
+        const { backgroundImageUrl: _, ...saved } = (persisted ?? {}) as Partial<SettingsState> & { backgroundImageUrl?: string }
         return {
           ...current,
           ...saved,
           ...restoreControls(sliderControls, saved),
-          drawingFps: validSliderValue(drawingCap, saved?.drawingFps) ? saved.drawingFps : null,
-          cameraFollow: saved?.cameraFollow && cameraFollowModes.includes(saved.cameraFollow)
+          drawingFps: validSliderValue(drawingCap, saved.drawingFps) ? saved.drawingFps : null,
+          cameraFollow: saved.cameraFollow && cameraFollowModes.includes(saved.cameraFollow)
             ? saved.cameraFollow : DEFAULT_CAMERA_FOLLOW,
-          cameraFraming: validFraming(saved?.cameraFraming) ? saved.cameraFraming : null,
-          backgroundImageUrl: current.backgroundImageUrl,
+          cameraFraming: validFraming(saved.cameraFraming) ? saved.cameraFraming : null,
         }
       },
     }

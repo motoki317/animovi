@@ -181,15 +181,6 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().lastVrmId).toBeNull()
   })
 
-  it('does not persist the background image URL', () => {
-    useSettingsStore.getState().setBackgroundType('image')
-    useSettingsStore.getState().setBackgroundImageUrl('blob:http://localhost/bg')
-
-    const stored = JSON.parse(localStorage.getItem('animovi-settings')!)
-    expect(stored.state.backgroundType).toBe('image')
-    expect(stored.state).not.toHaveProperty('backgroundImageUrl')
-  })
-
   it('ignores a background image URL stored by an earlier version', async () => {
     localStorage.setItem('animovi-settings', JSON.stringify({
       state: { backgroundType: 'image', backgroundImageUrl: 'blob:http://localhost/dead' },
@@ -199,6 +190,6 @@ describe('useSettingsStore', () => {
     await useSettingsStore.persist.rehydrate()
 
     expect(useSettingsStore.getState().backgroundType).toBe('image')
-    expect(useSettingsStore.getState().backgroundImageUrl).toBeUndefined()
+    expect(useSettingsStore.getState()).not.toHaveProperty('backgroundImageUrl')
   })
 })

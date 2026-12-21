@@ -1,6 +1,19 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('Animovi E2E', () => {
+  test('restores the uploaded background after reload', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('radio', { name: 'Image' }).check()
+    await page.getByLabel('Upload Background Image').setInputFiles({
+      name: 'background.svg', mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="pink"/></svg>'),
+    })
+    const scene = page.getByTestId('avatar-scene')
+    await expect(scene).toHaveCSS('background-image', /blob:/)
+    await page.reload()
+    await expect(scene).toHaveCSS('background-image', /blob:/)
+  })
+
   test('should load app and display avatar scene', async ({ page }) => {
     await page.goto('/')
 
