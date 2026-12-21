@@ -9,6 +9,7 @@ import { AvatarScene, type AvatarSceneHandle } from '../components/avatar-scene'
 import { SettingsPanel } from '../components/settings-panel'
 import { BackgroundSettings, type BackgroundConfig } from '../components/background-settings'
 import { DebugView } from '../components/debug-view'
+import { useBackgroundImage } from '../hooks/use-background-image'
 import { useVRMLoader } from '../hooks/use-vrm-loader'
 import { useVRMTracking } from '../hooks/use-vrm-tracking'
 import { SettingsSlider } from '../components/settings-slider'
@@ -37,7 +38,7 @@ function HomePageContent() {
   const avatarSceneRef = useRef<AvatarSceneHandle>(null)
   const [cameraReady, setCameraReady] = useState(false)
   const framing = settings.cameraFraming ?? DEFAULT_FRAMING
-  const backgroundObjectUrlRef = useRef<string | null>(null)
+  const background = useBackgroundImage()
   const { stream, error: cameraError } = useCamera()
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
   const setDebugEnabled = useTrackingStore((s) => s.setDebugEnabled)
@@ -171,28 +172,11 @@ function HomePageContent() {
     [settings, refreshStoredVRMs]
   )
 
-  const {
-    setBackgroundType,
-    setBackgroundColor,
-    setBackgroundImageUrl,
-  } = settings
-
-  const handleBackgroundChange = useCallback((config: BackgroundConfig) => {
-    setBackgroundType(config.type)
-    if (config.color) {
-      setBackgroundColor(config.color)
-    }
-    if (config.imageFile) {
-      const url = URL.createObjectURL(config.imageFile)
-      if (backgroundObjectUrlRef.current) {
-        URL.revokeObjectURL(backgroundObjectUrlRef.current)
-      }
-      backgroundObjectUrlRef.current = url
-      setBackgroundImageUrl(url)
-    } else if (config.imageUrl) {
-      setBackgroundImageUrl(config.imageUrl)
-    }
-  }, [setBackgroundType, setBackgroundColor, setBackgroundImageUrl])
+  const handleBackgroundChange = (config: BackgroundConfig) => {
+    settings.setBackgroundType(config.type)
+    if (config.color) settings.setBackgroundColor(config.color)
+    if (config.imageFile) void background.upload(config.imageFile)
+  }
 
   const renderSlider = (control: SettingsControl, disabled = false) => (
     <SettingsSlider key={control.key} control={control} value={settings[control.key]} disabled={disabled}
@@ -230,7 +214,7 @@ function HomePageContent() {
           vrm={vrm}
           backgroundType={settings.backgroundType}
           backgroundColor={settings.backgroundColor}
-          backgroundImageUrl={settings.backgroundImageUrl}
+          backgroundImageUrl={background.url}
           onCameraReady={setCameraReady}
           drawingFps={settings.drawingFps}
           measureGpu={debugEnabled}
@@ -327,10 +311,11 @@ function HomePageContent() {
               <BackgroundSettings
                 type={settings.backgroundType}
                 color={settings.backgroundColor}
-                imageUrl={settings.backgroundImageUrl}
+                imageUrl={background.url}
                 onChange={handleBackgroundChange}
                 showPresets={true}
               />
+              {settings.backgroundType === 'image' && background.error && <p role="alert">{background.error}</p>}
             </div>
 
             <div style={{ padding: '1rem', borderTop: '1px solid #444', display: 'flex', gap: '0.5rem' }}>

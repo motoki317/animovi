@@ -2,11 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
+import { loadBackground, saveBackground } from '../lib/background-storage'
 import HomePage from './page'
 import { updateThumbnail } from '../lib/vrm/vrm-storage'
 import { useSettingsStore } from '../stores/settings-store'
 import { useTrackingStore } from '../stores/tracking-store'
 import type { BackgroundConfig } from '../components/background-settings'
+
+vi.mock('../lib/background-storage', () => ({
+  loadBackground: vi.fn(async () => undefined),
+  saveBackground: vi.fn(async () => undefined),
+}))
 
 const mocks = vi.hoisted(() => ({
   loader: {
@@ -362,31 +368,39 @@ describe('HomePage', () => {
     expect(setLastVrmId).toHaveBeenCalledWith(null)
   })
 
-  it('passes the image background URL to the avatar scene', () => {
-    mocks.settings = { backgroundType: 'image', backgroundImageUrl: 'blob:http://localhost/bg' }
+  it('keeps the newly saved background when the initial read finishes late', async () => {
+    const pending = Promise.withResolvers<Blob>()
+    vi.mocked(loadBackground).mockReturnValueOnce(pending.promise)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:new')
     render(<HomePage />)
-
-    expect(screen.getByTestId('avatar-scene'))
-      .toHaveAttribute('data-background-image-url', 'blob:http://localhost/bg')
+    await act(async () => {
+      mocks.props.background!.onChange({ type: 'image', imageFile: new File(['new'], 'new.png') })
+    })
+    await act(async () => pending.resolve(new Blob(['old'])))
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('avatar-scene')).toHaveAttribute('data-background-image-url', 'blob:new')
   })
 
-  it('revokes the previous background image URL when the image changes', () => {
-    vi.spyOn(URL, 'createObjectURL')
-      .mockReturnValueOnce('blob:http://localhost/one')
-      .mockReturnValueOnce('blob:http://localhost/two')
-    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    render(<HomePage />)
-
-    act(() => {
-      mocks.props.background!.onChange({ type: 'image', imageFile: new File(['a'], 'a.png') })
+  it('keeps the restored image on quota failure and releases each URL when done', async () => {
+    vi.mocked(loadBackground).mockResolvedValueOnce(new Blob(['old']))
+    vi.mocked(saveBackground).mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'))
+    vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:old').mockReturnValueOnce('blob:new')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    const { unmount } = render(<HomePage />)
+    const scene = screen.getByTestId('avatar-scene')
+    await waitFor(() => expect(scene).toHaveAttribute('data-background-image-url', 'blob:old'))
+    const upload = () => act(async () => {
+      mocks.props.background!.onChange({ type: 'image', imageFile: new File(['new'], 'new.png') })
     })
+    await upload()
+    expect(screen.getByRole('alert')).toHaveTextContent('Not enough browser storage')
+    expect(scene).toHaveAttribute('data-background-image-url', 'blob:old')
     expect(revoke).not.toHaveBeenCalled()
-    act(() => {
-      mocks.props.background!.onChange({ type: 'image', imageFile: new File(['b'], 'b.png') })
-    })
-
-    expect(revoke).toHaveBeenCalledTimes(1)
-    expect(revoke).toHaveBeenCalledWith('blob:http://localhost/one')
+    await upload()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(revoke).toHaveBeenCalledWith('blob:old')
+    unmount()
+    expect(revoke).toHaveBeenCalledWith('blob:new')
   })
 })
 

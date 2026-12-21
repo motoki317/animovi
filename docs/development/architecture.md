@@ -54,3 +54,5 @@ The driver assumes the T-pose rest pose that VRM 1.0 requires, as other VRM apps
 | State | Zustand | Its persist middleware keeps settings in `localStorage`. |
 
 Before upgrading `@mediapipe/tasks-vision` beyond 1.5.0, verify that Holistic returns face blendshapes on the GPU. The app loads the WASM files from a CDN at the installed package's version, so `package.json` pins the exact version.
+
+Three.js stays on 0.187.0 because [0.188.0 removed `GTAOPass`](https://github.com/mrdoob/three.js/pull/36077), which animovi uses for ambient occlusion.

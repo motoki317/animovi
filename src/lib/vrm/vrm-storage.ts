@@ -1,8 +1,13 @@
+import { indexedStore } from '../indexed-store'
+
 export const MAX_STORED_VRMS = 10
 
-const DB_NAME = 'animovi-vrm'
-const DB_VERSION = 1
-const STORE_NAME = 'vrm-files'
+const transact = indexedStore(
+  'animovi-vrm',
+  'vrm-files',
+  { keyPath: 'id', autoIncrement: true },
+  (store) => store.createIndex('lastUsedAt', 'lastUsedAt'),
+)
 
 export interface StoredVRM {
   id: number
@@ -21,51 +26,6 @@ export interface VRMMeta {
   createdAt: number
   lastUsedAt: number
   thumbnail: Blob
-}
-
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, {
-          keyPath: 'id',
-          autoIncrement: true,
-        })
-        store.createIndex('lastUsedAt', 'lastUsedAt', { unique: false })
-      }
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-// Settles on commit, not on request success. A quota error arrives only as an
-// abort, after every request in the transaction already succeeded.
-function transact<T>(
-  mode: IDBTransactionMode,
-  run: (store: IDBObjectStore, abort: (reason: unknown) => void) => () => T
-): Promise<T> {
-  return openDB().then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, mode)
-        let abortReason: unknown
-        const readResult = run(tx.objectStore(STORE_NAME), (reason) => {
-          abortReason = reason
-          tx.abort()
-        })
-        tx.oncomplete = () => {
-          db.close()
-          resolve(readResult())
-        }
-        tx.onabort = () => {
-          db.close()
-          reject(abortReason ?? tx.error ?? new Error('IndexedDB transaction aborted'))
-        }
-      })
-  )
 }
 
 export async function saveVRM(
