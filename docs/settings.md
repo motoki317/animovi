@@ -118,7 +118,7 @@ Leaves the background transparent for an [OBS browser source](streaming.md#brows
 
 ### Image
 
-Choose a file with **Upload Background Image**. After a reload, animovi shows the solid color until you choose an image again.
+Choose a file with **Upload Background Image**. This browser keeps the image across reloads and browser restarts. Choosing another image replaces the saved image.
 
 ## Debug view
 
