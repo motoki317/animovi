@@ -18,6 +18,7 @@ interface AvatarSectionProps {
   capabilities?: ExpressionRouter['capabilities']
   /** Disables the import button and the gallery. */
   vrmLoading: boolean
+  saveError?: string
   storedVRMs: VRMMeta[]
   onVRMImport: (file: File) => void
   onVRMSelect: (id: number) => void
@@ -95,7 +96,7 @@ export function SettingsPanel({ background, ...props }: SettingsPanelProps) {
   )
 }
 
-function AvatarSection({ capabilities, vrmLoading, storedVRMs, onVRMImport, onVRMSelect, onVRMDelete }: AvatarSectionProps) {
+function AvatarSection({ capabilities, vrmLoading, saveError, storedVRMs, onVRMImport, onVRMSelect, onVRMDelete }: AvatarSectionProps) {
   const activeVrmId = useSettingsStore((s) => s.lastVrmId)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -140,6 +141,7 @@ function AvatarSection({ capabilities, vrmLoading, storedVRMs, onVRMImport, onVR
       <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.5rem' }}>
         Supports .vrm and .glb files
       </p>
+      {saveError && <p role="alert">{saveError}</p>}
 
       {storedVRMs.length > 0 && (
         <div

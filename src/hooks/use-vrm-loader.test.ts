@@ -216,6 +216,43 @@ describe('useVRMLoader', () => {
       expect(result.current.lastSavedId).toBe(42)
     })
 
+    it.each([
+      [new DOMException('', 'QuotaExceededError'), /Not enough browser storage/],
+      [new Error('blocked'), /Could not save this avatar/],
+    ])('shows the VRM and reports a failed save until another VRM replaces it (%s)', async (cause, message) => {
+      const mockVRM = createMockVRM()
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      mockSaveVRM.mockRejectedValueOnce(cause)
+      mockParse.mockResolvedValue({ userData: { vrm: mockVRM } })
+      const { result } = renderHook(() => useVRMLoader())
+
+      await act(() => result.current.loadFromFile(vrmFile()))
+      expect(result.current.vrm).toBe(mockVRM)
+      expect(result.current.saveError).toMatch(message)
+
+      mockParse.mockRejectedValueOnce(new Error('corrupt'))
+      await act(() => result.current.loadFromFile(vrmFile()).catch(() => {}))
+      expect(result.current.saveError).toMatch(message)
+
+      mockParse.mockResolvedValue({ userData: { vrm: createMockVRM() } })
+      await act(() => result.current.loadFromFile(vrmFile()))
+      expect(result.current.saveError).toBeUndefined()
+    })
+
+    it('does not blame the shown VRM for a late save failure of the previous one', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const save = Promise.withResolvers<number>()
+      mockSaveVRM.mockReturnValueOnce(save.promise)
+      mockParse.mockImplementation(async () => ({ userData: { vrm: createMockVRM() } }))
+      const { result } = renderHook(() => useVRMLoader())
+      await act(() => result.current.loadFromFile(vrmFile()))
+      await act(() => result.current.loadFromFile(vrmFile()))
+
+      await act(async () => save.reject(new Error('blocked')))
+
+      expect(result.current.saveError).toBeUndefined()
+    })
+
     it('clears loading when the file read fails', async () => {
       const { result } = renderHook(() => useVRMLoader())
       const file = new File([], 'avatar.vrm')

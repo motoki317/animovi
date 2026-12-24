@@ -9,7 +9,9 @@ export interface UseVRMLoaderResult {
   vrm: VRM | null
   loading: boolean
   error: Error | null
-  /** Also saves the file to IndexedDB after the VRM loads. A failed save only logs a warning. */
+  /** Why the shown VRM will be missing after a reload. */
+  saveError: string | undefined
+  /** Also saves the file to IndexedDB after the VRM loads. A failed save sets `saveError`. */
   loadFromFile: (file: File) => Promise<void>
   loadFromStorage: (id: number) => Promise<void>
   /** IndexedDB ID of the VRM from the last successful file save or storage load. */
@@ -22,6 +24,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const [vrm, setVrm] = useState<VRM | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
+  const [saveFailure, setSaveFailure] = useState<{ vrm: WeakRef<VRM>; message: string }>()
   const [lastSavedId, setLastSavedId] = useState<number | null>(null)
 
   // AvatarScene, a child, removes vrm.scene in its effect cleanup, which runs before this one.
@@ -31,7 +34,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
     return () => VRMUtils.deepDispose(vrm.scene)
   }, [vrm])
 
-  const load = useCallback(async (read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> => {
+  const load = useCallback(async (read: () => Promise<ArrayBuffer>) => {
     setLoading(true)
     setError(null)
     try {
@@ -41,7 +44,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
       if (!loadedVrm) throw new Error('File does not contain VRM data. Please provide a valid VRM file.')
       setVrm(loadedVrm)
       setError(null)
-      return data
+      return { data, vrm: loadedVrm }
     } catch (cause) {
       const errorObj = cause instanceof Error ? cause : new Error(String(cause))
       setError(errorObj)
@@ -53,13 +56,19 @@ export function useVRMLoader(): UseVRMLoaderResult {
 
   const loadFromFile = useCallback(
     async (file: File): Promise<void> => {
-      const data = await load(() => file.arrayBuffer())
+      const { data, vrm } = await load(() => file.arrayBuffer())
 
       // page.tsx replaces this empty thumbnail with a canvas capture.
       const placeholderThumb = new Blob([], { type: 'image/jpeg' })
       saveVRM(data, placeholderThumb, file.name, file.size)
         .then((id) => setLastSavedId(id))
-        .catch(console.warn)
+        .catch((cause) => {
+          console.warn(cause)
+          const message = cause instanceof DOMException && cause.name === 'QuotaExceededError'
+            ? 'Not enough browser storage to save this avatar. Delete a saved avatar or free up space, then import it again.'
+            : 'Could not save this avatar. Check browser storage permissions, then import it again.'
+          setSaveFailure({ vrm: new WeakRef(vrm), message })
+        })
     },
     [load]
   )
@@ -78,5 +87,6 @@ export function useVRMLoader(): UseVRMLoaderResult {
     [load]
   )
 
-  return { vrm, loading, error, loadFromFile, loadFromStorage, lastSavedId }
+  const saveError = saveFailure?.vrm.deref() === vrm ? saveFailure?.message : undefined
+  return { vrm, loading, error, saveError, loadFromFile, loadFromStorage, lastSavedId }
 }

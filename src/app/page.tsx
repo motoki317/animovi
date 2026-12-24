@@ -23,6 +23,7 @@ function HomePageContent() {
     vrm,
     loading: vrmLoading,
     error: vrmError,
+    saveError,
     loadFromFile,
     loadFromStorage,
     lastSavedId,
@@ -195,6 +196,7 @@ function HomePageContent() {
         <SettingsPanel
           capabilities={capabilities}
           vrmLoading={vrmLoading}
+          saveError={saveError}
           storedVRMs={storedVRMs}
           onVRMImport={handleVRMImport}
           onVRMSelect={handleVRMSelect}
