@@ -114,13 +114,6 @@ describe('AvatarScene', () => {
     fakeGl.clientWaitSync.mockReturnValue(fakeGl.ALREADY_SIGNALED)
   })
 
-  it('should render canvas element', () => {
-    render(<AvatarScene />)
-
-    const container = screen.getByTestId('avatar-scene')
-    expect(container).toBeDefined()
-  })
-
   it('updates the mounted lights without replacing the scene or detaching the avatar', () => {
     const vrm = { scene: new Object3D(), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
     render(<AvatarScene vrm={vrm as never} />)
@@ -197,20 +190,6 @@ describe('AvatarScene', () => {
       }
       expect(span).toBeGreaterThan(0.5)
     }
-  })
-
-  it('should accept background props', () => {
-    render(<AvatarScene backgroundType="solid" backgroundColor="#00ff00" />)
-
-    const container = screen.getByTestId('avatar-scene')
-    expect(container).toBeDefined()
-  })
-
-  it('should support transparent background', () => {
-    render(<AvatarScene backgroundType="transparent" />)
-
-    const container = screen.getByTestId('avatar-scene')
-    expect(container).toBeDefined()
   })
 
   it('should not recreate renderer when background color changes', () => {
