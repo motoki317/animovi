@@ -34,7 +34,15 @@ namespace Animovi.PerfectSync
             });
             return Resolver.Plan(component.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMesh)
                 .SelectMany(r => Enumerable.Range(0, r.sharedMesh.blendShapeCount)
-                    .Select(i => (r, r.sharedMesh.GetBlendShapeName(i), r.gameObject.activeInHierarchy))), names);
+                    .Select(i => (r, r.sharedMesh.GetBlendShapeName(i), IsActiveIn(component.transform, r.transform)))), names);
+        }
+
+        // Ignores the avatar root and its parents, because many scenes keep an avatar switched off.
+        static bool IsActiveIn(Transform avatar, Transform transform)
+        {
+            for (; transform != avatar; transform = transform.parent)
+                if (!transform.gameObject.activeSelf) return false;
+            return true;
         }
 
         public static void Apply(Component component, IEnumerable<Row<SkinnedMeshRenderer>> rows, string folder = ClipFolder)
