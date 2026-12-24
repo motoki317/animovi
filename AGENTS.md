@@ -11,7 +11,7 @@
 
 ## Docs
 
-- `docs/` is the source of the site at https://animovi-docs.toki317.dev (VitePress, `docs/.vitepress/config.mts`). README.md says what animovi does and links to the site.
+- `docs/` is the source of the site at https://animovi-docs.toki317.dev (VitePress, `docs/.vitepress/config.mts`). README.md says what animovi does, shows the app, and links to the site.
 - The sidebar runs in this order: Quickstart, Streaming, Settings, Avatars, Design, and Development. Siblings at each level are of one kind and named in the reader's words.
 - One topic, one page. A parent page holds what its children share, and each child holds one variant, as in `docs/avatars/` (what animovi reads from a VRM, then Export from VRChat and Add Perfect Sync) and `docs/development/`.
 - `docs/quickstart.md` holds the only quick start: open the app, import a VRM, and move, readable in a minute.

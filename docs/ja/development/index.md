@@ -1,10 +1,10 @@
 # 開発
 
-この章はコントリビューター向けです。animoviの動かし方とテスト方法を説明します。コードがなぜこの形になっているかは[アーキテクチャ](architecture.md)で説明しています。
+コードがこの構成になっている理由は、[アーキテクチャ](architecture.md)で説明しています。
 
 ## animoviを手元で動かす {#run-animovi-yourself}
 
-リポジトリのルートで依存関係をインストールしてNext.jsを起動し、`http://localhost:3000`を開きます。
+リポジトリのルートで依存関係をインストールし、Next.jsを起動して`http://localhost:3000`を開きます。
 
 ```bash
 npm install
@@ -15,21 +15,57 @@ Service Workerは本番ビルド（`npm run build`のあとに`npm start`、ま�
 
 ## テスト {#test}
 
-CIは`npm test`（Vitest）、`npm run typecheck`、`npm run build`を実行します。`npm run test:e2e`は、[tests/e2e/](https://github.com/motoki317/animovi/tree/main/tests/e2e)にあるPlaywrightのテストを、ポート3000の開発サーバーに対して実行します。ユニットテストは対象のソースと同じディレクトリに置きます（`foo.ts`と`foo.test.ts`）。テストの要件は[AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md)に従ってください。動画の再生とデバッグ表示については[ブラウザでのテスト](browser-testing.md)を参照してください。
+CIは次のすべてを実行します。
+
+```bash
+npm test           # Vitest。foo.tsの隣にfoo.test.tsを置く
+npm run typecheck
+npm run build
+npx playwright install chromium   # 初回だけ
+npm run test:e2e   # Playwright。先に`npm run dev`を止める
+```
+
+変更内容ごとにどのコマンドが必要かは[AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md)にあります。カメラの代わりに動画でトラッキングを試す方法は、[ブラウザでのテスト](browser-testing.md)を参照してください。
 
 ## ドキュメント {#docs}
 
-このサイトは`docs/`から[VitePress](https://vitepress.dev)でビルドします。`docs/`で`npm ci && npm run dev`を実行するとプレビューできます。`docs/`での`npm run build`はリンク切れがあると失敗します。リポジトリのルートで`docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)`を実行すると、公開用のサイトを`http://localhost:8080`で配信します。ページの書き方の決まりは、各ページに必要な日本語版も含めて[AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md#docs)にあります。
+この[VitePress](https://vitepress.dev)サイトは、`docs/`で次のコマンドを実行してプレビューできます。
+
+```bash
+npm ci
+npm run dev
+npm run build   # リンク切れがあると失敗する
+```
+
+公開時と同じ形で配信するには、リポジトリのルートで次を実行し、`http://localhost:8080`を開きます。
+
+```bash
+docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)
+```
+
+ページの書き方の決まりは[AGENTS.md](https://github.com/motoki317/animovi/blob/main/AGENTS.md#docs)にあります。どのページにも日本語版が必要です。
 
 ## Unityパッケージ {#unity-package}
 
-Unityパッケージ`unity/dev.toki317.animovi.perfect-sync`が **Add Perfect Sync Expressions…** を提供します（[パーフェクトシンクを追加](../avatars/perfect-sync.md)）。このパッケージのテストは、Unityエディタを使わずに対応づけのコードをコンパイルして確認します。.NET 10 SDKがある場合は`dotnet test unity/dev.toki317.animovi.perfect-sync/Tests~`を、Nixを使う場合は`nix run nixpkgs#dotnet-sdk_10 -- test unity/dev.toki317.animovi.perfect-sync/Tests~`を実行します。CIでは[Perfect Sync checks](https://github.com/motoki317/animovi/blob/main/.github/workflows/perfect-sync.yml)が実行します。
+`unity/dev.toki317.animovi.perfect-sync`は[Add Perfect Sync Expressions…](../avatars/perfect-sync.md)を提供します。CIは、ブレンドシェイプと表情を対応づけるコードをテストします。同じテストをUnityなしで実行するには、次のコマンドを使います。
 
-Unity上でパッケージをテストするには、NDMF VRM Exporterを入れたUnity 2022.3のアバタープロジェクトにパッケージをインストールします。次に、`Packages/manifest.json`の`testables`に`dev.toki317.animovi.perfect-sync`を追加し、Test RunnerのEditModeタブで`Animovi.PerfectSync.Editor.Tests`を実行します。
+```bash
+dotnet test unity/dev.toki317.animovi.perfect-sync/Tests~
+# .NET SDKがない場合
+nix run nixpkgs#dotnet-sdk_10 -- test unity/dev.toki317.animovi.perfect-sync/Tests~
+```
+
+Unityでテストする手順は次のとおりです。
+
+1. NDMF VRM Exporterを入れたUnity 2022.3のアバタープロジェクトに、パッケージをインストールします。
+2. `Packages/manifest.json`の`testables`に`dev.toki317.animovi.perfect-sync`を追加します。
+3. Test RunnerのEditModeタブで`Animovi.PerfectSync.Editor.Tests`を実行します。
 
 ### バージョンをリリースする {#release-a-version}
 
-1. `unity/dev.toki317.animovi.perfect-sync/package.json`の`version`を上げます。`public/vpm.json`の`packages["dev.toki317.animovi.perfect-sync"].versions[<version>]`に同じマニフェストを追加し、`url`を`https://github.com/motoki317/animovi/releases/download/perfect-sync-v<version>/dev.toki317.animovi.perfect-sync-<version>.zip`にします。`node scripts/check-vpm.mjs`を実行して、`public/vpm.json`が`package.json`と一致し、リリースのzipのURLが正しいことを確かめます。
-2. 変更をマージしたら、マージしたコミットに`perfect-sync-v<version>`のタグを付けてプッシュします。Publish Perfect SyncワークフローがパッケージのzipをGitHubリリースに添付し、VCCはhttps://animovi.toki317.dev/vpm.json からリスティングを読みます。
+1. `unity/dev.toki317.animovi.perfect-sync/package.json`の`version`を上げます。
+2. `public/vpm.json`の`packages["dev.toki317.animovi.perfect-sync"].versions[<version>]`に、同じマニフェストを追加します。`url`は`https://github.com/motoki317/animovi/releases/download/perfect-sync-v<version>/dev.toki317.animovi.perfect-sync-<version>.zip`にします。
+3. `node scripts/check-vpm.mjs`で両方のファイルを確認し、変更をマージします。マージすると`vpm.json`も公開されます。
+4. マージしたコミットに`perfect-sync-v<version>`のタグを付けてプッシュします。Publish Perfect SyncワークフローがzipをGitHubリリースに添付します。VCCはhttps://animovi.toki317.dev/vpm.json からパッケージ一覧を読み込みます。
 
-リリース済みのzipは置き換えないでください。VCCは一度ダウンロードしたバージョンをキャッシュしていることがあるため、変更はすべて新しいバージョンとして出します。
+変更は必ず新しいバージョンとして出し、リリース済みのzipは置き換えません。VCCがキャッシュしている可能性があるためです。
