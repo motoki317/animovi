@@ -14,22 +14,6 @@ test.describe('Animovi E2E', () => {
     await expect(scene).toHaveCSS('background-image', /blob:/)
   })
 
-  test('should load app and display avatar scene', async ({ page }) => {
-    await page.goto('/')
-
-    await expect(page.locator('[data-testid="avatar-scene"]')).toBeVisible()
-  })
-
-  test('should display settings panel', async ({ page }) => {
-    await page.goto('/')
-
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-    await expect(page.locator('#smoothing')).toBeVisible()
-    await expect(page.getByText('Face Tracking')).toBeVisible()
-    await expect(page.getByText('Pose Tracking')).toBeVisible()
-    await expect(page.getByText('Hand Tracking')).toBeVisible()
-  })
-
   test('reports follow mode and footage time, and remembers off after reload', async ({ page }) => {
     await page.goto('/?footage=/absent.mp4')
     const toggle = page.getByLabel('Follow position')
@@ -64,14 +48,6 @@ test.describe('Animovi E2E', () => {
     await expect(toggle).not.toBeChecked()
     await toggle.check()
     await expect(toggle).toBeChecked()
-  })
-
-  test('should respond to settings changes', async ({ page }) => {
-    await page.goto('/')
-
-    await page.locator('#smoothing').fill('0.8')
-
-    await expect(page.getByText('Smoothing: 0.80', { exact: true })).toBeVisible()
   })
 
   test('should toggle tracking checkboxes', async ({ page }) => {

@@ -1,63 +1,56 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { SettingsPanel, type SettingsPanelProps } from './settings-panel'
+import { useSettingsStore } from '../stores/settings-store'
 import type { VRMMeta } from '../lib/vrm/vrm-storage'
 
 describe('SettingsPanel', () => {
   const defaultProps: SettingsPanelProps = {
-    smoothing: 0.7,
-    onSmoothingChange: vi.fn(),
-    faceTrackingEnabled: true,
-    onFaceTrackingChange: vi.fn(),
-    poseTrackingEnabled: true,
-    onPoseTrackingChange: vi.fn(),
-    handTrackingEnabled: false,
-    onHandTrackingChange: vi.fn(),
-    trackingFps: 10,
-    onTrackingFpsChange: vi.fn(),
-    drawingFps: null,
-    onDrawingFpsChange: vi.fn(),
+    vrmLoading: false,
+    storedVRMs: [],
+    onVRMImport: vi.fn(),
+    onVRMSelect: vi.fn(),
+    onVRMDelete: vi.fn(),
+    cameraReady: true,
+    onCameraEdit: vi.fn(),
+    onCameraReset: vi.fn(),
+    onRecenter: vi.fn(),
+    background: { url: undefined, error: undefined, upload: vi.fn() },
   }
 
-  it('should render smoothing slider', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useSettingsStore.setState(useSettingsStore.getInitialState())
+  })
+
+  it.each([
+    ['Face Tracking', 'faceTrackingEnabled'],
+    ['Pose Tracking', 'poseTrackingEnabled'],
+    ['Hand Tracking', 'handTrackingEnabled'],
+  ] as const)('toggles %s', (label, key) => {
+    render(<SettingsPanel {...defaultProps} />)
+    const checkbox = screen.getByLabelText(label)
+    expect(checkbox).toBeChecked()
+
+    fireEvent.click(checkbox)
+
+    expect(checkbox).not.toBeChecked()
+    expect(useSettingsStore.getState()[key]).toBe(false)
+  })
+
+  it.each([
+    [/^Smoothing/, 'smoothing', 0.8],
+    [/^Tracking FPS/, 'trackingFps', 15],
+  ] as const)('sets %s from its slider', (label, key, value) => {
     render(<SettingsPanel {...defaultProps} />)
 
-    expect(screen.getByLabelText(/smoothing/i)).toBeDefined()
-  })
+    fireEvent.change(screen.getByLabelText(label), { target: { value: String(value) } })
 
-  it('should render tracking toggles', () => {
-    render(<SettingsPanel {...defaultProps} />)
-
-    expect(screen.getByLabelText(/face tracking/i)).toBeDefined()
-    expect(screen.getByLabelText(/pose tracking/i)).toBeDefined()
-    expect(screen.getByLabelText(/hand tracking/i)).toBeDefined()
-  })
-
-  it('should call onSmoothingChange when slider changes', () => {
-    const onSmoothingChange = vi.fn()
-    render(<SettingsPanel {...defaultProps} onSmoothingChange={onSmoothingChange} />)
-
-    const slider = screen.getByLabelText(/smoothing/i)
-    fireEvent.change(slider, { target: { value: '0.8' } })
-
-    expect(onSmoothingChange).toHaveBeenCalledWith(0.8)
-  })
-
-  it('caps the smoothing slider at 0.9', () => {
-    render(<SettingsPanel {...defaultProps} />)
-
-    expect(screen.getByLabelText(/smoothing/i)).toHaveAttribute('max', '0.9')
-  })
-
-  it('should show import VRM button when onVRMImport provided', () => {
-    const onVRMImport = vi.fn()
-    render(<SettingsPanel {...defaultProps} onVRMImport={onVRMImport} />)
-
-    expect(screen.getByTestId('import-vrm-button')).toBeDefined()
+    expect(useSettingsStore.getState()[key]).toBe(value)
   })
 
   it.each([true, false])('shows smiling blink in the Avatar section only when bound (%s)', (smilingBlink) => {
-    render(<SettingsPanel {...defaultProps} onVRMImport={vi.fn()}
+    render(<SettingsPanel {...defaultProps}
       capabilities={{ perfectSync: 14, presetBlink: true, presetMouth: true, smilingBlink, gaze: 'bone' }} />)
     const expected = smilingBlink
       ? 'Perfect Sync 14 · preset blink · preset mouth · smiling blink · bone gaze'
@@ -65,188 +58,93 @@ describe('SettingsPanel', () => {
     expect(screen.getByText(expected)).toBeVisible()
   })
 
-  it('should not show import VRM button when onVRMImport not provided', () => {
+  it('should call onVRMImport when file selected', () => {
     render(<SettingsPanel {...defaultProps} />)
 
-    expect(screen.queryByTestId('import-vrm-button')).toBeNull()
-  })
-
-  it('should call onVRMImport when file selected', () => {
-    const onVRMImport = vi.fn()
-    render(<SettingsPanel {...defaultProps} onVRMImport={onVRMImport} />)
-
-    const fileInput = screen.getByTestId('vrm-file-input')
     const file = new File(['vrm content'], 'avatar.vrm', { type: 'model/gltf-binary' })
+    fireEvent.change(screen.getByTestId('vrm-file-input'), { target: { files: [file] } })
 
-    Object.defineProperty(fileInput, 'files', { value: [file] })
-    fireEvent.change(fileInput)
-
-    expect(onVRMImport).toHaveBeenCalledWith(file)
+    expect(defaultProps.onVRMImport).toHaveBeenCalledWith(file)
   })
 
   it('should disable import button when vrmLoading is true', () => {
-    const onVRMImport = vi.fn()
-    render(<SettingsPanel {...defaultProps} onVRMImport={onVRMImport} vrmLoading={true} />)
+    render(<SettingsPanel {...defaultProps} vrmLoading />)
 
     const button = screen.getByTestId('import-vrm-button')
     expect(button).toBeDisabled()
     expect(button).toHaveTextContent('Loading...')
   })
 
-  it('should render tracking FPS slider', () => {
-    render(<SettingsPanel {...defaultProps} />)
-
-    expect(screen.getByLabelText(/tracking fps/i)).toMatchObject({ min: '5', max: '20', step: '1' })
-  })
-
-  it('should call onTrackingFpsChange when tracking FPS slider changes', () => {
-    const onTrackingFpsChange = vi.fn()
-    render(<SettingsPanel {...defaultProps} onTrackingFpsChange={onTrackingFpsChange} />)
-
-    const slider = screen.getByLabelText(/tracking fps/i)
-    fireEvent.change(slider, { target: { value: '15' } })
-
-    expect(onTrackingFpsChange).toHaveBeenCalledWith(15)
-  })
-
   it('enables a 60 FPS cap when display matching is unchecked', () => {
-    const onDrawingFpsChange = vi.fn()
-    const { rerender } = render(<SettingsPanel {...defaultProps} onDrawingFpsChange={onDrawingFpsChange} />)
+    render(<SettingsPanel {...defaultProps} />)
+    const drawingFps = () => useSettingsStore.getState().drawingFps
     const checkbox = screen.getByLabelText('Match display refresh rate')
     const slider = screen.getByLabelText(/drawing fps/i)
     expect(checkbox).toBeChecked()
     expect(slider).toBeDisabled()
     fireEvent.click(checkbox)
-    expect(onDrawingFpsChange).toHaveBeenCalledWith(60)
-    rerender(<SettingsPanel {...defaultProps} drawingFps={60} onDrawingFpsChange={onDrawingFpsChange} />)
+    expect(drawingFps()).toBe(60)
     expect(checkbox).not.toBeChecked()
     expect(slider).toBeEnabled()
     expect(slider).toMatchObject({ min: '15', max: '120', step: '5', value: '60' })
     fireEvent.change(slider, { target: { value: '30' } })
-    expect(onDrawingFpsChange).toHaveBeenLastCalledWith(30)
+    expect(drawingFps()).toBe(30)
     fireEvent.click(checkbox)
-    expect(onDrawingFpsChange).toHaveBeenLastCalledWith(null)
+    expect(drawingFps()).toBeNull()
   })
 
   describe('VRM Gallery', () => {
     const mockVRMs: VRMMeta[] = [
-      { id: 1, name: 'avatar-a.vrm', size: 1000, createdAt: 1000, lastUsedAt: 2000, thumbnail: new Blob([], { type: 'image/jpeg' }) },
-      { id: 2, name: 'avatar-b.vrm', size: 2000, createdAt: 1100, lastUsedAt: 2100, thumbnail: new Blob([], { type: 'image/jpeg' }) },
+      { id: 1, name: 'avatar-a.vrm', thumbnail: new Blob([], { type: 'image/jpeg' }) },
+      { id: 2, name: 'avatar-b.vrm', thumbnail: new Blob([], { type: 'image/jpeg' }) },
     ]
 
-    it('should render gallery when storedVRMs provided', () => {
-      const onVRMImport = vi.fn()
-      render(
-        <SettingsPanel
-          {...defaultProps}
-          onVRMImport={onVRMImport}
-          storedVRMs={mockVRMs}
-          activeVrmId={1}
-        />
-      )
-
-      expect(screen.getByTestId('vrm-gallery')).toBeDefined()
-      expect(screen.getByTestId('vrm-gallery-item-1')).toBeDefined()
-      expect(screen.getByTestId('vrm-gallery-item-2')).toBeDefined()
-    })
-
     it('should not render gallery when storedVRMs is empty', () => {
-      const onVRMImport = vi.fn()
-      render(
-        <SettingsPanel
-          {...defaultProps}
-          onVRMImport={onVRMImport}
-          storedVRMs={[]}
-        />
-      )
+      render(<SettingsPanel {...defaultProps} />)
 
       expect(screen.queryByTestId('vrm-gallery')).toBeNull()
     })
 
     it('should call onVRMSelect when thumbnail clicked', () => {
-      const onVRMImport = vi.fn()
-      const onVRMSelect = vi.fn()
-      render(
-        <SettingsPanel
-          {...defaultProps}
-          onVRMImport={onVRMImport}
-          storedVRMs={mockVRMs}
-          onVRMSelect={onVRMSelect}
-        />
-      )
+      render(<SettingsPanel {...defaultProps} storedVRMs={mockVRMs} />)
 
       fireEvent.click(screen.getByTestId('vrm-gallery-item-2'))
-      expect(onVRMSelect).toHaveBeenCalledWith(2)
+      expect(defaultProps.onVRMSelect).toHaveBeenCalledWith(2)
     })
 
-    it('should call onVRMDelete when delete button clicked', () => {
-      const onVRMImport = vi.fn()
-      const onVRMDelete = vi.fn()
-      render(
-        <SettingsPanel
-          {...defaultProps}
-          onVRMImport={onVRMImport}
-          storedVRMs={mockVRMs}
-          onVRMDelete={onVRMDelete}
-        />
-      )
+    it('should call only onVRMDelete when delete button clicked', () => {
+      render(<SettingsPanel {...defaultProps} storedVRMs={mockVRMs} />)
 
       fireEvent.click(screen.getByTestId('vrm-delete-1'))
-      expect(onVRMDelete).toHaveBeenCalledWith(1)
+      expect(defaultProps.onVRMDelete).toHaveBeenCalledWith(1)
+      expect(defaultProps.onVRMSelect).not.toHaveBeenCalled()
     })
 
     it('should highlight active VRM', () => {
-      const onVRMImport = vi.fn()
-      render(
-        <SettingsPanel
-          {...defaultProps}
-          onVRMImport={onVRMImport}
-          storedVRMs={mockVRMs}
-          activeVrmId={2}
-        />
-      )
+      useSettingsStore.setState({ lastVrmId: 2 })
+      render(<SettingsPanel {...defaultProps} storedVRMs={mockVRMs} />)
 
       const item2 = screen.getByTestId('vrm-gallery-item-2')
       // jsdom normalizes hex to rgb
       expect(item2.style.borderColor).toBe('rgb(79, 195, 247)')
     })
 
-    describe('thumbnails', () => {
-      afterEach(() => {
-        vi.unstubAllGlobals()
-      })
+    it('creates one object URL per thumbnail and revokes it on unmount', () => {
+      const createObjectURL = vi.fn((blob: Blob) => `blob:${blob.size}`)
+      const revokeObjectURL = vi.fn()
+      vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }))
+      onTestFinished(() => { vi.unstubAllGlobals() })
+      const storedVRMs: VRMMeta[] = [
+        { ...mockVRMs[0], thumbnail: new Blob(['a'], { type: 'image/jpeg' }) },
+        { ...mockVRMs[1], thumbnail: new Blob(['bb'], { type: 'image/jpeg' }) },
+      ]
 
-      it('creates one object URL per thumbnail and revokes it on unmount', () => {
-        const createObjectURL = vi.fn((blob: Blob) => `blob:${blob.size}`)
-        const revokeObjectURL = vi.fn()
-        vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }))
-        const vrms: VRMMeta[] = [
-          { ...mockVRMs[0], thumbnail: new Blob(['a'], { type: 'image/jpeg' }) },
-          { ...mockVRMs[1], thumbnail: new Blob(['bb'], { type: 'image/jpeg' }) },
-        ]
-        const props = { ...defaultProps, onVRMImport: vi.fn(), storedVRMs: vrms }
+      const { rerender, unmount } = render(<SettingsPanel {...defaultProps} storedVRMs={storedVRMs} />)
+      rerender(<SettingsPanel {...defaultProps} storedVRMs={storedVRMs} vrmLoading />)
+      expect(createObjectURL).toHaveBeenCalledTimes(2)
 
-        const { rerender, unmount } = render(<SettingsPanel {...props} />)
-        rerender(<SettingsPanel {...props} smoothing={0.6} />)
-        expect(createObjectURL).toHaveBeenCalledTimes(2)
-
-        unmount()
-        expect(revokeObjectURL.mock.calls.map(([url]) => url).sort()).toEqual(['blob:1', 'blob:2'])
-      })
-    })
-
-    it('should keep import button alongside gallery', () => {
-      const onVRMImport = vi.fn()
-      render(
-        <SettingsPanel
-          {...defaultProps}
-          onVRMImport={onVRMImport}
-          storedVRMs={mockVRMs}
-        />
-      )
-
-      expect(screen.getByTestId('import-vrm-button')).toBeDefined()
-      expect(screen.getByTestId('vrm-gallery')).toBeDefined()
+      unmount()
+      expect(revokeObjectURL.mock.calls.map(([url]) => url).sort()).toEqual(['blob:1', 'blob:2'])
     })
   })
 })

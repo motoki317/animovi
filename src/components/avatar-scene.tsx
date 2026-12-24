@@ -10,10 +10,9 @@ import type { OnCamera } from '../lib/engine/engine'
 import type { UseVRMTrackingResult } from '../hooks/use-vrm-tracking'
 import { CameraRig } from '../lib/camera/camera-rig'
 import { avatarMetrics } from '../lib/avatar/avatar-metrics'
-import { useSettingsStore } from '../stores/settings-store'
+import { useSettingsStore, type BackgroundType } from '../stores/settings-store'
 import { VRMUtils } from '@pixiv/three-vrm'
 import type { VRM } from '@pixiv/three-vrm'
-import type { BackgroundType } from './background-settings'
 import { FramePacer } from '../lib/perf/frame-pacing'
 import { frameOutcomes, gpuProfiler, renderProfiler } from '../lib/perf/profiler-instances'
 import { createGpuTimer, type GpuTimer } from '../lib/perf/gpu-timer'
@@ -175,7 +174,7 @@ export function AvatarScene({
     const container = containerRef.current
     const rig = new CameraRig(canvas,
       () => useSettingsStore.getState().cameraFraming,
-      (f) => useSettingsStore.getState().setCameraFraming(f),
+      (cameraFraming) => useSettingsStore.setState({ cameraFraming }),
       (f) => {
         if (f) container.dataset.cameraFraming = JSON.stringify(f)
         else delete container.dataset.cameraFraming

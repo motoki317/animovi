@@ -19,14 +19,8 @@ export interface StoredVRM {
   lastUsedAt: number
 }
 
-export interface VRMMeta {
-  id: number
-  name: string
-  size: number
-  createdAt: number
-  lastUsedAt: number
-  thumbnail: Blob
-}
+/** What the gallery shows. */
+export type VRMMeta = Pick<StoredVRM, 'id' | 'name' | 'thumbnail'>
 
 export async function saveVRM(
   data: ArrayBuffer,
@@ -51,7 +45,11 @@ export async function saveVRM(
         add()
         return
       }
-      deleteOldestEntry(store, undefined, add)
+      const oldest = store.index('lastUsedAt').openKeyCursor()
+      oldest.onsuccess = () => {
+        if (oldest.result) store.delete(oldest.result.primaryKey).onsuccess = add
+        else add()
+      }
     }
     return () => addRequest.result as number
   })
@@ -74,15 +72,7 @@ export function deleteVRM(id: number): Promise<void> {
 export function listVRMs(): Promise<VRMMeta[]> {
   return transact('readonly', (store) => {
     const request = store.getAll()
-    return () =>
-      (request.result as StoredVRM[]).map(({ id, name, size, createdAt, lastUsedAt, thumbnail }) => ({
-        id,
-        name,
-        size,
-        createdAt,
-        lastUsedAt,
-        thumbnail,
-      }))
+    return () => (request.result as StoredVRM[]).map(({ id, name, thumbnail }) => ({ id, name, thumbnail }))
   })
 }
 
@@ -102,38 +92,4 @@ export function updateLastUsed(id: number): Promise<void> {
 
 export function updateThumbnail(id: number, thumbnail: Blob): Promise<void> {
   return updateEntry(id, { thumbnail })
-}
-
-export function getVRMCount(): Promise<number> {
-  return transact('readonly', (store) => {
-    const request = store.count()
-    return () => request.result
-  })
-}
-
-export function evictOldest(excludeId?: number): Promise<void> {
-  return transact('readwrite', (store) => {
-    deleteOldestEntry(store, excludeId)
-    return () => undefined
-  })
-}
-
-function deleteOldestEntry(
-  store: IDBObjectStore,
-  excludeId?: number,
-  onComplete?: () => void
-): void {
-  const request = store.index('lastUsedAt').openKeyCursor()
-  request.onsuccess = () => {
-    const cursor = request.result
-    if (!cursor) {
-      onComplete?.()
-      return
-    }
-    if (cursor.primaryKey === excludeId) {
-      cursor.continue()
-      return
-    }
-    store.delete(cursor.primaryKey).onsuccess = onComplete ?? null
-  }
 }

@@ -13,8 +13,6 @@ export type SettingsControl = typeof sliderControls[number]
 type SliderKey = SettingsControl['key']
 
 interface SettingsState extends Record<SliderKey, number> {
-  setSlider: (key: SliderKey, value: number) => void
-
   faceTrackingEnabled: boolean
   poseTrackingEnabled: boolean
   handTrackingEnabled: boolean
@@ -23,7 +21,6 @@ interface SettingsState extends Record<SliderKey, number> {
   backgroundColor: string
 
   cameraFollow: CameraFollow
-  setCameraFollow: (mode: CameraFollow) => void
   cameraFraming: CameraFraming | null
 
   drawingFps: number | null
@@ -32,29 +29,12 @@ interface SettingsState extends Record<SliderKey, number> {
 
   /** IndexedDB ID of the VRM that page.tsx loads on startup. */
   lastVrmId: number | null
-
-  setFaceTrackingEnabled: (enabled: boolean) => void
-  setPoseTrackingEnabled: (enabled: boolean) => void
-  setHandTrackingEnabled: (enabled: boolean) => void
-
-  setBackgroundType: (type: BackgroundType) => void
-  setBackgroundColor: (color: string) => void
-
-  setCameraFraming: (framing: CameraFraming | null) => void
-
-  setDrawingFps: (fps: number | null) => void
-
-  setPanelVisible: (visible: boolean) => void
-  togglePanel: () => void
-
-  setLastVrmId: (id: number | null) => void
 }
 
 export const useSettingsStore = create<SettingsState>()(
   persist<SettingsState, [], [], Partial<SettingsState>>(
-    (set) => ({
+    () => ({
       ...restoreControls(sliderControls),
-      setSlider: (key, value) => set({ [key]: value }),
 
       faceTrackingEnabled: true,
       poseTrackingEnabled: true,
@@ -64,7 +44,6 @@ export const useSettingsStore = create<SettingsState>()(
       backgroundColor: '#1a1a2e',
 
       cameraFollow: DEFAULT_CAMERA_FOLLOW,
-      setCameraFollow: (cameraFollow) => set({ cameraFollow }),
       cameraFraming: null,
 
       drawingFps: null,
@@ -72,22 +51,6 @@ export const useSettingsStore = create<SettingsState>()(
       panelVisible: true,
 
       lastVrmId: null,
-
-      setFaceTrackingEnabled: (faceTrackingEnabled) => set({ faceTrackingEnabled }),
-      setPoseTrackingEnabled: (poseTrackingEnabled) => set({ poseTrackingEnabled }),
-      setHandTrackingEnabled: (handTrackingEnabled) => set({ handTrackingEnabled }),
-
-      setBackgroundType: (backgroundType) => set({ backgroundType }),
-      setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
-
-      setCameraFraming: (cameraFraming) => set({ cameraFraming }),
-
-      setDrawingFps: (drawingFps) => set({ drawingFps }),
-
-      setPanelVisible: (panelVisible) => set({ panelVisible }),
-      togglePanel: () => set((state) => ({ panelVisible: !state.panelVisible })),
-
-      setLastVrmId: (lastVrmId) => set({ lastVrmId }),
     }),
     // The default localStorage storage is synchronous, so the store hydrates
     // when this module loads, before the first client render.
@@ -95,15 +58,15 @@ export const useSettingsStore = create<SettingsState>()(
       name: 'animovi-settings',
       version: 2,
       migrate: (state, version) => {
-        if (version >= 2) return state as Partial<SettingsState>
-        const { cameraY, cameraZ, cameraAutoFrame, ...rest } = state as Record<string, unknown>
-        if (rest.drawingFps === 60) rest.drawingFps = null
-        if (rest.smoothing === 0.5) rest.smoothing = smoothingControl.initial
-        return rest as Partial<SettingsState>
+        const saved = state as Partial<SettingsState>
+        if (version < 2) {
+          if (saved.drawingFps === 60) saved.drawingFps = null
+          if (saved.smoothing === 0.5) saved.smoothing = smoothingControl.initial
+        }
+        return saved
       },
-      // Earlier versions stored the URL. Ignore it.
       merge: (persisted, current) => {
-        const { backgroundImageUrl: _, ...saved } = (persisted ?? {}) as Partial<SettingsState> & { backgroundImageUrl?: string }
+        const saved = (persisted ?? {}) as Partial<SettingsState>
         return {
           ...current,
           ...saved,

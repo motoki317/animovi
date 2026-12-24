@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createElement, useEffect } from 'react'
 import { render, renderHook, act } from '@testing-library/react'
 import { BufferGeometry, Group, Mesh, Texture } from 'three'
@@ -21,14 +21,7 @@ const createMockVRM = () => ({
 
 const vrmFile = () => new File(['vrm'], 'avatar.vrm')
 
-type GLTFLoad = (
-  url: string,
-  onLoad: (gltf: unknown) => void,
-  onProgress: (event: { loaded: number; total: number }) => void,
-  onError: (error: Error) => void,
-) => void
-
-let mockGLTFLoad: Mock<GLTFLoad>
+const mockParse = vi.fn<(data: ArrayBuffer) => Promise<unknown>>()
 
 vi.mock('@pixiv/three-vrm', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@pixiv/three-vrm')>()),
@@ -50,8 +43,8 @@ vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
     register() {
       return this
     }
-    load(...args: Parameters<GLTFLoad>) {
-      mockGLTFLoad(...args)
+    parseAsync(data: ArrayBuffer) {
+      return mockParse(data)
     }
   },
 }))
@@ -59,49 +52,27 @@ vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
 describe('useVRMLoader', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockGLTFLoad = vi.fn<GLTFLoad>()
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    mockParse.mockReset()
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('should start with loading false and no model', () => {
-    const { result } = renderHook(() => useVRMLoader())
-
-    expect(result.current.vrm).toBeNull()
-    expect(result.current.loading).toBe(false)
-    expect(result.current.error).toBeNull()
-    expect(result.current.progress).toBe(0)
-  })
-
-  it('should load VRM from File object via URL.createObjectURL', async () => {
+  it('parses the bytes of a file into a VRM', async () => {
     const mockVRM = createMockVRM()
-    const mockObjectURL = 'blob:http://localhost/mock-url'
-
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue(mockObjectURL)
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-
-    mockGLTFLoad.mockImplementation((url, onLoad) => {
-      expect(url).toBe(mockObjectURL)
-      onLoad({ userData: { vrm: mockVRM } })
-    })
-
+    const data = new ArrayBuffer(8)
+    mockParse.mockResolvedValue({ userData: { vrm: mockVRM } })
     const { result } = renderHook(() => useVRMLoader())
-    const mockFile = new File(['vrm-content'], 'avatar.vrm', {
-      type: 'model/gltf-binary',
-    })
-    mockFile.arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(8))
+    const file = vrmFile()
+    file.arrayBuffer = vi.fn().mockResolvedValue(data)
 
     await act(async () => {
-      await result.current.loadFromFile(mockFile)
+      await result.current.loadFromFile(file)
     })
 
-    expect(URL.createObjectURL).toHaveBeenCalled()
+    expect(mockParse).toHaveBeenCalledExactlyOnceWith(data)
     expect(result.current.vrm).toBe(mockVRM)
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith(mockObjectURL)
   })
 
   it('leaves unbound wink morphs alone when tracking a blink', async () => {
@@ -110,7 +81,7 @@ describe('useVRMLoader', () => {
     mesh.morphTargetInfluences = [0, 0]
     const expressionManager = new VRMExpressionManager()
     const vrm = { scene: new Group().add(mesh), expressionManager, meta: { metaVersion: '1' } }
-    mockGLTFLoad.mockImplementation((_url, onLoad) => onLoad({ userData: { vrm } }))
+    mockParse.mockResolvedValue({ userData: { vrm } })
     const { result } = renderHook(() => useVRMLoader())
     await act(async () => {
       await result.current.loadFromFile(vrmFile())
@@ -123,56 +94,15 @@ describe('useVRMLoader', () => {
     expect(mesh.morphTargetInfluences).toEqual([0, 0])
   })
 
-  it('should report loading progress (0-100%)', async () => {
-    mockGLTFLoad.mockImplementation((_url, _onLoad, onProgress) => {
-      onProgress({ loaded: 25, total: 100 })
-      onProgress({ loaded: 75, total: 100 })
-    })
-
-    const { result } = renderHook(() => useVRMLoader())
-
-    await act(async () => {
-      void result.current.loadFromFile(vrmFile())
-      await new Promise((r) => setTimeout(r, 0))
-    })
-
-    expect(result.current.progress).toBe(75)
-  })
-
-  it('should dispose previous VRM when loading new one', async () => {
-    const firstVRM = createMockVRM()
-    const secondVRM = createMockVRM()
-
-    let loadCount = 0
-    mockGLTFLoad.mockImplementation((url, onLoad) => {
-      loadCount++
-      onLoad({ userData: { vrm: loadCount === 1 ? firstVRM : secondVRM } })
-    })
-
-    const { result } = renderHook(() => useVRMLoader())
-
-    await act(async () => {
-      await result.current.loadFromFile(vrmFile())
-    })
-    expect(result.current.vrm).toBe(firstVRM)
-
-    await act(async () => {
-      await result.current.loadFromFile(vrmFile())
-    })
-
-    expect(firstVRM.scene.traverse).toHaveBeenCalled()
-    expect(result.current.vrm).toBe(secondVRM)
-  })
-
   it('disposes the MToon textures of the previous VRM', async () => {
     // MToon keeps its textures in uniforms behind prototype getters.
     const texture = new Texture()
     const disposeTexture = vi.spyOn(texture, 'dispose')
     const scene = new Group()
     scene.add(new Mesh(new BufferGeometry(), new MToonMaterial({ map: texture })))
-    mockGLTFLoad
-      .mockImplementationOnce((_url, onLoad) => onLoad({ userData: { vrm: { scene } } }))
-      .mockImplementationOnce((_url, onLoad) => onLoad({ userData: { vrm: createMockVRM() } }))
+    mockParse
+      .mockResolvedValueOnce({ userData: { vrm: { scene } } })
+      .mockResolvedValueOnce({ userData: { vrm: createMockVRM() } })
 
     const { result } = renderHook(() => useVRMLoader())
     await act(async () => {
@@ -194,9 +124,9 @@ describe('useVRMLoader', () => {
     vi.spyOn(VRMUtils, 'deepDispose').mockImplementation((object) => {
       if (object === first.scene) attachedAtDispose = first.scene.parent !== null
     })
-    mockGLTFLoad
-      .mockImplementationOnce((_url, onLoad) => onLoad({ userData: { vrm: first } }))
-      .mockImplementationOnce((_url, onLoad) => onLoad({ userData: { vrm: { scene: new Group() } } }))
+    mockParse
+      .mockResolvedValueOnce({ userData: { vrm: first } })
+      .mockResolvedValueOnce({ userData: { vrm: { scene: new Group() } } })
 
     // Mirrors page.tsx and its child AvatarScene, which adds vrm.scene in an
     // effect and removes it in the cleanup.
@@ -228,9 +158,7 @@ describe('useVRMLoader', () => {
   })
 
   it('should reject invalid/corrupted VRM files', async () => {
-    mockGLTFLoad.mockImplementation((url, onLoad, onProgress, onError) => {
-      onError(new Error('Invalid VRM file'))
-    })
+    mockParse.mockRejectedValue(new Error('Invalid VRM file'))
 
     const { result } = renderHook(() => useVRMLoader())
 
@@ -245,9 +173,7 @@ describe('useVRMLoader', () => {
   })
 
   it('should handle GLTF without VRM data', async () => {
-    mockGLTFLoad.mockImplementation((url, onLoad) => {
-      onLoad({ userData: {} })
-    })
+    mockParse.mockResolvedValue({ userData: {} })
 
     const { result } = renderHook(() => useVRMLoader())
 
@@ -265,12 +191,7 @@ describe('useVRMLoader', () => {
       const mockVRM = createMockVRM()
       mockSaveVRM.mockResolvedValue(42)
 
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/mock-url')
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-
-      mockGLTFLoad.mockImplementation((_url, onLoad) => {
-        onLoad({ userData: { vrm: mockVRM } })
-      })
+      mockParse.mockResolvedValue({ userData: { vrm: mockVRM } })
 
       const { result } = renderHook(() => useVRMLoader())
       const mockBuffer = new ArrayBuffer(8)
@@ -323,12 +244,7 @@ describe('useVRMLoader', () => {
       }
       mockLoadVRMFromDB.mockResolvedValue(stored)
 
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/stored-url')
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-
-      mockGLTFLoad.mockImplementation((_url, onLoad) => {
-        onLoad({ userData: { vrm: mockVRM } })
-      })
+      mockParse.mockResolvedValue({ userData: { vrm: mockVRM } })
 
       const { result } = renderHook(() => useVRMLoader())
 
@@ -371,37 +287,20 @@ describe('useVRMLoader', () => {
   })
 
   it('should set loading true during load operation', async () => {
-    const mockVRM = createMockVRM()
-    let loadingDuringLoad = false
-    let resolveLoad: () => void
-
-    const loadPromise = new Promise<void>((resolve) => {
-      resolveLoad = resolve
-    })
-
-    mockGLTFLoad.mockImplementation((url, onLoad) => {
-      loadingDuringLoad = true
-      loadPromise.then(() => {
-        onLoad({ userData: { vrm: mockVRM } })
-      })
-    })
-
+    const pending = Promise.withResolvers<unknown>()
+    mockParse.mockReturnValue(pending.promise)
     const { result } = renderHook(() => useVRMLoader())
 
-    let outerLoadPromise: Promise<void>
-
-    act(() => {
-      outerLoadPromise = result.current.loadFromFile(vrmFile())
+    let load!: Promise<void>
+    await act(async () => {
+      load = result.current.loadFromFile(vrmFile())
     })
-
     expect(result.current.loading).toBe(true)
 
     await act(async () => {
-      resolveLoad!()
-      await outerLoadPromise!
+      pending.resolve({ userData: { vrm: createMockVRM() } })
+      await load
     })
-
-    expect(loadingDuringLoad).toBe(true)
     expect(result.current.loading).toBe(false)
   })
 })

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import type { VRM } from '@pixiv/three-vrm'
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -9,8 +9,6 @@ export interface UseVRMLoaderResult {
   vrm: VRM | null
   loading: boolean
   error: Error | null
-  /** 0 to 100. */
-  progress: number
   /** Also saves the file to IndexedDB after the VRM loads. A failed save only logs a warning. */
   loadFromFile: (file: File) => Promise<void>
   loadFromStorage: (id: number) => Promise<void>
@@ -18,13 +16,13 @@ export interface UseVRMLoaderResult {
   lastSavedId: number | null
 }
 
+const loader = new GLTFLoader().register((parser) => new VRMLoaderPlugin(parser))
+
 export function useVRMLoader(): UseVRMLoaderResult {
   const [vrm, setVrm] = useState<VRM | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
-  const [progress, setProgress] = useState(0)
   const [lastSavedId, setLastSavedId] = useState<number | null>(null)
-  const loaderRef = useRef<GLTFLoader | null>(null)
 
   // The caller's child AvatarScene removes vrm.scene in its effect cleanup, and
   // child cleanups run first. Disposing earlier, as in a setVrm updater, leaves
@@ -36,130 +34,52 @@ export function useVRMLoader(): UseVRMLoaderResult {
     return () => VRMUtils.deepDispose(vrm.scene)
   }, [vrm])
 
-  const getLoader = useCallback(() => {
-    if (!loaderRef.current) {
-      loaderRef.current = new GLTFLoader()
-      loaderRef.current.register((parser) => new VRMLoaderPlugin(parser))
+  const load = useCallback(async (read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await read()
+      const gltf = await loader.parseAsync(data, '')
+      const loadedVrm = gltf.userData.vrm as VRM | undefined
+      if (!loadedVrm) throw new Error('File does not contain VRM data. Please provide a valid VRM file.')
+      setVrm(loadedVrm)
+      setError(null)
+      return data
+    } catch (cause) {
+      const errorObj = cause instanceof Error ? cause : new Error(String(cause))
+      setError(errorObj)
+      throw errorObj
+    } finally {
+      setLoading(false)
     }
-    return loaderRef.current
   }, [])
-
-  // loadVRM settles loading and error itself. This covers the reads before it.
-  const failBeforeLoad = useCallback((cause: unknown): Error => {
-    const errorObj = cause instanceof Error ? cause : new Error(String(cause))
-    setError(errorObj)
-    setLoading(false)
-    return errorObj
-  }, [])
-
-  const loadVRM = useCallback(
-    (url: string, objectUrlToRevoke?: string): Promise<void> => {
-      return new Promise((resolve, reject) => {
-        const loader = getLoader()
-
-        loader.load(
-          url,
-          (gltf) => {
-            if (objectUrlToRevoke) {
-              URL.revokeObjectURL(objectUrlToRevoke)
-            }
-
-            const loadedVrm = gltf.userData.vrm as VRM | undefined
-
-            if (!loadedVrm) {
-              const noVrmError = new Error(
-                'File does not contain VRM data. Please provide a valid VRM file.'
-              )
-              setError(noVrmError)
-              setLoading(false)
-              reject(noVrmError)
-              return
-            }
-
-            setVrm(loadedVrm)
-
-            setProgress(100)
-            setLoading(false)
-            setError(null)
-            resolve()
-          },
-          (progressEvent) => {
-            if (progressEvent.total > 0) {
-              const percent = Math.round(
-                (progressEvent.loaded / progressEvent.total) * 100
-              )
-              setProgress(percent)
-            }
-          },
-          (loadError) => {
-            if (objectUrlToRevoke) {
-              URL.revokeObjectURL(objectUrlToRevoke)
-            }
-
-            const errorObj =
-              loadError instanceof Error
-                ? loadError
-                : new Error('Failed to load VRM file')
-            setError(errorObj)
-            setLoading(false)
-            reject(errorObj)
-          }
-        )
-      })
-    },
-    [getLoader]
-  )
 
   const loadFromFile = useCallback(
     async (file: File): Promise<void> => {
-      setLoading(true)
-      setError(null)
-      setProgress(0)
-
-      const arrayBuffer = await file.arrayBuffer().catch((cause) => {
-        throw failBeforeLoad(cause)
-      })
-      const objectUrl = URL.createObjectURL(new Blob([arrayBuffer]))
-      await loadVRM(objectUrl, objectUrl)
+      const data = await load(() => file.arrayBuffer())
 
       // page.tsx replaces this empty thumbnail with a canvas capture.
       const placeholderThumb = new Blob([], { type: 'image/jpeg' })
-      saveVRM(arrayBuffer, placeholderThumb, file.name, file.size)
+      saveVRM(data, placeholderThumb, file.name, file.size)
         .then((id) => setLastSavedId(id))
         .catch(console.warn)
     },
-    [loadVRM, failBeforeLoad]
+    [load]
   )
 
   const loadFromStorage = useCallback(
     async (id: number): Promise<void> => {
-      setLoading(true)
-      setError(null)
-      setProgress(0)
-
-      const stored = await loadVRMFromDB(id).catch((cause) => {
-        throw failBeforeLoad(cause)
+      await load(async () => {
+        const stored = await loadVRMFromDB(id)
+        if (!stored) throw new Error('VRM not found in storage')
+        return stored.data
       })
-      if (!stored) {
-        throw failBeforeLoad(new Error('VRM not found in storage'))
-      }
-
-      const objectUrl = URL.createObjectURL(new Blob([stored.data]))
-      await loadVRM(objectUrl, objectUrl)
 
       updateLastUsed(id).catch(console.warn)
       setLastSavedId(id)
     },
-    [loadVRM, failBeforeLoad]
+    [load]
   )
 
-  return {
-    vrm,
-    loading,
-    error,
-    progress,
-    loadFromFile,
-    loadFromStorage,
-    lastSavedId,
-  }
+  return { vrm, loading, error, loadFromFile, loadFromStorage, lastSavedId }
 }

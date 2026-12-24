@@ -1,24 +1,19 @@
 'use client'
 
-import { type ChangeEvent } from 'react'
-import type { BackgroundType } from '../stores/settings-store'
+import type { ChangeEvent } from 'react'
+import { useSettingsStore, type BackgroundType } from '../stores/settings-store'
 import './background-settings.css'
 
-export type { BackgroundType }
-
-export interface BackgroundConfig {
-  type: BackgroundType
-  color?: string
-  imageFile?: File
-}
-
-export interface BackgroundSettingsProps {
-  type: BackgroundType
-  color?: string
+interface BackgroundSettingsProps {
   imageUrl?: string
-  onChange: (config: BackgroundConfig) => void
-  showPresets?: boolean
+  onImageUpload: (file: File) => void
 }
+
+const TYPES: { value: BackgroundType; label: string }[] = [
+  { value: 'solid', label: 'Solid Color' },
+  { value: 'transparent', label: 'Transparent (OBS)' },
+  { value: 'image', label: 'Image' },
+]
 
 const PRESET_COLORS = [
   { name: 'White', color: '#ffffff' },
@@ -29,42 +24,16 @@ const PRESET_COLORS = [
   { name: 'Gray', color: '#808080' },
 ]
 
-export function BackgroundSettings({
-  type,
-  color = '#ffffff',
-  imageUrl,
-  onChange,
-  showPresets = false,
-}: BackgroundSettingsProps) {
-  const handleTypeChange = (newType: BackgroundType) => {
-    onChange({
-      type: newType,
-      color: newType === 'solid' ? color : undefined,
-    })
-  }
-
-  const handleColorChange = (e: ChangeEvent<HTMLInputElement>) => {
-    onChange({
-      type: 'solid',
-      color: e.target.value,
-    })
-  }
-
-  const handlePresetClick = (presetColor: string) => {
-    onChange({
-      type: 'solid',
-      color: presetColor,
-    })
-  }
+export function BackgroundSettings({ imageUrl, onImageUpload }: BackgroundSettingsProps) {
+  const type = useSettingsStore((s) => s.backgroundType)
+  const color = useSettingsStore((s) => s.backgroundColor)
+  const setColor = (backgroundColor: string) => useSettingsStore.setState({ backgroundColor })
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
       e.target.value = ''
-      onChange({
-        type: 'image',
-        imageFile: file,
-      })
+      onImageUpload(file)
     }
   }
 
@@ -73,38 +42,18 @@ export function BackgroundSettings({
       <fieldset className="background-settings__types">
         <legend className="background-settings__legend">Background Type</legend>
 
-        <label className="background-settings__option">
-          <input
-            type="radio"
-            name="bg-type"
-            value="solid"
-            checked={type === 'solid'}
-            onChange={() => handleTypeChange('solid')}
-          />
-          Solid Color
-        </label>
-
-        <label className="background-settings__option">
-          <input
-            type="radio"
-            name="bg-type"
-            value="transparent"
-            checked={type === 'transparent'}
-            onChange={() => handleTypeChange('transparent')}
-          />
-          Transparent (OBS)
-        </label>
-
-        <label className="background-settings__option">
-          <input
-            type="radio"
-            name="bg-type"
-            value="image"
-            checked={type === 'image'}
-            onChange={() => handleTypeChange('image')}
-          />
-          Image
-        </label>
+        {TYPES.map(({ value, label }) => (
+          <label key={value} className="background-settings__option">
+            <input
+              type="radio"
+              name="bg-type"
+              value={value}
+              checked={type === value}
+              onChange={() => useSettingsStore.setState({ backgroundType: value })}
+            />
+            {label}
+          </label>
+        ))}
       </fieldset>
 
       {type === 'solid' && (
@@ -115,28 +64,26 @@ export function BackgroundSettings({
               type="color"
               data-testid="color-input"
               value={color}
-              onChange={handleColorChange}
+              onChange={(e) => setColor(e.target.value)}
               className="background-settings__color-input"
             />
           </label>
 
-          {showPresets && (
-            <div
-              data-testid="color-presets"
-              className="background-settings__presets"
-            >
-              {PRESET_COLORS.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  aria-label={preset.name}
-                  className="background-settings__preset"
-                  style={{ backgroundColor: preset.color }}
-                  onClick={() => handlePresetClick(preset.color)}
-                />
-              ))}
-            </div>
-          )}
+          <div
+            data-testid="color-presets"
+            className="background-settings__presets"
+          >
+            {PRESET_COLORS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                aria-label={preset.name}
+                className="background-settings__preset"
+                style={{ backgroundColor: preset.color }}
+                onClick={() => setColor(preset.color)}
+              />
+            ))}
+          </div>
         </div>
       )}
 
