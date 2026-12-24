@@ -4,7 +4,8 @@ import {
   type Delegate,
   type Landmarker,
 } from '../mediapipe/landmarker-session'
-import type { RawLandmarks } from './detection'
+import { observe } from '../estimation/observation'
+import type { Detection, RawLandmarks } from './detection'
 import { trackingFrameFromDetection, type TrackingFrame } from './tracking-frame'
 
 export interface FrameRequest {
@@ -18,7 +19,13 @@ export interface TrackingEnvelope extends Pick<FrameRequest, 'streamEpoch' | 'se
   counts: Record<'face' | 'pose' | 'leftHand' | 'rightHand', number>
   /** Milliseconds. */
   timings: { frame: number; mediapipe: number; solver: number }
+  /** Converted by observe(), so that an arm keeps its angle in a wide image. */
   raw?: RawLandmarks
+}
+
+function rawLandmarks(detection: Detection): RawLandmarks {
+  const { pose, leftHand, rightHand } = observe(detection)
+  return { pose, leftHand, rightHand }
 }
 
 export class TrackingPipeline {
@@ -52,9 +59,7 @@ export class TrackingPipeline {
         leftHand: leftHand.length,
         rightHand: rightHand.length,
       },
-      ...(includeRaw && {
-        raw: { pose, leftHand, rightHand },
-      }),
+      ...(includeRaw && { raw: rawLandmarks(detection) }),
     }
   }
 }

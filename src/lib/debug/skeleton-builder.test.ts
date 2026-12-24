@@ -75,87 +75,53 @@ describe('buildAppliedSkeleton', () => {
 })
 
 describe('buildRawSkeleton', () => {
-  it('returns null when no pose is given', () => {
+  // The user's left is on the right of an unmirrored camera image.
+  function pose(patch: Partial<Record<keyof typeof POSE_INDICES, Partial<RawLandmark>>> = {}) {
+    const points = emptyPose()
+    const shoulders = { leftShoulder: { x: 0.1 }, rightShoulder: { x: -0.1 } }
+    for (const [name, point] of Object.entries({ ...shoulders, ...patch })) {
+      Object.assign(points[POSE_INDICES[name as keyof typeof POSE_INDICES]], point)
+    }
+    return points
+  }
+
+  it('returns null without a usable pair of shoulders', () => {
     expect(buildRawSkeleton({})).toBeNull()
-  })
-
-  it('returns null when pose array is empty', () => {
     expect(buildRawSkeleton({ pose: [] })).toBeNull()
+    const hidden = { visibility: 0.05 }
+    expect(buildRawSkeleton({ pose: pose({ leftShoulder: hidden, rightShoulder: hidden }) })).toBeNull()
   })
 
-  it('returns null when shoulders are not confidently visible', () => {
-    const pose = emptyPose()
-    pose[POSE_INDICES.leftShoulder] = { x: 0.4, y: 0.5, z: 0, visibility: 0.05 }
-    pose[POSE_INDICES.rightShoulder] = { x: 0.6, y: 0.5, z: 0, visibility: 0.05 }
-    expect(buildRawSkeleton({ pose })).toBeNull()
-  })
-
-  it('normalizes a T-pose body so shoulders sit at ±0.5 on x', () => {
-    const pose = emptyPose()
-    // Mid-shoulder at (0.5, 0.4), shoulder width 0.2 in image space.
-    pose[POSE_INDICES.leftShoulder] = { x: 0.4, y: 0.4, z: 0, visibility: 1 }
-    pose[POSE_INDICES.rightShoulder] = { x: 0.6, y: 0.4, z: 0, visibility: 1 }
-    pose[POSE_INDICES.leftWrist] = { x: 0.2, y: 0.4, z: 0, visibility: 1 }
-    pose[POSE_INDICES.rightWrist] = { x: 0.8, y: 0.4, z: 0, visibility: 1 }
-
-    const skel = buildRawSkeleton({ pose })
-    expect(skel).not.toBeNull()
-    if (!skel) return
-
-    // normalizeLandmark negates x, so the left shoulder lands at +0.5.
-    expect(skel.points.leftShoulder.position.x).toBeCloseTo(0.5, 3)
-    expect(skel.points.rightShoulder.position.x).toBeCloseTo(-0.5, 3)
-    expect(skel.points.leftShoulder.position.y).toBeCloseTo(0, 3)
-    expect(skel.points.rightShoulder.position.y).toBeCloseTo(0, 3)
-
-    // T-pose: each wrist is one shoulder width beyond its shoulder.
-    expect(skel.points.leftWrist.position.x).toBeCloseTo(1.5, 3)
-    expect(skel.points.rightWrist.position.x).toBeCloseTo(-1.5, 3)
-  })
-
-  it('flips Y so up is up (raise arm → wrist above shoulder)', () => {
-    const pose = emptyPose()
-    pose[POSE_INDICES.leftShoulder] = { x: 0.4, y: 0.5, z: 0, visibility: 1 }
-    pose[POSE_INDICES.rightShoulder] = { x: 0.6, y: 0.5, z: 0, visibility: 1 }
-    // MediaPipe y grows downward, so a raised wrist has a smaller y.
-    pose[POSE_INDICES.leftWrist] = { x: 0.4, y: 0.1, z: 0, visibility: 1 }
-
-    const skel = buildRawSkeleton({ pose })
-    expect(skel).not.toBeNull()
-    if (!skel) return
-
-    expect(skel.points.leftWrist.position.y).toBeGreaterThan(skel.points.leftShoulder.position.y)
+  it('draws a pose in the same place as an avatar that copies it', () => {
+    const joints = {
+      leftShoulder: [0.1, 0, 0], rightShoulder: [-0.1, 0, 0],
+      leftWrist: [0.3, 0.2, 0.1], rightWrist: [-0.3, -0.1, 0.05],
+    } as const
+    const raw = buildRawSkeleton({
+      pose: pose(Object.fromEntries(Object.entries(joints).map(([name, [x, y, z]]) => [name, { x, y, z }]))),
+    })!
+    const applied = buildAppliedSkeleton(mockVRM({
+      leftUpperArm: [...joints.leftShoulder], rightUpperArm: [...joints.rightShoulder],
+      leftHand: [...joints.leftWrist], rightHand: [...joints.rightWrist],
+    }), {})!
+    for (const name of Object.keys(joints)) {
+      for (const axis of ['x', 'y', 'z'] as const) {
+        expect(raw.points[name].position[axis]).toBeCloseTo(applied.points[name].position[axis])
+      }
+    }
   })
 
   it('marks invisible landmarks as not visible', () => {
-    const pose = emptyPose()
-    pose[POSE_INDICES.leftShoulder] = { x: 0.4, y: 0.5, z: 0, visibility: 1 }
-    pose[POSE_INDICES.rightShoulder] = { x: 0.6, y: 0.5, z: 0, visibility: 1 }
-    pose[POSE_INDICES.leftWrist] = { x: 0.2, y: 0.5, z: 0, visibility: 0.05 }
-
-    const skel = buildRawSkeleton({ pose })
-    expect(skel).not.toBeNull()
-    if (!skel) return
-    expect(skel.points.leftWrist.visible).toBe(false)
-    expect(skel.points.leftShoulder.visible).toBe(true)
+    const { points } = buildRawSkeleton({ pose: pose({ leftWrist: { visibility: 0.05 } }) })!
+    expect(points.leftWrist.visible).toBe(false)
+    expect(points.leftShoulder.visible).toBe(true)
   })
 
-  it('includes hand landmarks when provided, anchored to the wrist', () => {
-    const pose = emptyPose()
-    pose[POSE_INDICES.leftShoulder] = { x: 0.4, y: 0.5, z: 0, visibility: 1 }
-    pose[POSE_INDICES.rightShoulder] = { x: 0.6, y: 0.5, z: 0, visibility: 1 }
-    pose[POSE_INDICES.leftWrist] = { x: 0.2, y: 0.5, z: 0, visibility: 1 }
-
-    const leftHand: RawLandmark[] = new Array(21).fill(null).map((_, i) => ({
-      x: 0.2,
-      y: 0.5 + i * 0.01,
-      z: 0,
-    }))
-
-    const skel = buildRawSkeleton({ pose, leftHand })
-    expect(skel).not.toBeNull()
-    if (!skel) return
-    expect(skel.points.leftIndexTip).toBeDefined()
-    expect(skel.points.leftThumbTip).toBeDefined()
+  it('anchors a hand to the wrist and points it as the landmarks do', () => {
+    const leftHand = Array.from({ length: 21 }, (_, i) => ({ x: 0.7 + i * 0.01, y: 0.3 + i * 0.01, z: i * 0.01 }))
+    const { points } = buildRawSkeleton({ pose: pose({ leftWrist: { x: 0.3 } }), leftHand })!
+    const wrist = points.leftWrist.position
+    const tip = points.leftMiddleTip.position
+    expect([tip.x - wrist.x, tip.y - wrist.y, tip.z - wrist.z].every((d) => d > 0.1 && d < 0.5)).toBe(true)
   })
 })
