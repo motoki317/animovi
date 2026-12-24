@@ -370,6 +370,8 @@ export function AvatarScene({
         if (object instanceof THREE.Mesh) {
           object.castShadow = true
           object.receiveShadow = true
+          // Three.js culls a skinned mesh by the bounds of its first pose, so an accessory vanishes near the edge of the view.
+          object.frustumCulled = false
         }
       })
       sceneRef.current.add(vrm.scene)

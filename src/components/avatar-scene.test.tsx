@@ -215,6 +215,13 @@ describe('AvatarScene', () => {
     expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1)
   })
 
+  it('draws every avatar mesh, wherever its rest pose is', () => {
+    const accessory = new Mesh()
+    const vrm = { scene: new Object3D().add(accessory), humanoid: { normalizedRestPose: {} }, update: vi.fn() }
+    render(<AvatarScene vrm={vrm as never} />)
+    expect(accessory.frustumCulled).toBe(false)
+  })
+
   it('should rotate VRM 0.x to face camera, leave VRM 1.x as-is', () => {
     const makeMockVRM = (metaVersion: '0' | '1') => ({
       meta: { metaVersion },
