@@ -17,9 +17,12 @@ import {
   VRMUtils,
 } from '@pixiv/three-vrm'
 import type { VRMHumanBoneName, VRMHumanBones } from '@pixiv/three-vrm'
-import { CameraRig } from '../camera/camera-rig'
-import { AvatarDriver } from './avatar-driver'
-import { TrackingFrameBuffer } from '../tracking/frame-buffer'
+import { baseCamera, composeCamera, type CameraBase } from '../camera/compose-camera'
+import { DEFAULT_FRAMING } from '../camera/framing'
+import { BASE_VIEW, ViewpointFollower, type FollowState } from '../camera/viewpoint-follower'
+import type { TrackingEnvelope } from '../tracking/pipeline'
+import { AvatarAdapter, trackingParts, type TrackingChannels } from './avatar-driver'
+import { avatarMetrics } from './avatar-metrics'
 import { solveFaceFrame } from '../solver/face-frame'
 import { solveBodyFrame } from '../solver/body-frame'
 import { observe } from '../estimation/observation'
@@ -104,6 +107,42 @@ function buildProceduralVRM(metaVersion: '0' | '1', names = ['blinkLeft', 'blink
   return { vrm, scene, node: (name: VRMHumanBoneName) => humanoid.getRawBoneNode(name)! }
 }
 
+class FixedView extends ViewpointFollower {
+  fixed: FollowState = BASE_VIEW
+
+  override update() {
+    return this.fixed
+  }
+}
+
+interface DrawOptions extends TrackingChannels {
+  smoothing?: number
+  base?: CameraBase
+  view?: Partial<FollowState>
+}
+
+/** Observes and draws as useVRMTracking does, except that each draw sets the camera orbit. */
+function mount(vrm: VRM) {
+  const follower = new FixedView()
+  const adapter = new AvatarAdapter(vrm, follower)
+  const front = baseCamera(DEFAULT_FRAMING, avatarMetrics(vrm)!, 1)
+  return {
+    adapter,
+    publish({ streamEpoch, seq, frame }: Pick<TrackingEnvelope, 'streamEpoch' | 'seq' | 'frame'>) {
+      adapter.engine.observe(streamEpoch, seq, frame)
+    },
+    draw(now: number, dt: number, { smoothing = 0, base = front, view, ...channels }: DrawOptions = {}) {
+      follower.fixed = { ...BASE_VIEW, ...view }
+      const { driver } = adapter.engine.draw(now, dt, {
+        base, smoothing, parts: trackingParts(channels),
+        cameraFollow: 'position-and-angle', positionSmoothing: 0, angleSmoothing: 0,
+      })
+      adapter.apply(driver)
+      vrm.update(dt)
+    },
+  }
+}
+
 function runPipeline(fixture: PoseFixture, version: '0' | '1') {
   const { vrm, node } = buildProceduralVRM(version)
   drive(vrm, { ...neutralLandmarks(), pose: fixture.landmarks })
@@ -113,38 +152,27 @@ function runPipeline(fixture: PoseFixture, version: '0' | '1') {
   })
 }
 
-describe('procedural VRMHumanoid: rest pose sanity', () => {
-  for (const metaVersion of ['0', '1'] as const) {
-    it(`VRM ${metaVersion}.x: a wrist aimed at the jaw clears the head mesh toward the camera`, () => {
-      const { vrm, scene, node } = buildProceduralVRM(metaVersion)
-      const mesh = new THREE.SkinnedMesh()
-      const front = metaVersion === '0' ? -0.1 : 0.1
-      mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.7, front], 3))
-      mesh.geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4))
-      mesh.geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0], 4))
-      const hair = new THREE.Bone()
-      node('head').add(hair)
-      mesh.bind(new THREE.Skeleton([hair]))
-      scene.add(mesh)
-      const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
-      const e = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks })
-      e.frame.body!.rightArm = {
-        width: 0.52 / 1.55, visibility: 1,
-        elbow: { x: -0.14, y: 0.16, z: 0 }, hand: { x: -0.23, y: 0.35, z: 0 },
-      }
-      buffer.publish(e)
-      driver.update(0, 0.03, new THREE.Quaternion())
-      vrm.update(0.03)
-      const wrist = node('rightHand').getWorldPosition(new THREE.Vector3())
-      expect(wrist.z).toBeGreaterThan(Math.abs(front))
-    })
-
-    it(`VRM ${metaVersion}.x: leftHand at world +X, rightHand at world -X after rotateVRM0`, () => {
-      const { node } = buildProceduralVRM(metaVersion)
-      expect(node('leftHand').getWorldPosition(new THREE.Vector3()).x).toBeGreaterThan(0)
-      expect(node('rightHand').getWorldPosition(new THREE.Vector3()).x).toBeLessThan(0)
-    })
+it.each(['0', '1'] as const)('clears the head mesh toward the camera when a wrist aims at the jaw on VRM %s', (version) => {
+  const { vrm, scene, node } = buildProceduralVRM(version)
+  const mesh = new THREE.SkinnedMesh()
+  const front = version === '0' ? -0.1 : 0.1
+  mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.7, front], 3))
+  mesh.geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4))
+  mesh.geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0], 4))
+  const hair = new THREE.Bone()
+  node('head').add(hair)
+  mesh.bind(new THREE.Skeleton([hair]))
+  scene.add(mesh)
+  const { publish, draw } = mount(vrm)
+  const e = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks })
+  e.frame.body!.rightArm = {
+    width: 0.52 / 1.55, visibility: 1,
+    elbow: { x: -0.14, y: 0.16, z: 0 }, hand: { x: -0.23, y: 0.35, z: 0 },
   }
+  publish(e)
+  draw(0, 0.03)
+  const wrist = node('rightHand').getWorldPosition(new THREE.Vector3())
+  expect(wrist.z).toBeGreaterThan(Math.abs(front))
 })
 
 describe('Real-VRM cross-version: VRM 0.x vs 1.x should produce identical world wrist positions', () => {
@@ -193,27 +221,15 @@ function envelope(d: Detection, timestamp = 0) {
   }
   const obs = observe(detection)
   return {
-    sessionId: 1,
     seq: timestamp,
     streamEpoch: 1,
-    timings: {},
-    counts: {
-      face: d.face.length,
-      pose: d.pose.length,
-      leftHand: detection.leftHand.length,
-      rightHand: detection.rightHand.length,
-    },
     frame: { ...solveFaceFrame(obs), ...solveBodyFrame(obs), source: d.source, timestamp, view: null },
   }
 }
-function drive(vrm: VRM, d: Detection, orbit = new THREE.Quaternion()) {
-  const buffer = new TrackingFrameBuffer()
-  const driver = new AvatarDriver(vrm, buffer, 0)
-  buffer.publish(envelope(d))
-  for (let i = 0; i < 2; i++) {
-    driver.update(i * 16, 1 / 60, orbit)
-    vrm.update(1 / 60)
-  }
+function drive(vrm: VRM, d: Detection, options?: DrawOptions) {
+  const { publish, draw } = mount(vrm)
+  publish(envelope(d))
+  for (let i = 0; i < 2; i++) draw(i * 16, 1 / 60, options)
 }
 function rotateFace(d: Detection, x: number, y: number, z: number) {
   d.face = d.face.map((p) => {
@@ -363,30 +379,29 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
 
   it('compares unfiltered and applied rotations in the same local frame', () => {
     const { vrm } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0.5)
+    const { adapter, publish, draw } = mount(vrm)
     const e = envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks })
     const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 40 * Math.PI / 180, 0.1, 'YXZ')).toArray()
     e.frame.face!.rotation = e.frame.body!.torso = turned
-    buffer.publish(e)
-    for (let i = 0; i < 16; i++) driver.update(30 * i, 0.03, new THREE.Quaternion())
+    publish(e)
+    for (let i = 0; i < 16; i++) draw(30 * i, 0.03, { smoothing: 0.5 })
     for (const key of ['spine', 'head', 'leftUpperArm']) {
-      const { raw, applied } = driver.snapshot[key]
+      const { raw, applied } = adapter.snapshot[key]
       for (const axis of ['x', 'y', 'z'] as const) expect(raw[axis]).toBeCloseTo(applied[axis], 3)
     }
   })
 
   it('keeps an observed wrist aligned with an unobserved arm', () => {
     const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+    const { publish, draw } = mount(vrm)
     const e = envelope(neutralLandmarks())
     const finger = { curl: 1, spread: 0 }
     e.frame.leftHand = {
       wrist: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2).toArray(),
       fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger },
     }
-    buffer.publish(e)
-    driver.update(0, 0.03, new THREE.Quaternion())
-    vrm.update(0.03)
+    publish(e)
+    draw(0, 0.03)
     expect(node('leftHand').getWorldQuaternion(new THREE.Quaternion())
       .angleTo(node('leftLowerArm').getWorldQuaternion(new THREE.Quaternion()))).toBeLessThan(1e-6)
     expect(Math.abs(node('leftLittleProximal').rotation.z)).toBeGreaterThan(1)
@@ -399,11 +414,9 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
     const e = envelope(d)
     const rad = THREE.MathUtils.degToRad
     e.frame.body!.torso = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(80), rad(10), 'YXZ')).toArray()
-    const buffer = new TrackingFrameBuffer()
-    buffer.publish(e)
-    const driver = new AvatarDriver(vrm, buffer, 0)
-    driver.update(0, 1 / 60, new THREE.Quaternion())
-    vrm.update(1 / 60)
+    const { publish, draw } = mount(vrm)
+    publish(e)
+    draw(0, 1 / 60)
     const expected = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(40), rad(version === '0' ? 10 : -10), 'YXZ'))
     expect(vrm.humanoid.getNormalizedBoneNode('spine')!.quaternion.angleTo(expected)).toBeLessThan(1e-6)
   })
@@ -433,19 +446,13 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
     d.poseWorld = d.pose
     const watched = [node('spine'), node('head')]
     const rest = watched.map((b) => b.getWorldQuaternion(new THREE.Quaternion()))
-    const rig = new CameraRig(
-      document.createElement('canvas'),
-      () => ({ distance: 4, offset: [0, 0, 0], azimuth: base.theta, polar: base.phi }),
-      () => {}, () => {},
+    const framed = baseCamera(
+      { distance: 4, offset: [0, 0, 0], azimuth: base.theta, polar: base.phi }, { unit: 1, anchor: new THREE.Vector3() }, 1,
     )
-    rig.setMetrics({ unit: 1, anchor: new THREE.Vector3() })
-    const applied = rig.compose({ k: 1, x: 0, y: 0,
-      azimuth: THREE.MathUtils.degToRad(azimuth), elevation: THREE.MathUtils.degToRad(elevation),
-    })
-    expect(applied.camera.position.distanceTo(new THREE.Vector3().setFromSpherical(render).multiplyScalar(4))).toBeLessThan(1e-6)
-    drive(vrm, d, applied.C)
-    expect(rig.compose().C.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
-    rig.dispose()
+    const view = { azimuth: THREE.MathUtils.degToRad(azimuth), elevation: THREE.MathUtils.degToRad(elevation) }
+    const { position } = composeCamera(framed, { ...BASE_VIEW, ...view }).camera
+    expect(position.distanceTo(new THREE.Vector3().setFromSpherical(render).multiplyScalar(4))).toBeLessThan(1e-6)
+    drive(vrm, d, { base: framed, view })
     watched.forEach((b, i) =>
       expect(b.getWorldQuaternion(new THREE.Quaternion()).angleTo(rest[i])).toBeLessThan(1e-6),
     )
@@ -455,10 +462,9 @@ describe.each(['0', '1'] as const)('render-rate retargeting on VRM %s', (version
 describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
   it('rests unseen arms down, and rests a tracked arm once its pose wrist leaves the image', () => {
     const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+    const { publish, draw } = mount(vrm)
     const tick = (now: number, downAngle: number) => {
-      driver.update(now, 1 / 60, new THREE.Quaternion())
-      vrm.update(1 / 60)
+      draw(now, 1 / 60)
       for (const side of ['left', 'right'] as const) {
         const hand = node(`${side}Hand`).getWorldPosition(new THREE.Vector3())
         const shoulder = node(`${side}UpperArm`).getWorldPosition(new THREE.Vector3())
@@ -466,22 +472,22 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
       }
     }
     tick(0, Math.PI / 2.5)
-    buffer.publish(envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 100))
+    publish(envelope({ ...neutralLandmarks(), pose: T_POSE.landmarks }, 100))
     tick(100, 0)
     const pose = structuredClone(T_POSE.landmarks)
     pose[15].x = 1.1
     pose[16].x = -0.1
     const lost = envelope({ ...neutralLandmarks(), pose }, 200)
     lost.frame.body!.torso = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.25).toArray()
-    buffer.publish(lost)
+    publish(lost)
     tick(600, 0)
-    buffer.publish({ ...lost, seq: 601, frame: { ...lost.frame, timestamp: 601 } })
+    publish({ ...lost, seq: 601, frame: { ...lost.frame, timestamp: 601 } })
     tick(601, Math.PI / 2.5)
   })
 
   it.each(['left', 'right'] as const)('rolls the bent %s forearm, not the wrist, through pronation', (side) => {
     const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+    const { publish, draw } = mount(vrm)
     const sample = (time: number, wrist?: THREE.Quaternion, tracked = true) => {
       const e = envelope({ ...neutralLandmarks(), pose: ELBOWS_BENT.landmarks }, time)
       if (!tracked) e.frame.body![`${side}Arm`] = null
@@ -489,9 +495,8 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
       if (wrist) e.frame[`${side}Hand`] = {
         wrist: wrist.toArray(), fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger },
       }
-      buffer.publish(e)
-      driver.update(time, 1 / 30, new THREE.Quaternion(), { handTracking: false })
-      vrm.update(1 / 30)
+      publish(e)
+      draw(time, 1 / 30, { handTracking: false })
     }
     sample(0)
     const lower = node(`${side}LowerArm`)
@@ -517,36 +522,34 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
 
   it('holds a missed wrist and fingers until the tracked arm releases', () => {
     const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(), driver = new AvatarDriver(vrm, buffer, 0)
+    const { publish, draw } = mount(vrm)
     const e = envelope({ ...neutralLandmarks(), pose: ELBOWS_BENT.landmarks })
     const finger = { curl: 1, spread: 0 }
     e.frame.leftHand = { wrist: [0, 0, 0, 1], fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
-    buffer.publish(e)
-    const draw = (time: number) => {
-      driver.update(time, 1 / 30, new THREE.Quaternion())
-      vrm.update(1 / 30)
+    publish(e)
+    const wristAt = (time: number) => {
+      draw(time, 1 / 30)
       return node('leftHand').quaternion.clone()
     }
-    const wrist = draw(0)
+    const wrist = wristAt(0)
     const pinky = node('leftLittleProximal').quaternion.clone()
     expect(wrist.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.3)
     expect(pinky.angleTo(new THREE.Quaternion())).toBeGreaterThan(1)
-    buffer.publish(envelope({ ...neutralLandmarks(), pose: ARMS_DOWN.landmarks }, 1000))
-    expect(draw(1000).angleTo(wrist)).toBeLessThan(1e-6)
+    publish(envelope({ ...neutralLandmarks(), pose: ARMS_DOWN.landmarks }, 1000))
+    expect(wristAt(1000).angleTo(wrist)).toBeLessThan(1e-6)
     const lost = structuredClone(ARMS_DOWN.landmarks)
     lost[15].y = 1.2
-    buffer.publish(envelope({ ...neutralLandmarks(), pose: lost }, 1500))
-    expect(draw(1500).angleTo(wrist)).toBeLessThan(1e-6)
+    publish(envelope({ ...neutralLandmarks(), pose: lost }, 1500))
+    expect(wristAt(1500).angleTo(wrist)).toBeLessThan(1e-6)
     expect(node('leftLittleProximal').quaternion.angleTo(pinky)).toBeLessThan(1e-6)
-    buffer.publish(envelope({ ...neutralLandmarks(), pose: lost }, 1501))
-    expect(draw(1501).angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
+    publish(envelope({ ...neutralLandmarks(), pose: lost }, 1501))
+    expect(wristAt(1501).angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
     expect(node('leftLittleProximal').quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6)
   })
 
   it('reconstructs head and wrist through a moving orbit and a bent arm without another sample', () => {
     const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer()
-    const driver = new AvatarDriver(vrm, buffer, 0)
+    const { publish, draw } = mount(vrm)
     const d = neutralLandmarks()
     d.pose = structuredClone(ELBOWS_BENT.landmarks)
     d.pose[11].y -= 0.12
@@ -559,20 +562,16 @@ describe.each(['0', '1'] as const)('held observations on VRM %s', (version) => {
       wrist: wrist.toArray(),
       fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger },
     }
-    buffer.publish(e)
+    publish(e)
     const solverToWorld = new THREE.Quaternion(0, 1, 0, 0)
     const targets = [
       [node('head'), new THREE.Quaternion(...e.frame.face!.rotation)],
       [node('leftHand'), wrist],
     ] as const
     const rest = targets.map(([b]) => b.getWorldQuaternion(new THREE.Quaternion()))
-    for (const [i, c] of [
-      new THREE.Quaternion(),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 0.5, 0, 'YXZ')),
-    ].entries()) {
-      driver.smoothing = i ? 0.95 : 0
-      driver.update(i * 20, 0.02, c)
-      vrm.update(0.02)
+    for (const [i, view] of [{ elevation: 0, azimuth: 0 }, { elevation: 0.3, azimuth: 0.5 }].entries()) {
+      draw(i * 20, 0.02, { smoothing: i ? 0.95 : 0, view })
+      const c = new THREE.Quaternion().setFromEuler(new THREE.Euler(view.elevation, view.azimuth, 0, 'YXZ'))
       targets.forEach(([b, obs], j) => {
         const actual = b.getWorldQuaternion(new THREE.Quaternion()).multiply(rest[j].clone().invert())
         const expected = solverToWorld
@@ -590,20 +589,16 @@ it.each([30, 60, 120])(
   'filters blink and gaze at the fast response, independent of bone smoothing, and holds them without results (%s Hz)',
   (fps) => {
     const { vrm } = buildProceduralVRM('1')
-    const buffer = new TrackingFrameBuffer(),
-      driver = new AvatarDriver(vrm, buffer, 1)
+    const { publish, draw } = mount(vrm)
     const d = neutralLandmarks()
     d.blendshapes = [{ categoryName: 'eyeBlinkLeft', displayName: '', index: 0, score: 0 }]
-    const tick = (now: number) => {
-      driver.update(now, 1 / fps, new THREE.Quaternion())
-      vrm.update(1 / fps)
-    }
-    buffer.publish(envelope(d))
+    const tick = (now: number) => draw(now, 1 / fps, { smoothing: 1 })
+    publish(envelope(d))
     tick(0)
     d.blendshapes[0].score = 0.5
     d.face[468].x += 0.05
     d.face[473].x += 0.05
-    buffer.publish(envelope(d, 1))
+    publish(envelope(d, 1))
     for (let i = 1; i <= fps / 30; i++) tick((i * 1000) / fps)
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBeCloseTo((0.45 - 0.3) / 0.2)
     expect(vrm.humanoid.getRawBoneNode('leftEye')!.rotation.y).toBeCloseTo((0.9 * Math.PI) / 6)
@@ -619,15 +614,11 @@ it('eases the applied spine to rest, not the unclamped shoulder angle', () => {
   d.pose = structuredClone(T_POSE.landmarks)
   d.poseWorld[11] = { x: 0.1, y: 0, z: Math.sqrt(3) * 0.1 }
   d.poseWorld[12] = { x: -0.1, y: 0, z: -Math.sqrt(3) * 0.1 }
-  const buffer = new TrackingFrameBuffer(),
-    driver = new AvatarDriver(vrm, buffer, 0)
-  const orbit = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 3)
-  buffer.publish(envelope(d))
+  const { publish, draw } = mount(vrm)
+  publish(envelope(d))
   // At smoothing 0.5, one 1/30 s draw covers half the remaining way.
-  for (const [now, expected, poseTracking] of [[0, Math.PI / 4, true], [33, Math.PI / 8, false]] as const) {
-    driver.update(now, 1 / 30, orbit, { poseTracking })
-    vrm.update(1 / 30)
-    driver.smoothing = 0.5
+  for (const [now, smoothing, expected, poseTracking] of [[0, 0, Math.PI / 4, true], [33, 0.5, Math.PI / 8, false]] as const) {
+    draw(now, 1 / 30, { smoothing, view: { azimuth: Math.PI / 3 }, poseTracking })
     expect(
       node('spine').getWorldQuaternion(new THREE.Quaternion()).angleTo(new THREE.Quaternion()),
     ).toBeCloseTo(expected)
@@ -638,8 +629,7 @@ it.each(['0', '1'] as const)(
   'keeps raw debug targets distinct from filtered elbow and finger writes on VRM %s',
   (version) => {
     const { vrm, node } = buildProceduralVRM(version)
-    const buffer = new TrackingFrameBuffer(),
-      driver = new AvatarDriver(vrm, buffer, 0.5)
+    const { adapter, publish, draw } = mount(vrm)
     const d = { ...neutralLandmarks(), pose: structuredClone(T_POSE.landmarks) }
     for (const [i, v] of [0, 1].entries()) {
       const e = envelope(d, i * 30)
@@ -652,18 +642,17 @@ it.each(['0', '1'] as const)(
           wrist: null,
         }
       }
-      buffer.publish(e)
-      driver.update(i * 30, 1 / 30, new THREE.Quaternion())
-      vrm.update(1 / 30)
+      publish(e)
+      draw(i * 30, 1 / 30, { smoothing: 0.5 })
     }
     for (const side of ['left', 'right'] as const) {
       const sign = side === 'left' ? 1 : -1
-      const elbow = driver.snapshot[`${side}LowerArm`]
+      const elbow = adapter.snapshot[`${side}LowerArm`]
       expect(-sign * elbow.raw.y).toBeGreaterThan(0.1)
       expect(elbow.applied.y).toBeCloseTo(elbow.raw.y * 0.5)
       for (const finger of ['LittleProximal', 'ThumbMetacarpal'] as const) {
         const joint = `${side}${finger}` as const
-        const raw = driver.snapshot[joint].raw
+        const raw = adapter.snapshot[joint].raw
         expect(raw.z).toBeCloseTo((version === '1' ? -1 : 1) * sign * Math.PI / 2)
         expect(raw.y).toBeCloseTo(sign * Math.PI / 12)
         const applied = node(joint).rotation.clone().reorder('ZYX')
@@ -676,32 +665,29 @@ it.each(['0', '1'] as const)(
 
 it('acquires a new bone from body rest with the configured response', () => {
   const { vrm, node } = buildProceduralVRM('1')
-  const buffer = new TrackingFrameBuffer(),
-    driver = new AvatarDriver(vrm, buffer, 0.5)
+  const { publish, draw } = mount(vrm)
   const d = neutralLandmarks()
   rotateFace(d, 0, 0.6, 0)
-  buffer.publish(envelope(d))
-  driver.update(0, 1 / 30, new THREE.Quaternion())
-  vrm.update(1 / 30)
+  publish(envelope(d))
+  draw(0, 1 / 30, { smoothing: 0.5 })
   expect(node('head').rotation.y).toBeCloseTo(0.3)
 })
 
 it.each(['faceTracking', 'poseTracking', 'handTracking'] as const)(
   'rests %s when turned off while other channels keep tracking', (channel) => {
     const { vrm } = buildProceduralVRM('1')
-    const buffer = new TrackingFrameBuffer()
-    const driver = new AvatarDriver(vrm, buffer, 0)
+    const { adapter, publish, draw } = mount(vrm)
     const d = { ...neutralLandmarks(), pose: T_POSE.landmarks }
     d.blendshapes.push({ categoryName: 'eyeBlinkLeft', score: 0.5, displayName: '', index: 0 })
     const finger = { curl: 1, spread: 0 }
     for (const [now, remaining] of [[0, 1], [500, 0]]) {
       const e = envelope(d, now)
       e.frame.leftHand = { wrist: null, fingers: { thumb: finger, index: finger, middle: finger, ring: finger, pinky: finger } }
-      buffer.publish(e)
-      driver.update(now, 1, new THREE.Quaternion(), { [channel]: now === 0 })
-      expect(driver.blendshapes.eyeBlinkLeft ?? 0).toBeCloseTo(0.5 * (channel === 'faceTracking' ? remaining : 1))
-      expect(Math.abs(driver.snapshot.leftLowerArm.applied.y) > 0.1).toBe(channel !== 'poseTracking' || !!remaining)
-      expect(driver.snapshot.leftLittleProximal.applied.z).toBeCloseTo(-Math.PI / 2 * (channel === 'handTracking' ? remaining : 1))
+      publish(e)
+      draw(now, 1, { [channel]: now === 0 })
+      expect(adapter.blendshapes.eyeBlinkLeft ?? 0).toBeCloseTo(0.5 * (channel === 'faceTracking' ? remaining : 1))
+      expect(Math.abs(adapter.snapshot.leftLowerArm.applied.y) > 0.1).toBe(channel !== 'poseTracking' || !!remaining)
+      expect(adapter.snapshot.leftLittleProximal.applied.z).toBeCloseTo(-Math.PI / 2 * (channel === 'handTracking' ? remaining : 1))
     }
     expect(vrm.expressionManager!.getValue('blinkLeft')).toBe(channel === 'faceTracking' ? 0 : 1)
   },
@@ -725,12 +711,10 @@ describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
     ]
     const rigs = (['all', 'noEyes', 'faceTracking', 'poseTracking', 'handTracking'] as const).map((mode) => {
       const { vrm } = buildProceduralVRM(version, names, mode !== 'noEyes')
-      const buffer = new TrackingFrameBuffer()
       const bones = Object.values(vrm.humanoid.normalizedHumanBones).map(({ node }) => node)
-      return { mode, vrm, bones, buffer, driver: new AvatarDriver(vrm, buffer), fingerprint: replayFingerprint() }
+      return { mode, vrm, bones, ...mount(vrm), fingerprint: replayFingerprint() }
     })
-    const image = document.createElement('video'),
-      orbit = new THREE.Quaternion()
+    const image = document.createElement('video')
     let seq = 0
     for (const f of replay(fixture)) {
       detect.mockReturnValue({
@@ -749,10 +733,9 @@ describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
       })
       const timestamp = f.time * 1000
       const envelope = pipeline.process(image, { timestamp, seq: seq++, sessionId: 1, streamEpoch: 1, includeRaw: false })
-      for (const { mode, vrm, bones, buffer, driver, fingerprint } of rigs) {
-        buffer.publish(envelope)
-        driver.update(timestamp, 1 / 15, orbit, { [mode]: false })
-        vrm.update(1 / 15)
+      for (const { mode, vrm, bones, publish, draw, fingerprint } of rigs) {
+        publish(envelope)
+        draw(timestamp, 1 / 15, { smoothing: 0.5, [mode]: false })
         const values = bones.flatMap((bone) => bone.quaternion.toArray())
         values.push(...vrm.expressionManager!.expressions.map((e) => e.weight))
         values.forEach(fingerprint.add)

@@ -1,7 +1,6 @@
 import { bodyVolumes } from './body-volumes'
 import { VRMHumanBoneName, type VRM } from '@pixiv/three-vrm'
 import { Euler, Quaternion } from 'three'
-import type { TrackingFrameBuffer } from '../tracking/frame-buffer'
 import { Engine } from '../engine/engine'
 import type { ViewpointFollower } from '../camera/viewpoint-follower'
 import type { AvatarDriverCore } from './avatar-driver-core'
@@ -52,17 +51,7 @@ export function trackingParts(channels: TrackingChannels) {
   return { face: channels.faceTracking !== false, torso: pose, arms: pose, hands: channels.handTracking !== false }
 }
 
-export class AvatarDriver extends AvatarAdapter {
-  constructor(vrm: VRM, private buffer: TrackingFrameBuffer, public smoothing = 0.5) { super(vrm) }
-
-  update(now: number, dt: number, cameraOrbit: Quaternion, channels: TrackingChannels = {}) {
-    const latest = this.buffer.latest()
-    if (latest) this.engine.driver.observe(latest.frame, latest.seq)
-    this.apply(this.engine.driver.update(now, dt, { smoothing: this.smoothing, parts: trackingParts(channels) }, cameraOrbit))
-  }
-}
-
-export type AppliedRotations = AvatarDriver['snapshot']
+export type AppliedRotations = AvatarAdapter['snapshot']
 export interface TrackingChannels {
   faceTracking?: boolean
   poseTracking?: boolean
