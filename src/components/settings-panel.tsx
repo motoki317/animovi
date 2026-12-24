@@ -160,48 +160,62 @@ function AvatarSection({ capabilities, vrmLoading, storedVRMs, onVRMImport, onVR
                 border: activeVrmId === vrm.id ? '2px solid #4fc3f7' : '2px solid #444',
                 borderRadius: '4px',
                 overflow: 'hidden',
-                cursor: 'pointer',
                 opacity: vrmLoading ? 0.6 : 1,
               }}
-              onClick={() => !vrmLoading && onVRMSelect(vrm.id)}
             >
-              {vrm.thumbnail instanceof Blob && vrm.thumbnail.size > 0 ? (
-                <Thumbnail blob={vrm.thumbnail} alt={vrm.name} />
-              ) : (
+              <button
+                aria-pressed={activeVrmId === vrm.id}
+                disabled={vrmLoading}
+                onClick={() => onVRMSelect(vrm.id)}
+                title={vrm.name}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  padding: 0,
+                  border: 'none',
+                  background: 'none',
+                  color: 'inherit',
+                  font: 'inherit',
+                  outlineOffset: -2,
+                  cursor: vrmLoading ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {vrm.thumbnail instanceof Blob && vrm.thumbnail.size > 0 ? (
+                  <Thumbnail blob={vrm.thumbnail} />
+                ) : (
+                  <div
+                    aria-hidden
+                    style={{
+                      width: '100%',
+                      aspectRatio: '1',
+                      background: '#333',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.5rem',
+                    }}
+                  >
+                    ?
+                  </div>
+                )}
                 <div
                   style={{
-                    width: '100%',
-                    aspectRatio: '1',
-                    background: '#333',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.5rem',
+                    fontSize: '0.6rem',
+                    padding: '2px 4px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    textAlign: 'center',
                   }}
                 >
-                  ?
+                  {vrm.name}
                 </div>
-              )}
-              <div
-                style={{
-                  fontSize: '0.6rem',
-                  padding: '2px 4px',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  textAlign: 'center',
-                }}
-                title={vrm.name}
-              >
-                {vrm.name}
-              </div>
+              </button>
               <button
                 data-testid={`vrm-delete-${vrm.id}`}
                 disabled={vrmLoading}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onVRMDelete(vrm.id)
-                }}
+                aria-label={`Delete ${vrm.name}`}
+                onClick={() => onVRMDelete(vrm.id)}
                 style={{
                   position: 'absolute',
                   top: '2px',
@@ -325,7 +339,7 @@ function CameraSection({ cameraReady, onCameraEdit, onCameraReset, onRecenter }:
   )
 }
 
-function Thumbnail({ blob, alt }: { blob: Blob; alt: string }) {
+function Thumbnail({ blob }: { blob: Blob }) {
   // An object URL created during render leaks once per render. The effect revokes each URL.
   const [src, setSrc] = useState<string>()
   useEffect(() => {
@@ -337,7 +351,7 @@ function Thumbnail({ blob, alt }: { blob: Blob; alt: string }) {
   return (
     <img
       src={src}
-      alt={alt}
+      alt=""
       style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block' }}
     />
   )

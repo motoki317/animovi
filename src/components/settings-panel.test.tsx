@@ -105,10 +105,10 @@ describe('SettingsPanel', () => {
       expect(screen.queryByTestId('vrm-gallery')).toBeNull()
     })
 
-    it('should call onVRMSelect when thumbnail clicked', () => {
+    it('offers a button that the keyboard can reach for each avatar', () => {
       render(<SettingsPanel {...defaultProps} storedVRMs={mockVRMs} />)
 
-      fireEvent.click(screen.getByTestId('vrm-gallery-item-2'))
+      fireEvent.click(screen.getByRole('button', { name: mockVRMs[1].name }))
       expect(defaultProps.onVRMSelect).toHaveBeenCalledWith(2)
     })
 
