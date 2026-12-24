@@ -29,9 +29,7 @@ export function expressionRig(vrm: VRM) {
       ? 'bone'
       : applier instanceof VRMLookAtExpressionApplier
         ? 'expression'
-        : applier
-          ? 'unavailable'
-          : 'none',
+        : 'none',
   }
   return { bindings, eyes }
 }

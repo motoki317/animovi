@@ -16,10 +16,15 @@ import {
 import { loadFixture } from '../test-utils/tracking-fixture'
 import { ExpressionRouter } from './expression-router'
 
-function model(names: string[], gaze?: 'bone' | 'preset', version: '0' | '1' = '1') {
+function model(
+  names: string[],
+  gaze?: 'bone' | 'preset',
+  version: '0' | '1' = '1',
+  eyes = ['leftEye', 'rightEye'],
+) {
   const scene = new Group()
   const bones = Object.fromEntries(
-    [...Object.values(VRMRequiredHumanBoneName), 'leftEye', 'rightEye'].map((name) => {
+    [...Object.values(VRMRequiredHumanBoneName), ...eyes].map((name) => {
       const node = new Object3D()
       scene.add(node)
       return [name, { node }]
@@ -152,6 +157,16 @@ it('writes signed preset gaze only for expression lookAt, clearing the opposite 
     m.weight('eyeLookInLeft'),
   ]).toEqual([0, 0.2, 0.7, 0, 0])
 })
+
+it.each(['bone', 'preset'] as const)(
+  'uses eyeLook scores when %s lookAt has no eye bone or look expression to drive',
+  (gaze) => {
+    const m = model(['eyeLookInLeft'], gaze, '1', [])
+    m.apply({ eyeLookInLeft: 0.7 }, 0.8)
+    expect(m.weight('eyeLookInLeft')).toBe(0.7)
+    expect(m.router.capabilities).toMatchObject({ gaze: 'custom', perfectSync: 1 })
+  },
+)
 
 it('uses eyeLook scores without lookAt and excludes unbound customs from routing', () => {
   const m = model(['eyeLookInLeft', 'aa'])
