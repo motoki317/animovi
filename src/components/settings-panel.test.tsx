@@ -130,8 +130,8 @@ describe('SettingsPanel', () => {
 
   describe('VRM Gallery', () => {
     const mockVRMs: VRMMeta[] = [
-      { id: 1, name: 'avatar-a.vrm', size: 1000, createdAt: 1000, lastUsedAt: 2000, thumbnail: new Blob([], { type: 'image/jpeg' }) },
-      { id: 2, name: 'avatar-b.vrm', size: 2000, createdAt: 1100, lastUsedAt: 2100, thumbnail: new Blob([], { type: 'image/jpeg' }) },
+      { id: 1, name: 'avatar-a.vrm', thumbnail: new Blob([], { type: 'image/jpeg' }) },
+      { id: 2, name: 'avatar-b.vrm', thumbnail: new Blob([], { type: 'image/jpeg' }) },
     ]
 
     it('should render gallery when storedVRMs provided', () => {
