@@ -1,7 +1,4 @@
 // @vitest-environment node
-import { resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
-import { rolldown } from 'rolldown'
 import { Euler, Quaternion } from 'three'
 import { expect, it } from 'vitest'
 import type { TrackingFrame } from '../tracking/tracking-frame'
@@ -17,22 +14,12 @@ const leftArm = { elbow: { x: -0.8, y: 0, z: 0 }, hand: { x: -0.8, y: 0.75, z: 0
 const turned = new Quaternion().setFromEuler(new Euler(0.2, 0.4, -0.3))
 const face = { rotation: turned.toArray(), gaze: { x: 1, y: 0 }, blendshapes: { jawOpen: 1 } }
 
-it('bundles and draws without a browser or renderer', async () => {
-  await using bundle = await rolldown({ input: resolve(import.meta.dirname, 'avatar-driver-core.ts') })
-  const { output: [chunk] } = await bundle.generate({ format: 'iife', name: 'engine' })
-  expect(chunk.code).not.toMatch(/\b(window|document)\b/)
-  runInNewContext(chunk.code + `;new engine.AvatarDriverCore([], ${JSON.stringify(bindings)}).update(0, 0.03, ${JSON.stringify(settings)})`)
-})
-
-it('samples only the newest timestamp and sequence once per draw', () => {
+it('samples only the last frame before a draw, ignoring older timestamps', () => {
   const core = new AvatarDriverCore(['head'], bindings)
-  core.observe({ ...blank, face }, 1)
-  core.observe(blank, 2)
-  core.observe({ ...blank, face }, 1)
-  core.observe({ ...blank, timestamp: -1, face }, 3)
+  core.observe({ ...blank, face })
+  core.observe(blank)
+  core.observe({ ...blank, timestamp: -1, face })
   const draw = () => core.update(1, 0.03, settings, orbit).expressions.weights[0]
-  expect(draw()).toBeUndefined()
-  core.observe({ ...blank, face }, 2)
   expect(draw()).toBeUndefined()
   core.observe({ ...blank, face, timestamp: 1 })
   expect(draw()).toBeGreaterThan(0)

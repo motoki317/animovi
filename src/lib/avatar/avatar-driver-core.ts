@@ -151,7 +151,6 @@ export class AvatarDriverCore {
   private phone?: { sample: FaceSample; targets: FaceTargets }
   private pending?: TrackingFrame
   private webcam?: FaceSample
-  private seq = -Infinity
   private rotations = new HeldTargets(slerpRotation)
   private values = new HeldTargets(lerpScalar)
 
@@ -169,13 +168,11 @@ export class AvatarDriverCore {
     this.expressions = new ExpressionRouterCore(bindings)
   }
 
-  observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
-    const timestamp = this.webcam?.timestamp ?? -Infinity
-    if (!newEpoch && (frame.timestamp < timestamp || (frame.timestamp === timestamp && seq <= this.seq))) return
+  observe(frame: TrackingFrame, newEpoch = false) {
+    if (!newEpoch && this.webcam && frame.timestamp < this.webcam.timestamp) return
     if (newEpoch) for (const side of sides) this.arms[side].reset()
     this.webcam = frame
     this.pending = frame
-    this.seq = seq
   }
 
   get detectedHead() {
@@ -208,7 +205,7 @@ export class AvatarDriverCore {
       const wrist = hand?.wrist ? new Quaternion(...hand.wrist) : undefined
       const upper = `${side}UpperArm`, lower = `${side}LowerArm`
       const arm = measurement && this.arms[side].sample(measurement, t, holdMs,
-        this.volumes?.[side](spine, headRotation, wrist ?? this.heldWrist(side), eye))
+        eye && this.volumes?.[side](spine, headRotation, eye, wrist ?? this.heldWrist(side)))
       if (arm) {
         const rotation = new Quaternion(...arm.upper)
         this.rotations.sample(upper, rotation, t)

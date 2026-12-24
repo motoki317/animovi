@@ -46,7 +46,7 @@ it('keeps the palm outside the head without moving a reachable wrist on screen',
     elbow: { x: -0.5, y: -0.1, z: 0 },
     hand: { x: -0.465, y: 0.434, z: 0 },
   }, 0, 500, {
-    head, headRadius: 0.11, palm, handRadius: 0.06,
+    camera: new Vector3(-0.15, 0.14, -1), head, headRadius: 0.11, palm, handRadius: 0.06,
     chest: new Vector3(-0.15, 0, 0), waist: new Vector3(-0.15, -0.3, 0), torsoRadius: 0.08,
   })!
   const { wrist } = fk(arm)

@@ -4,7 +4,7 @@ import type { Quaternion } from 'three/src/math/Quaternion.js'
 import { boneSign } from './bone-sign'
 
 export interface ArmVolumes {
-  camera?: Vector3
+  camera: Vector3
   head: Vector3
   headRadius: number
   chest: Vector3
@@ -12,7 +12,6 @@ export interface ArmVolumes {
   torsoRadius: number
   palm: Vector3
   handRadius: number
-  reachError?: number
 }
 
 export function bodyVolumes(vrm: VRM) {
@@ -60,21 +59,21 @@ export function bodyVolumes(vrm: VRM) {
     const headRadius = Math.min(depth, 2 * torsoRadius)
     const palm = offset(`${side}MiddleProximal`)
     // Center on the knuckles so fingertips get clearance without a wrist-sized gap at the palm.
-    const handRadius = 0.6 * palm.length() || offset(`${side}Hand`).length() / 3
+    const knuckleRadius = 0.6 * palm.length() || offset(`${side}Hand`).length() / 3
     // IK assumes straight rest arms. Bound the wrist error from each bone's off-axis translation.
     const error = (v: Vector3) => v.distanceTo(new Vector3((side === 'left' ? -1 : 1) * v.length(), 0, 0))
-    const reachError = error(offset(`${side}LowerArm`)) + error(offset(`${side}Hand`))
+    const handRadius = knuckleRadius + (error(offset(`${side}LowerArm`)) + error(offset(`${side}Hand`)))
     const chest = shoulder.clone().negate()
     chest.y = 0
     const waist = trunk.clone().add(shoulder).negate()
     const pivot = neck.clone().sub(shoulder)
-    return (spine: Quaternion, headRotation: Quaternion, wrist?: Quaternion, camera?: Vector3): ArmVolumes => ({
-      camera: camera?.clone().add(waist.clone().applyQuaternion(spine)),
+    return (spine: Quaternion, headRotation: Quaternion, camera: Vector3, wrist?: Quaternion): ArmVolumes => ({
+      camera: camera.clone().add(waist.clone().applyQuaternion(spine)),
       // The pivot sits near the jaw, below the center of the face.
       head: new Vector3(0, headRadius * 0.75, 0).applyQuaternion(headRotation).add(pivot.clone().applyQuaternion(spine)),
       headRadius,
       chest: chest.clone().applyQuaternion(spine), waist: waist.clone().applyQuaternion(spine), torsoRadius,
-      palm: wrist ? palm.clone().applyQuaternion(wrist) : new Vector3(), handRadius, reachError,
+      palm: wrist ? palm.clone().applyQuaternion(wrist) : new Vector3(), handRadius,
     })
   }
   return {

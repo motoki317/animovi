@@ -79,8 +79,8 @@ function clearance(target: Vector3, ray: Vector3, body: ArmVolumes) {
     }
     return limit(-1) > 0 ? limit(1) : 0
   }
-  const radius = body.handRadius + (body.reachError ?? 0)
-  return Math.max(0, extent(body.head, body.headRadius + radius), extent(body.chest, body.torsoRadius + radius, body.waist))
+  return Math.max(0, extent(body.head, body.headRadius + body.handRadius),
+    extent(body.chest, body.torsoRadius + body.handRadius, body.waist))
 }
 
 export class ArmTracker {
@@ -114,7 +114,7 @@ export class ArmTracker {
     const hint = this.hint.sample(new Vector3(elbow.x / width, elbow.y / width, z), dt)
     target.multiplyScalar(this.avatar.upper + this.avatar.fore)
     if (body) {
-      const ray = body.camera?.clone().sub(target).normalize() ?? new Vector3(0, 0, -1)
+      const ray = body.camera.clone().sub(target).normalize()
       // Delayed contact would let the palm sink in. A two-sample release at 10 Hz prevents snap-back.
       this.push = Math.max(clearance(target, ray, body), dt ? this.push * Math.exp(-dt / 0.2) : 0)
       target.addScaledVector(ray, this.push)
