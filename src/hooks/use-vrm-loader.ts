@@ -24,11 +24,8 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const [error, setError] = useState<Error | null>(null)
   const [lastSavedId, setLastSavedId] = useState<number | null>(null)
 
-  // The caller's child AvatarScene removes vrm.scene in its effect cleanup, and
-  // child cleanups run first. Disposing earlier, as in a setVrm updater, leaves
-  // a gap in which a frame uploads the disposed resources again and leaks them.
-  // deepDispose also frees the textures in MToon uniforms, which a walk over
-  // Object.values(material) does not reach.
+  // AvatarScene, a child, removes vrm.scene in its effect cleanup, which runs before this one.
+  // Disposing any earlier lets a frame upload the resources again and leak them.
   useEffect(() => {
     if (!vrm) return
     return () => VRMUtils.deepDispose(vrm.scene)

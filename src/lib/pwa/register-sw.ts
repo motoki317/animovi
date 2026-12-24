@@ -1,9 +1,3 @@
-/**
- * Registers /sw.js in production only. In development it unregisters every
- * registration for this origin, because a worker kept from an earlier dev
- * session served stale chunks. Returns null in development, without service
- * worker support, and when a call fails.
- */
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) {
     return null
@@ -11,6 +5,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 
   try {
     if (process.env.NODE_ENV !== 'production') {
+      // A worker kept from an earlier session served stale chunks in development.
       const registrations = await navigator.serviceWorker.getRegistrations()
       await Promise.all(registrations.map((registration) => registration.unregister()))
       return null

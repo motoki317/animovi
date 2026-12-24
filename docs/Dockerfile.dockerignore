@@ -1,4 +1,3 @@
-# The docs build reads only docs/ and the app icon.
 *
 !docs/
 !public/icons/

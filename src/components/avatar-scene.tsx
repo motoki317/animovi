@@ -30,7 +30,6 @@ interface ThumbnailRequest {
 }
 
 export interface AvatarSceneHandle {
-  /** Draws a frame and encodes it as a JPEG thumbnail. */
   captureThumbnail: () => Promise<Blob>
   editCamera: (field: 'height' | 'distance', value: number) => void
   resetView: () => void

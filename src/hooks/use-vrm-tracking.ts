@@ -71,7 +71,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     if (enabled) epoch.current++
   }, [enabled, source])
 
-  // The detector takes seconds to start, so it outlives a change of avatar, camera, or Hand Tracking.
+  // The detector takes seconds to start, so a change of avatar or camera keeps it.
   const landmarker = poseTracking || handTracking ? 'holistic' : 'face'
   const wanted = enabled && (vrm !== null || vrmLoading)
   const [detector, setDetector] = useState<ReturnType<typeof startPipeline> | null>(null)
@@ -177,7 +177,7 @@ export function useVRMTracking(options: UseVRMTrackingOptions): UseVRMTrackingRe
     if (isVideoReady(video)) startTicks()
     else {
       set({ pipelineState: 'waiting-video', error: null })
-      waitForVideoReady(video, { timeout: 30000, signal: ended.signal }).then(startTicks, (reason) => {
+      waitForVideoReady(video, { timeoutMs: 30000, signal: ended.signal }).then(startTicks, (reason) => {
         if (!ended.signal.aborted) set({ pipelineState: 'error', error: new Error(String(reason)) })
       })
     }

@@ -1,10 +1,5 @@
-/**
- * Shared shape for the two panes of the stick-figure debug overlay. The raw
- * pane comes from MediaPipe image-space landmarks, and the applied pane from
- * VRM bone world positions in meters. Both builders center each body on its
- * mid-shoulder and scale it to a shoulder width of 1. Without this step, a
- * scale or origin offset between the panes looks like a rotation error.
- */
+// Both panes share a mid-shoulder origin and a shoulder width of 1, so that a
+// scale or origin offset cannot look like a rotation error.
 
 export interface Vec3 {
   x: number
@@ -75,19 +70,17 @@ const FINGER_CHAINS = [
 export const HAND_JOINTS = FINGER_CHAINS.flat()
 
 export const BONE_CONNECTIONS: ReadonlyArray<readonly [string, string]> = [
-  // Torso
   ['leftShoulder', 'rightShoulder'],
   ['leftShoulder', 'leftHip'],
   ['rightShoulder', 'rightHip'],
   ['leftHip', 'rightHip'],
 
-  // Arms
   ['leftShoulder', 'leftElbow'],
   ['leftElbow', 'leftWrist'],
   ['rightShoulder', 'rightElbow'],
   ['rightElbow', 'rightWrist'],
 
-  // Head: there is no neck point, so the nose connects to both shoulders.
+  // There is no neck point, so the nose connects to both shoulders.
   ['leftShoulder', 'nose'],
   ['rightShoulder', 'nose'],
 
@@ -101,7 +94,6 @@ export const BONE_CONNECTIONS: ReadonlyArray<readonly [string, string]> = [
   ),
 ]
 
-/** Points whose bones the driver rotates. The applied pane draws an axis triad on each. */
 export const AXIS_JOINTS = [
   'spine',
   'head',

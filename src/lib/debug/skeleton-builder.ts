@@ -83,16 +83,15 @@ function addHandPoints(
   const palmSize = Math.sqrt(dx * dx + dy * dy + dz * dz)
   if (palmSize < 0.001) return
 
-  // In shoulder widths.
-  const targetPalmSize = 0.25
+  const palmShoulderWidths = 0.25
 
   for (const [partName, index] of HAND_JOINTS) {
     const lm = hand[index]
     if (!lm) continue
 
-    const localX = (lm.x - handWrist.x) / palmSize * targetPalmSize
-    const localY = (lm.y - handWrist.y) / palmSize * targetPalmSize
-    const localZ = (lm.z - handWrist.z) / palmSize * targetPalmSize
+    const localX = (lm.x - handWrist.x) / palmSize * palmShoulderWidths
+    const localY = (lm.y - handWrist.y) / palmSize * palmShoulderWidths
+    const localZ = (lm.z - handWrist.z) / palmSize * palmShoulderWidths
 
     const fullName = `${side}${partName}`
     out[fullName] = {
@@ -106,7 +105,6 @@ function addHandPoints(
   }
 }
 
-/** Returns null when the pose has no usable pair of shoulders. */
 export function buildRawSkeleton(raw: RawLandmarks): Skeleton | null {
   if (!raw.pose || raw.pose.length === 0) return null
   const frame = shoulderFrameFromPose(raw.pose)
@@ -147,8 +145,6 @@ const VRM_BONE_FOR_POINT = {
   head: 'head',
 } as const
 
-// Uses the same bones as the leftShoulder and rightShoulder points, so the
-// drawn shoulder width is 1 as on the raw side.
 function shoulderFrameFromVRM(vrm: VRM): Frame | null {
   const ls = vrm.humanoid.getNormalizedBoneNode(VRM_BONE_FOR_POINT.leftShoulder)
   const rs = vrm.humanoid.getNormalizedBoneNode(VRM_BONE_FOR_POINT.rightShoulder)
@@ -165,18 +161,11 @@ function shoulderFrameFromVRM(vrm: VRM): Frame | null {
   }
 }
 
-/**
- * Calls `vrm.scene.updateMatrixWorld(true)`. Returns null without a VRM or
- * without both upper-arm bones.
- */
 export function buildAppliedSkeleton(
   vrm: VRM | null,
   applied: AppliedRotations,
 ): Skeleton | null {
   if (!vrm) return null
-  // The driver's local rotations have not propagated to matrixWorld yet.
-  vrm.scene.updateMatrixWorld(true)
-
   const frame = shoulderFrameFromVRM(vrm)
   if (!frame) return null
 

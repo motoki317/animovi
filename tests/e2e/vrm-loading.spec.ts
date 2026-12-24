@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
-// VRM 1.0 requires these humanoid bones. Each entry is [bone, parent, offset].
-const BONES: Array<[string, string | null, [number, number, number]]> = [
+// VRM 1.0 requires these humanoid bones.
+const BONES: Array<[bone: string, parent: string | null, offset: [number, number, number]]> = [
   ['hips', null, [0, 1, 0]],
   ['spine', 'hips', [0, 0.1, 0]],
   ['head', 'spine', [0, 0.5, 0]],
@@ -67,11 +67,11 @@ function minimalVrm(shape?: Shape): Buffer {
   let chunk = Buffer.from(JSON.stringify(json))
   chunk = Buffer.concat([chunk, Buffer.alloc((4 - (chunk.length % 4)) % 4, ' ')])
   const header = Buffer.alloc(20)
-  header.writeUInt32LE(0x46546c67, 0) // "glTF"
+  header.write('glTF', 0)
   header.writeUInt32LE(2, 4)
   header.writeUInt32LE(20 + chunk.length, 8)
   header.writeUInt32LE(chunk.length, 12)
-  header.writeUInt32LE(0x4e4f534a, 16) // "JSON"
+  header.write('JSON', 16)
   return Buffer.concat([header, chunk])
 }
 

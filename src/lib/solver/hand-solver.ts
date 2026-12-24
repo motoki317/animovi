@@ -9,10 +9,7 @@ export interface HandLandmark {
 
 export type HandLandmarks = HandLandmark[]
 
-/**
- * The subject's side. HolisticLandmarker tracks the left hand from the pose's
- * left wrist (landmark 15), and the pose's left is the subject's left.
- */
+/** The subject's own side, not the image side: MediaPipe finds each hand from the pose's wrist. */
 export type HandSide = 'left' | 'right'
 
 export interface FingerRotation {
@@ -22,8 +19,6 @@ export interface FingerRotation {
 
 /**
  * Hand orientation in solver space, as two perpendicular unit vectors.
- * AvatarDriverCore composes it with the arm chain to get the wrist bone's local
- * rotation.
  *
  * The palm normal alone is degenerate when it lines up with the forearm. That
  * happens when the user reaches toward the camera with the palm facing it.
@@ -88,11 +83,7 @@ function calculateWristFrame(landmarks: HandLandmarks, side: HandSide): WristFra
   return { handAxis, palmNormal }
 }
 
-/**
- * Curl in [0, 1]: the bends at the two joints past the knuckle, summed, over π.
- * A metric on image y alone reads ~0 when the palm faces the camera, because
- * the fingers then curl along z.
- */
+/** Uses 3D bends, because image y alone misses a curl toward the camera. */
 function calculateFingerCurl(landmarks: HandLandmarks, fingerIndices: number[]): number {
   const [mcp, pip, dip, tip] = fingerIndices.map((i) => landmarks[i])
   const v1 = sub(pip, mcp)
@@ -103,11 +94,6 @@ function calculateFingerCurl(landmarks: HandLandmarks, fingerIndices: number[]):
   return clamp01(totalBend / Math.PI)
 }
 
-/**
- * How much further each finger leans toward the pinky than the middle finger
- * does. The palm-plane frame keeps the measure valid when the palm faces the
- * camera.
- */
 function calculateFingerSpreads(landmarks: HandLandmarks): Record<string, number> {
   const wrist = landmarks[0]
   const indexMCP = landmarks[FINGER_INDICES.index[0]]
@@ -117,13 +103,12 @@ function calculateFingerSpreads(landmarks: HandLandmarks): Record<string, number
   const axisU = normalize(sub(middleMCP, wrist))
   const sideRaw = sub(pinkyMCP, indexMCP)
   const palmNormal = normalize(cross(axisU, sideRaw))
-  // In the palm plane, perpendicular to axisU, pointing from index toward pinky.
-  const axisV = normalize(cross(palmNormal, axisU))
+  const towardPinky = normalize(cross(palmNormal, axisU))
 
   // Lean out of the plane that holds the finger's curl. An angle inside the palm plane would
   // flip by up to 360° when a curled finger points back at the wrist.
   const lean = ([mcp, , , tip]: number[]) =>
-    Math.asin(Math.max(-1, Math.min(1, dot(normalize(sub(landmarks[tip], landmarks[mcp])), axisV))))
+    Math.asin(Math.max(-1, Math.min(1, dot(normalize(sub(landmarks[tip], landmarks[mcp])), towardPinky))))
   const middleLean = lean(FINGER_INDICES.middle)
 
   const fingerNames = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const

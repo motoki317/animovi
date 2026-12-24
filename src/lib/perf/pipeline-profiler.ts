@@ -43,7 +43,6 @@ export class PipelineProfiler {
     this.stage(stage).startTime = performance.now()
   }
 
-  /** Does nothing when no begin() is open for the stage. */
   end(stage: string): void {
     const data = this.stages.get(stage)
     if (!data || data.startTime === null) return
@@ -98,7 +97,6 @@ export class PipelineProfiler {
     this.lastFrameTime = now
   }
 
-  /** Returns null until markFrame() has run twice. */
   getShortestFrameMs(): number | null {
     return this.frameTimes.length ? Math.min(...this.frameTimes) : null
   }

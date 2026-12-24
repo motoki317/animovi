@@ -1,21 +1,15 @@
-/** readyState 2 is HAVE_CURRENT_DATA, the first state with a frame at the current position. */
 export function isVideoReady(video: HTMLVideoElement): boolean {
-  return video.readyState >= 2 && video.videoWidth > 0
+  return video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0
 }
 
 export interface WaitForVideoReadyOptions {
-  /** Milliseconds. */
-  timeout: number
+  timeoutMs: number
   signal?: AbortSignal
 }
 
-/**
- * Resolves once isVideoReady() holds. It checks again on each `loadeddata` and
- * `canplay` event, and rejects after `timeout` ms.
- */
 export function waitForVideoReady(
   video: HTMLVideoElement,
-  { timeout, signal }: WaitForVideoReadyOptions
+  { timeoutMs, signal }: WaitForVideoReadyOptions
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted()
@@ -52,7 +46,7 @@ export function waitForVideoReady(
 
     timeoutId = setTimeout(() => {
       cleanup()
-      reject(new Error(`Video did not become ready within ${timeout}ms`))
-    }, timeout)
+      reject(new Error(`Video did not become ready within ${timeoutMs}ms`))
+    }, timeoutMs)
   })
 }

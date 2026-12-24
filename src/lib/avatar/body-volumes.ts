@@ -55,7 +55,7 @@ export function bodyVolumes(vrm: VRM) {
   function arm(side: 'left' | 'right') {
     const shoulder = offset(`${side}Shoulder`).add(offset(`${side}UpperArm`))
     const torsoRadius = Math.abs(shoulder.x)
-    // A tall or protruding accessory should not move the entire face forward.
+    // A protruding accessory should not move the entire face forward.
     const headRadius = Math.min(depth, 2 * torsoRadius)
     const palm = offset(`${side}MiddleProximal`)
     // Center on the knuckles so fingertips get clearance without a wrist-sized gap at the palm.

@@ -156,7 +156,7 @@ export class AvatarDriverCore {
 
   private arms: Record<typeof sides[number], ArmTracker>
 
-  /** Present bone names define the slot order for the lifetime of the rig. */
+  /** `rotations[i]` from update() belongs to `bones[i]`. */
   constructor(bones: readonly string[], bindings: Bindings, pose?: RestPose, private volumes?: BodyVolumes) {
     this.arms = {
       left: new ArmTracker('left', armLengths(pose, 'left')),

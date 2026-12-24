@@ -1,7 +1,4 @@
-/**
- * jsdom has no WebGL context, so these tests mock WebGLRenderer, OrbitControls, and
- * the skeleton renderer. They check the React wiring and the GPU resource lifecycle.
- */
+// jsdom has no WebGL context, so these tests mock everything that draws.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
