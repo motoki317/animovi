@@ -47,4 +47,4 @@ VRMを書き出す前にUnityで表情を追加します。NDMF VRM Exporter 1.5
 - `jawOpen` などのARKit名。大文字と小文字の違いと `BlendShape.` の接頭辞は無視されます。
 - 1つ以上のモーフターゲットのバインド。
 
-VRMの `lookAt` があると `eyeLook*` の表情は使われません。
+`eyeLook*` の表情で目が動くのは、VRMの `lookAt` に、動かせる目のボーンも視線の表情（`lookLeft` など）もない場合だけです。

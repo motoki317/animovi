@@ -61,7 +61,7 @@ interface Target {
 export interface Bindings {
   presets: readonly string[]
   customs: readonly string[]
-  lookAt: 'bone' | 'expression' | 'none' | 'unavailable'
+  lookAt: 'bone' | 'expression' | 'none'
 }
 
 export interface ExpressionFrame {
@@ -93,13 +93,22 @@ export class ExpressionRouterCore {
     )
     const preset = (name: string): Target | undefined =>
       presets.includes(name) ? { name, type: 'preset' } : undefined
+    const looks =
+      lookAt === 'expression'
+        ? ([
+            ['lookLeft', 'x', 1],
+            ['lookRight', 'x', -1],
+            ['lookUp', 'y', 1],
+            ['lookDown', 'y', -1],
+          ] as const).filter(([name]) => preset(name))
+        : []
     const add = (target: Target, kind: RouteKind, read: Route['read']) => {
       this.routes.push({ target, kind, read })
     }
     const combinedSides = new Set<string>()
     for (const channel of blendshapeNames) {
       const eyeLook = channel.startsWith('eyeLook')
-      if (eyeLook && lookAt !== 'none') continue
+      if (eyeLook && (lookAt === 'bone' || looks.length)) continue
       const leftSide = channel.endsWith('Left')
       const match = custom.get(channel.toLowerCase())
       if (channel.startsWith('eyeBlink')) {
@@ -148,17 +157,7 @@ export class ExpressionRouterCore {
         return a === undefined && b === undefined ? undefined : ((a ?? 0) + (b ?? 0)) / 2
       })
     }
-    if (lookAt === 'expression') {
-      for (const [name, axis, sign] of [
-        ['lookLeft', 'x', 1],
-        ['lookRight', 'x', -1],
-        ['lookUp', 'y', 1],
-        ['lookDown', 'y', -1],
-      ] as const) {
-        const e = preset(name)
-        if (e) add(e, 'presetGaze', (f) => Math.max(0, sign * f.gaze[axis]))
-      }
-    }
+    for (const [name, axis, sign] of looks) add(preset(name)!, 'presetGaze', (f) => Math.max(0, sign * f.gaze[axis]))
     this.targets = this.routes.map((r) => r.target)
     const kinds = this.routes.map((r) => r.kind)
     this.capabilities = {

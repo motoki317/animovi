@@ -47,4 +47,4 @@ A partial set works. For each expression:
 - Use an ARKit name such as `jawOpen`. Case and the `BlendShape.` prefix do not matter.
 - Bind at least one morph target.
 
-VRM `lookAt` overrides `eyeLook*` expressions.
+`eyeLook*` expressions move the eyes only if the VRM’s `lookAt` has neither eye bones nor look expressions (`lookLeft` and so on) to use.
