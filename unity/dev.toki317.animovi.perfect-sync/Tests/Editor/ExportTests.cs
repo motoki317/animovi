@@ -67,5 +67,39 @@ namespace Animovi.PerfectSync.Tests
                 AssetDatabase.DeleteAsset(folder);
             }
         }
+
+        [Test]
+        public void OnlyInactiveMeshesInsideTheAvatarAreSkipped()
+        {
+            var avatar = new GameObject("Avatar");
+            var mesh = new Mesh { vertices = new[] { Vector3.zero } };
+            var hat = new Mesh { vertices = new[] { Vector3.zero } };
+            try
+            {
+                mesh.AddBlendShapeFrame("JawOpen", 100, new[] { Vector3.up }, null, null);
+                hat.AddBlendShapeFrame("CheekPuff", 100, new[] { Vector3.up }, null, null);
+                var face = new GameObject("Face", typeof(SkinnedMeshRenderer));
+                face.transform.SetParent(avatar.transform);
+                face.GetComponent<SkinnedMeshRenderer>().sharedMesh = mesh;
+                var hidden = new GameObject("Hidden");
+                hidden.transform.SetParent(avatar.transform);
+                var child = new GameObject("Hat", typeof(SkinnedMeshRenderer));
+                child.transform.SetParent(hidden.transform);
+                child.GetComponent<SkinnedMeshRenderer>().sharedMesh = hat;
+                hidden.SetActive(false);
+                avatar.SetActive(false);
+
+                var rows = CustomExpressions.Plan(avatar.AddComponent<NdmfVrmExporterComponent>());
+
+                Assert.That(rows.Single(r => r.Channel == "JawOpen").Status, Is.EqualTo(State.Matched));
+                Assert.That(rows.Single(r => r.Channel == "CheekPuff").Status, Is.EqualTo(State.Inactive));
+            }
+            finally
+            {
+                Object.DestroyImmediate(avatar);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(hat);
+            }
+        }
     }
 }
