@@ -120,6 +120,13 @@ describe('SettingsPanel', () => {
       expect(defaultProps.onVRMSelect).not.toHaveBeenCalled()
     })
 
+    // The load would store the deleted ID as the last avatar, and the next start would fail.
+    it('keeps every avatar while one loads', () => {
+      render(<SettingsPanel {...defaultProps} storedVRMs={mockVRMs} vrmLoading />)
+      fireEvent.click(screen.getByTestId('vrm-delete-1'))
+      expect(defaultProps.onVRMDelete).not.toHaveBeenCalled()
+    })
+
     it('should highlight active VRM', () => {
       useSettingsStore.setState({ lastVrmId: 2 })
       render(<SettingsPanel {...defaultProps} storedVRMs={mockVRMs} />)
