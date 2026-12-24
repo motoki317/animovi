@@ -63,7 +63,10 @@ export function createAmbientOcclusion(renderer: WebGLRenderer, scene: Scene, ca
       renderer.info.reset()
       composer.render(dt)
     },
-    resize(width: number, height: number) { composer.setSize(width, height) },
+    resize(width: number, height: number) {
+      composer.setPixelRatio(renderer.getPixelRatio())
+      composer.setSize(width, height)
+    },
     dispose() {
       renderer.info.autoReset = true
       ao.dispose()

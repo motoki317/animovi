@@ -12,6 +12,8 @@ import { AvatarScene, type AvatarSceneHandle } from './avatar-scene'
 
 const rendererInstances: {
   setSize: ReturnType<typeof vi.fn>
+  setPixelRatio: ReturnType<typeof vi.fn>
+  getPixelRatio: () => number
   shadowMap: { enabled: boolean }
   render: ReturnType<typeof vi.fn>
   setClearColor: ReturnType<typeof vi.fn>
@@ -401,6 +403,30 @@ describe('AvatarScene', () => {
     nextTarget.addEventListener('dispose', disposed)
     unmount()
     expect(disposed).toHaveBeenCalledTimes(2)
+  })
+
+  it('follows the pixel ratio of the display, with and without AO', () => {
+    const frame = animationFrames()
+    const compose = vi.spyOn(EffectComposer.prototype, 'render')
+    onTestFinished(() => {
+      compose.mockRestore()
+      useSettingsStore.setState(useSettingsStore.getInitialState())
+    })
+    act(() => useSettingsStore.setState({ ao: 0.5 }))
+    render(<AvatarScene />)
+    frame(100)
+    const { readBuffer } = compose.mock.contexts[0] as EffectComposer
+    expect(readBuffer.width).toBe(800)
+
+    vi.stubGlobal('devicePixelRatio', 1.5)
+    const renderer = rendererInstances[0]
+    renderer.getPixelRatio = () => 1.5
+    const container = screen.getByTestId('avatar-scene')
+    Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 300 } })
+    window.dispatchEvent(new Event('resize'))
+    frame(200)
+    expect(renderer.setPixelRatio).toHaveBeenLastCalledWith(1.5)
+    expect(readBuffer.width).toBe(600)
   })
 
   it('ticks tracking before drawing, including when capped, GPU busy or context lost', () => {
