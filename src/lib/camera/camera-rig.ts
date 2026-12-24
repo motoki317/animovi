@@ -2,7 +2,7 @@ import { PerspectiveCamera, Spherical, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { AvatarMetrics } from '../avatar/avatar-metrics'
 import { DEFAULT_FRAMING, MIN_DISTANCE, type CameraFraming } from './framing'
-import { baseCamera, composeCamera, lens, MAX_DISTANCE, polarLimits, type RigFollow } from './compose-camera'
+import { baseCamera, lens, MAX_DISTANCE, polarLimits, type composeCamera } from './compose-camera'
 
 export class CameraRig {
   readonly base = new PerspectiveCamera(lens.fov, 1, lens.near, lens.far)
@@ -135,11 +135,6 @@ export class CameraRig {
     this.camera.position.copy(pose.position)
     this.camera.quaternion.copy(pose.quaternion)
     return this.camera
-  }
-
-  compose(follow?: RigFollow) {
-    const { camera, C } = composeCamera(this.cameraBase, follow)
-    return { camera: this.applyPose(camera), C }
   }
 
   resize(aspect: number) {

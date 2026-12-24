@@ -1,7 +1,9 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three'
 import { CameraRig } from './camera-rig'
+import { composeCamera } from './compose-camera'
 import { DEFAULT_FRAMING, type CameraFraming } from './framing'
+import { BASE_VIEW, type FollowState } from './viewpoint-follower'
 
 const metrics = { unit: 0.5, anchor: new Vector3(0.3, 1.7, -0.2) }
 const view: CameraFraming = { azimuth: -1, polar: 1, distance: 4, offset: [1, 0.3, -0.1] }
@@ -37,6 +39,10 @@ describe('camera rig', () => {
     rig.dispose()
     vi.useRealTimers()
   })
+  function compose(follow?: Partial<FollowState>) {
+    const { camera, C } = composeCamera(rig.cameraBase, { ...BASE_VIEW, ...follow })
+    return { camera: rig.applyPose(camera), C }
+  }
   function drag() {
     rig.controls.dispatchEvent({ type: 'start' })
     rig.controls.rotateLeft(0.8)
@@ -56,7 +62,7 @@ describe('camera rig', () => {
     vi.runAllTimers()
     expect(persist).not.toHaveBeenCalled()
     rig.resize(1.5)
-    const { camera, C } = rig.compose()
+    const { camera, C } = compose()
     expect(camera).not.toBe(rig.base)
     expect(camera.position).toEqual(rig.base.position)
     expect(camera.quaternion.toArray()).toEqual(rig.base.quaternion.toArray())
@@ -73,16 +79,16 @@ describe('camera rig', () => {
       rig.resize(aspect)
       rig.base.updateMatrixWorld()
       const base = metrics.anchor.clone().project(rig.base)
-      const { camera } = rig.compose({ k: 0.7, x: 0.12, y: -0.08, azimuth: 0.4, elevation: 0.2 })
+      const { camera } = compose({ k: 0.7, x: 0.12, y: -0.08, azimuth: 0.4, elevation: 0.2 })
       camera.updateMatrixWorld()
       const p = metrics.anchor.clone().project(camera)
       expect(p.x).toBeCloseTo(base.x + 0.24 / aspect)
       expect(p.y).toBeCloseTo(base.y - 0.16)
       expect(-rig.controls.target.clone().applyMatrix4(camera.matrixWorldInverse).z).toBeCloseTo(1.4)
-      expect(rig.compose().camera.position).toEqual(rig.base.position)
+      expect(compose().camera.position).toEqual(rig.base.position)
     }
     drag()
-    rig.compose({ k: 1.8, x: -0.3, y: 0.9 })
+    compose({ k: 1.8, x: -0.3, y: 0.9 })
     window.dispatchEvent(new Event('pagehide'))
     expectView(stored!, applied!)
     expect(stored!.distance).toBeCloseTo(4)
@@ -95,7 +101,7 @@ describe('camera rig', () => {
     stored = { azimuth: 0, polar: Math.PI / 2, distance: 1, offset: [0.27, 0, 0] }
     rig.setMetrics(metrics)
     const projected = (x: number) => {
-      const { camera } = rig.compose({ k: 0.4, x, y: 2 })
+      const { camera } = compose({ k: 0.4, x, y: 2 })
       camera.updateMatrixWorld()
       return metrics.anchor.clone().project(camera)
     }
@@ -105,13 +111,13 @@ describe('camera rig', () => {
     expect(projected(0).x).toBeCloseTo(baseX)
     expect(projected(2).x).toBeCloseTo(0.9)
     expect(projected(0).y).toBeCloseTo(0.9)
-    expect(rig.compose({ k: 0.4, x: 0, y: 0 }).camera.position.z - metrics.anchor.z).toBeCloseTo(rig.controls.minDistance)
+    expect(compose({ k: 0.4, x: 0, y: 0 }).camera.position.z - metrics.anchor.z).toBeCloseTo(rig.controls.minDistance)
   })
 
   it.each([[4, 0, 0], [0, 0, -5]])('pans relative to the target for an offscreen or occluded head', (x, y, z) => {
     stored = { azimuth: 0, polar: Math.PI / 2, distance: 3, offset: [x, y, z] }
     rig.setMetrics(metrics)
-    const { camera } = rig.compose({ k: 0.5, x: -0.2, y: 0.1 })
+    const { camera } = compose({ k: 0.5, x: -0.2, y: 0.1 })
     const h = 0.75 * Math.tan(Math.PI / 12)
     expect(camera.position.x - rig.base.position.x).toBeCloseTo(0.4 * h)
     expect(camera.position.y - rig.base.position.y).toBeCloseTo(-0.2 * h)
