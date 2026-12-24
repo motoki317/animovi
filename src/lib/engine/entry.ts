@@ -6,6 +6,7 @@ import { restMetrics, type RestPose } from '../avatar/rest-metrics'
 import { DEFAULT_CAMERA_FOLLOW, followControls } from '../camera/follow-controls'
 import { DEFAULT_FRAMING } from '../camera/framing'
 import { restoreControls } from '../slider-control'
+import { smoothingControl } from '../tracking-controls'
 import type { TrackingFrame } from '../tracking/tracking-frame'
 import { Engine, type DrawSettings } from './engine'
 
@@ -44,7 +45,7 @@ function bridge(config: Config) {
   }
   const packed = new Float32Array(size)
   let settings: Settings = {
-    smoothing: 0.5,
+    smoothing: smoothingControl.initial,
     parts: { face: true, torso: true, arms: true, hands: true },
     cameraFollow: DEFAULT_CAMERA_FOLLOW,
     ...restoreControls(followControls),
