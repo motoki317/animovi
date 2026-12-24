@@ -22,11 +22,17 @@ const ladder = [
   ['main', 'CPU'],
 ] as const
 const mainGPU = ladder.findIndex(([transport]) => transport === 'main')
-let nextId = 0
+// A silent worker is stuck, except before its first result: then it may still be downloading 17 MB on a
+// slow connection or compiling GPU shaders, and the main thread would only start over.
+const SILENT_MS = 15_000
+const FIRST_RESULT_MS = 120_000
+// The engine drops a sequence number that it has passed, so a later pipeline must not reuse one.
+let lastSeq = 0
 
-export function startPipeline(landmarker: Landmarker, streamEpoch: number, callbacks: Callbacks, sequence = { current: 0 }) {
-  let submit:
-    ((video: HTMLVideoElement, timestamp: number, includeRaw: boolean) => Submission) | undefined
+type Submit = (video: HTMLVideoElement, frame: Omit<FrameRequest, 'seq'>) => Submission
+
+export function startPipeline(landmarker: Landmarker, callbacks: Callbacks) {
+  let submit: Submit | undefined
   let dispose: (() => void) | undefined
 
   function attempt(index: number, degradedReason?: string) {
@@ -37,10 +43,10 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
     }
     const [transport, delegate] = ladder[index]
     callbacks.status({ transport, delegate, landmarker, degradedReason })
-    const sessionId = ++nextId
     let active = true
     let ready = false
-    let pending: FrameRequest | undefined
+    let pending = false
+    let answered = false
     let failures = 0
     let worker: Worker | undefined
     let pipeline: TrackingPipeline | undefined
@@ -57,37 +63,30 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
       if (active) attempt(next, error instanceof Error ? error.message : String(error))
     }
     const watch = () => {
-      timeout = setTimeout(() => fallback('Worker silent for 15 seconds', mainGPU), 15000)
+      const limit = answered ? SILENT_MS : FIRST_RESULT_MS
+      timeout = setTimeout(() => fallback(`Worker silent for ${limit / 1000} seconds`, mainGPU), limit)
     }
     function receive(message: WorkerOutMessage) {
       if (!active) return
-      if (
-        message.type === 'result' &&
-        (!pending ||
-          message.envelope.sessionId !== pending.sessionId ||
-          message.envelope.streamEpoch !== pending.streamEpoch ||
-          message.envelope.seq !== pending.seq)
-      ) {
-        return
-      }
       clearTimeout(timeout)
       if (message.type === 'ready') {
         ready = true
         callbacks.ready()
       } else if (message.type === 'error') {
-        pending = undefined
+        pending = false
         if (!ready || ++failures >= 3) fallback(message.message)
       } else {
-        pending = undefined
+        pending = false
         failures = 0
+        answered = true
         callbacks.result(message.envelope)
       }
     }
-    submit = (video, timestamp, includeRaw) => {
+    submit = (video, frame) => {
       if (!ready) return 'inactive'
       if (pending) return 'busy'
-      const request: FrameRequest = { sessionId, streamEpoch, seq: ++sequence.current, timestamp, includeRaw }
-      pending = request
+      const request: FrameRequest = { ...frame, seq: ++lastSeq }
+      pending = true
       if (worker) {
         const target = worker
         watch()
@@ -97,7 +96,7 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
             bitmap = await createImageBitmap(video)
           } catch {
             clearTimeout(timeout)
-            pending = undefined
+            pending = false
             return
           }
           if (!active) {
@@ -151,9 +150,7 @@ export function startPipeline(landmarker: Landmarker, streamEpoch: number, callb
   }
   attempt(0)
   return {
-    submit(video: HTMLVideoElement, timestamp: number, includeRaw: boolean): Submission {
-      return submit?.(video, timestamp, includeRaw) ?? 'inactive'
-    },
+    submit: ((video, frame) => submit?.(video, frame) ?? 'inactive') satisfies Submit,
     close() {
       dispose?.()
     },

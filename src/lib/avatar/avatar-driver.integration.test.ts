@@ -732,7 +732,7 @@ describe.each(['0', '1'] as const)('expression replay on VRM %s', (version) => {
         })),
       })
       const timestamp = f.time * 1000
-      const envelope = pipeline.process(image, { timestamp, seq: seq++, sessionId: 1, streamEpoch: 1, includeRaw: false })
+      const envelope = pipeline.process(image, { timestamp, seq: seq++, streamEpoch: 1, includeRaw: false })
       for (const { mode, vrm, bones, publish, draw, fingerprint } of rigs) {
         publish(envelope)
         draw(timestamp, 1 / 15, { smoothing: 0.5, [mode]: false })

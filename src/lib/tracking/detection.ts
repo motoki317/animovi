@@ -11,7 +11,6 @@ export interface RawLandmarks {
   pose?: RawLandmark[]
   leftHand?: RawLandmark[]
   rightHand?: RawLandmark[]
-  face?: RawLandmark[]
 }
 
 export interface Detection {

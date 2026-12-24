@@ -42,7 +42,7 @@ function setup() {
     result = vi.fn(),
     error = vi.fn(),
     ready = vi.fn()
-  const controller = startPipeline('holistic', 4, { status, result, error, ready })
+  const controller = startPipeline('holistic', { status, result, error, ready })
   return { ...controller, status, result, error, ready }
 }
 beforeEach(() => {
@@ -73,21 +73,26 @@ it('tries each delegate once, then reports the final reason', async () => {
   run.close()
 })
 
-it('skips a silent worker after 15 seconds, including during inference', async () => {
+it('gives a worker 120 seconds for each step to its first result, then 15 seconds per frame', async () => {
   vi.useFakeTimers()
   detect.mockReturnValue(empty)
   const run = setup()
-  workers[0].send({ type: 'ready' })
-  run.submit(video, 20, false)
-  await vi.advanceTimersByTimeAsync(14999)
-  expect(initialize).not.toHaveBeenCalled()
+  const worker = workers[0]
+  const frame = { streamEpoch: 4, timestamp: 20, includeRaw: false }
+  await vi.advanceTimersByTimeAsync(119_999)
+  worker.send({ type: 'ready' })
+  run.submit(video, frame)
+  await vi.advanceTimersByTimeAsync(119_999)
+  const request = worker.postMessage.mock.lastCall![0]
+  if (request.type !== 'frame') throw new Error('expected a frame')
+  worker.send({ type: 'result', envelope: emptyEnvelope(request) })
+  run.submit(video, frame)
+  await vi.advanceTimersByTimeAsync(14_999)
+  expect(worker.terminate).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
-  expect(run.submit(video, 30, false)).toBe('accepted')
-  expect(run.result.mock.lastCall?.[0]).toMatchObject({
-    streamEpoch: 4,
-    counts: { face: 0 },
-    seq: 2,
-  })
+  expect(worker.terminate).toHaveBeenCalledOnce()
+  expect(run.submit(video, frame)).toBe('accepted')
+  expect(run.result.mock.lastCall![0].seq).toBeGreaterThan(request.seq)
   run.close()
 })
 
@@ -97,7 +102,7 @@ it('resets the three-error threshold on an empty result and bounds retries acros
     const worker = workers[workerIndex]
     worker.send({ type: 'ready' })
     for (let i = 0; i < 6; i++) {
-      run.submit(video, i, false)
+      run.submit(video, { streamEpoch: 4, timestamp: i, includeRaw: false })
       await Promise.resolve()
       const request = worker.postMessage.mock.lastCall![0]
       if (request.type !== 'frame') throw new Error('expected a frame')
@@ -111,7 +116,7 @@ it('resets the three-error threshold on an empty result and bounds retries acros
     throw new Error('bad graph')
   })
   for (let i = 0; i < 6; i++) {
-    run.submit(video, i, false)
+    run.submit(video, { streamEpoch: 4, timestamp: i, includeRaw: false })
     await Promise.resolve()
     await Promise.resolve()
   }
@@ -120,9 +125,8 @@ it('resets the three-error threshold on an empty result and bounds retries acros
   run.close()
 })
 
-function emptyEnvelope({ sessionId, streamEpoch, seq, timestamp }: FrameRequest): TrackingEnvelope {
+function emptyEnvelope({ streamEpoch, seq, timestamp }: FrameRequest): TrackingEnvelope {
   return {
-    sessionId,
     streamEpoch,
     seq,
     counts: { face: 0, pose: 0, leftHand: 0, rightHand: 0 },
@@ -130,26 +134,26 @@ function emptyEnvelope({ sessionId, streamEpoch, seq, timestamp }: FrameRequest)
       timestamp, source: empty.source, view: null, placement: null,
       face: null, body: null, leftHand: null, rightHand: null,
     },
-    timings: {},
+    timings: { frame: 0, mediapipe: 0, solver: 0 },
   }
 }
 
 it('closes a late bitmap and ignores late replies without releasing the replacement session', async () => {
   const first = setup(),
     old = workers[0]
-  expect(first.submit(video, 0, false)).toBe('inactive')
+  expect(first.submit(video, { streamEpoch: 4, timestamp: 0, includeRaw: false })).toBe('inactive')
   old.send({ type: 'ready' })
   const bitmap = Promise.withResolvers<ImageBitmap>()
   vi.mocked(createImageBitmap).mockReturnValueOnce(bitmap.promise)
-  expect(first.submit(video, 10, true)).toBe('accepted')
-  expect(first.submit(video, 11, true)).toBe('busy')
+  expect(first.submit(video, { streamEpoch: 4, timestamp: 10, includeRaw: true })).toBe('accepted')
+  expect(first.submit(video, { streamEpoch: 4, timestamp: 11, includeRaw: true })).toBe('busy')
   expect(createImageBitmap).toHaveBeenCalledOnce()
   first.close()
-  expect(first.submit(video, 12, true)).toBe('inactive')
+  expect(first.submit(video, { streamEpoch: 4, timestamp: 12, includeRaw: true })).toBe('inactive')
   const next = setup(),
     current = workers[1]
   current.send({ type: 'ready' })
-  next.submit(video, 20, true)
+  next.submit(video, { streamEpoch: 4, timestamp: 20, includeRaw: true })
   const close = vi.fn()
   bitmap.resolve({ close } as unknown as ImageBitmap)
   await Promise.resolve()
@@ -157,16 +161,10 @@ it('closes a late bitmap and ignores late replies without releasing the replacem
   expect(old.postMessage).toHaveBeenCalledTimes(1)
   const request = current.postMessage.mock.lastCall![0]
   if (request.type !== 'frame') throw new Error('expected a frame')
-  const stale = {
-    type: 'result',
-    envelope: emptyEnvelope({ ...request, sessionId: request.sessionId - 1 }),
-  } as const
-  old.send(stale)
-  current.send(stale)
-  current.send({ type: 'result', envelope: emptyEnvelope({ ...request, streamEpoch: 3 }) })
+  old.send({ type: 'result', envelope: emptyEnvelope(request) })
   expect(first.result).not.toHaveBeenCalled()
   expect(next.result).not.toHaveBeenCalled()
-  expect(next.submit(video, 30, true)).toBe('busy')
+  expect(next.submit(video, { streamEpoch: 4, timestamp: 30, includeRaw: true })).toBe('busy')
   await Promise.resolve()
   expect(current.postMessage).toHaveBeenCalledTimes(2)
   current.send({ type: 'result', envelope: emptyEnvelope(request) })
@@ -196,7 +194,7 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
     return { ...empty, face, pose, poseWorld: pose, blendshapes, rightHand: pose.slice(0, 21) }
   })
   for (const includeRaw of [false, true]) {
-    run.submit(video, 1234, includeRaw)
+    run.submit(video, { streamEpoch: 4, timestamp: 1234, includeRaw: includeRaw })
     await Promise.resolve()
     const request = worker.postMessage.mock.lastCall![0]
     if (request.type !== 'frame') throw new Error('expected a frame')
@@ -208,14 +206,13 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
   workers.at(-1)!.send({ type: 'error', message: 'GPU failed' })
   workers.at(-1)!.send({ type: 'error', message: 'CPU failed' })
   await vi.waitFor(() => expect(direct.ready).toHaveBeenCalledOnce())
-  for (const includeRaw of [false, true]) direct.submit(video, 1234, includeRaw)
+  for (const includeRaw of [false, true]) direct.submit(video, { streamEpoch: 4, timestamp: 1234, includeRaw: includeRaw })
   expect(run.result).toHaveBeenCalledTimes(2)
   for (const [i, [envelope]] of run.result.mock.calls.entries()) {
     expect(envelope).toMatchObject({
       streamEpoch: 4,
-      seq: i + 1,
       counts: { pose: 33 },
-      timings: { frame: { lastMs: 17 }, mediapipe: { lastMs: 17 }, solver: { lastMs: 0 } },
+      timings: { frame: 17, mediapipe: 17, solver: 0 },
     })
     expect(envelope.frame).toMatchObject({
       timestamp: 1234,
@@ -228,8 +225,8 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
     })
     expect(envelope.raw?.pose).toEqual(i ? pose : undefined)
     const other = direct.result.mock.calls[i][0]
-    expect(other.sessionId).not.toBe(envelope.sessionId)
-    expect(other).toEqual({ ...envelope, sessionId: other.sessionId })
+    expect(other.seq).toBeGreaterThan(envelope.seq)
+    expect(other).toEqual({ ...envelope, seq: other.seq })
   }
   clock.mockRestore()
   direct.close()
@@ -246,7 +243,6 @@ it('closes the transferred bitmap exactly once even when detection throws', asyn
   const bitmap = { close: vi.fn() } as unknown as ImageBitmap
   await handle({
     type: 'frame',
-    sessionId: 3,
     streamEpoch: 4,
     seq: 1,
     includeRaw: false,
@@ -263,12 +259,12 @@ it('skips a rejected bitmap without timing out or blocking the next worker frame
   const worker = workers[0]
   worker.send({ type: 'ready' })
   vi.mocked(createImageBitmap).mockRejectedValueOnce(new Error('Frame unavailable'))
-  run.submit(video, 20, false)
+  run.submit(video, { streamEpoch: 4, timestamp: 20, includeRaw: false })
   await vi.advanceTimersByTimeAsync(15000)
   expect(run.status).toHaveBeenCalledOnce()
   expect(worker.postMessage).toHaveBeenCalledTimes(1) // init only
 
-  run.submit(video, 15020, false)
+  run.submit(video, { streamEpoch: 4, timestamp: 15020, includeRaw: false })
   await Promise.resolve()
   const frame = worker.postMessage.mock.lastCall![0]
   if (frame.type !== 'frame') throw new Error('expected the next frame')
@@ -286,7 +282,7 @@ it('closes the bitmap and switches to main GPU if transfer to the worker throws'
   worker.postMessage.mockImplementationOnce(() => {
     throw new Error('Transfer failed')
   })
-  run.submit(video, 20, false)
+  run.submit(video, { streamEpoch: 4, timestamp: 20, includeRaw: false })
   await Promise.resolve()
   expect(bitmap.close).toHaveBeenCalledOnce()
   expect(run.status.mock.lastCall?.[0]).toMatchObject({

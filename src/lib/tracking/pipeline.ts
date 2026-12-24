@@ -4,26 +4,24 @@ import {
   type Delegate,
   type Landmarker,
 } from '../mediapipe/landmarker-session'
-import { PipelineProfiler, type StageTimings } from '../perf/pipeline-profiler'
 import type { RawLandmarks } from './detection'
 import { trackingFrameFromDetection, type TrackingFrame } from './tracking-frame'
 
 export interface FrameRequest {
-  sessionId: number
   streamEpoch: number
   seq: number
   timestamp: number
   includeRaw: boolean
 }
-export interface TrackingEnvelope extends Pick<FrameRequest, 'sessionId' | 'streamEpoch' | 'seq'> {
+export interface TrackingEnvelope extends Pick<FrameRequest, 'streamEpoch' | 'seq'> {
   frame: TrackingFrame
-  counts: Record<keyof RawLandmarks, number>
-  timings: StageTimings
+  counts: Record<'face' | 'pose' | 'leftHand' | 'rightHand', number>
+  /** Milliseconds. */
+  timings: { frame: number; mediapipe: number; solver: number }
   raw?: RawLandmarks
 }
 
 export class TrackingPipeline {
-  private profiler = new PipelineProfiler()
   private constructor(private session: LandmarkerSession) {}
 
   static async open(mode: Landmarker, delegate: Delegate) {
@@ -36,31 +34,26 @@ export class TrackingPipeline {
     this.session.dispose()
   }
 
-  process(image: FrameImage, request: FrameRequest): TrackingEnvelope {
-    this.profiler.begin('frame')
-    this.profiler.begin('mediapipe')
-    const detection = this.session.detect(image, request.timestamp)
-    this.profiler.end('mediapipe')
-    this.profiler.begin('solver')
-    const frame = trackingFrameFromDetection(detection, request.timestamp)
-    this.profiler.end('solver')
-    this.profiler.end('frame')
+  process(image: FrameImage, { timestamp, includeRaw, seq, streamEpoch }: FrameRequest): TrackingEnvelope {
+    const start = performance.now()
+    const detection = this.session.detect(image, timestamp)
+    const detected = performance.now()
+    const frame = trackingFrameFromDetection(detection, timestamp)
+    const solved = performance.now()
     const { face, pose, leftHand, rightHand } = detection
-    const { sessionId, seq, streamEpoch } = request
     return {
-      sessionId,
       seq,
       streamEpoch,
       frame,
-      timings: this.profiler.getTimings(),
+      timings: { frame: solved - start, mediapipe: detected - start, solver: solved - detected },
       counts: {
         face: face.length,
         pose: pose.length,
         leftHand: leftHand.length,
         rightHand: rightHand.length,
       },
-      ...(request.includeRaw && {
-        raw: { face, pose, leftHand, rightHand },
+      ...(includeRaw && {
+        raw: { pose, leftHand, rightHand },
       }),
     }
   }
