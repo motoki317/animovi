@@ -8,6 +8,7 @@ import { Engine } from './engine'
 import * as Entry from './entry'
 import type { TrackingFrame } from '../tracking/tracking-frame'
 import { DEFAULT_FRAMING } from '../camera/framing'
+import { smoothingControl } from '../tracking-controls'
 
 it('decodes every packed draw in a bare host across loss and source restart', async () => {
   await using bundle = await rolldown({ input: resolve(import.meta.dirname, 'entry.ts') })
@@ -156,6 +157,24 @@ it('keeps calibrating position but not angle while pose tracking is disabled', (
     })
   expect(engine.follower.ready).toBe(true)
   expect(engine.follower.angleReady).toBe(false)
+})
+
+it('smooths as much as the app does by default until the host sends its own', () => {
+  const settings = JSON.stringify({
+    smoothing: smoothingControl.initial, parts: { face: true, torso: true, arms: true, hands: true },
+    cameraFollow: 'off', positionSmoothing: 0, angleSmoothing: 0, framing: DEFAULT_FRAMING, aspect: 1,
+  } satisfies Entry.PackedSettings)
+  const [byDefault, bySettings] = [undefined, settings].map((json) => {
+    const { offsets }: Entry.Layout = JSON.parse(Entry.create(JSON.stringify({
+      bones: ['spine'], bindings: { presets: [], customs: [], lookAt: 'none' }, metrics: { anchor: [0, 1, 0], unit: 1 },
+    })))
+    Entry.observe(1, 1, JSON.stringify({
+      timestamp: 0, source: { width: 1, height: 1 }, placement: null, view: null, face: null, leftHand: null, rightHand: null,
+      body: { torso: [0, 0, Math.SQRT1_2, Math.SQRT1_2], leftArm: null, rightArm: null },
+    } satisfies TrackingFrame))
+    return Entry.draw(0, 1 / 30, json).slice(offsets.bones.spine, offsets.bones.spine + 4)
+  })
+  expect(byDefault).toEqual(bySettings)
 })
 
 it('recenters the packed camera and resumes position follow after recalibration', () => {
