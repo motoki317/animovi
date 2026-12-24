@@ -70,3 +70,13 @@ it('keeps the wrist on its camera ray when clearing the middle of the torso', ()
   expect(Math.hypot(wrist.x + 0.15, wrist.z)).toBeGreaterThanOrEqual(0.14 - 1e-6)
   expect(wrist.sub(camera).angleTo(new Vector3(-0.15, -0.15, 0).sub(camera))).toBeLessThan(1e-6)
 })
+
+it('keeps the upper-arm twist while the elbow straightens', () => {
+  const hint = new Vector3(0.2, -0.05, 0)
+  const upper = (reached: number) =>
+    new Quaternion(...solveArm('right', new Vector3(0.5 * reached, 0, 0), hint, lengths)!.upper)
+  const steps = [0.999, 0.9999, 0.99995, 0.99999, 1, 1.1].map(upper)
+  for (const [i, next] of steps.slice(1).entries()) {
+    expect(steps[i].angleTo(next) * 180 / Math.PI).toBeLessThan(5)
+  }
+})
