@@ -24,7 +24,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const [vrm, setVrm] = useState<VRM | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
-  const [saveError, setSaveError] = useState<string>()
+  const [saveFailure, setSaveFailure] = useState<{ vrm: VRM; message: string }>()
   const [lastSavedId, setLastSavedId] = useState<number | null>(null)
 
   // AvatarScene, a child, removes vrm.scene in its effect cleanup, which runs before this one.
@@ -34,7 +34,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
     return () => VRMUtils.deepDispose(vrm.scene)
   }, [vrm])
 
-  const load = useCallback(async (read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> => {
+  const load = useCallback(async (read: () => Promise<ArrayBuffer>) => {
     setLoading(true)
     setError(null)
     try {
@@ -43,9 +43,8 @@ export function useVRMLoader(): UseVRMLoaderResult {
       const loadedVrm = gltf.userData.vrm as VRM | undefined
       if (!loadedVrm) throw new Error('File does not contain VRM data. Please provide a valid VRM file.')
       setVrm(loadedVrm)
-      setSaveError(undefined)
       setError(null)
-      return data
+      return { data, vrm: loadedVrm }
     } catch (cause) {
       const errorObj = cause instanceof Error ? cause : new Error(String(cause))
       setError(errorObj)
@@ -57,7 +56,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
 
   const loadFromFile = useCallback(
     async (file: File): Promise<void> => {
-      const data = await load(() => file.arrayBuffer())
+      const { data, vrm } = await load(() => file.arrayBuffer())
 
       // page.tsx replaces this empty thumbnail with a canvas capture.
       const placeholderThumb = new Blob([], { type: 'image/jpeg' })
@@ -65,9 +64,10 @@ export function useVRMLoader(): UseVRMLoaderResult {
         .then((id) => setLastSavedId(id))
         .catch((cause) => {
           console.warn(cause)
-          setSaveError(cause instanceof DOMException && cause.name === 'QuotaExceededError'
+          const message = cause instanceof DOMException && cause.name === 'QuotaExceededError'
             ? 'Not enough browser storage to save this avatar. Delete a saved avatar or free up space, then import it again.'
-            : 'Could not save this avatar. Check browser storage permissions, then import it again.')
+            : 'Could not save this avatar. Check browser storage permissions, then import it again.'
+          setSaveFailure({ vrm, message })
         })
     },
     [load]
@@ -87,5 +87,6 @@ export function useVRMLoader(): UseVRMLoaderResult {
     [load]
   )
 
+  const saveError = saveFailure?.vrm === vrm ? saveFailure?.message : undefined
   return { vrm, loading, error, saveError, loadFromFile, loadFromStorage, lastSavedId }
 }

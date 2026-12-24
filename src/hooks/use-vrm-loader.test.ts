@@ -234,7 +234,22 @@ describe('useVRMLoader', () => {
       await act(() => result.current.loadFromFile(vrmFile()).catch(() => {}))
       expect(result.current.saveError).toMatch(message)
 
+      mockParse.mockResolvedValue({ userData: { vrm: createMockVRM() } })
       await act(() => result.current.loadFromFile(vrmFile()))
+      expect(result.current.saveError).toBeUndefined()
+    })
+
+    it('does not blame the shown VRM for a late save failure of the previous one', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const save = Promise.withResolvers<number>()
+      mockSaveVRM.mockReturnValueOnce(save.promise)
+      mockParse.mockImplementation(async () => ({ userData: { vrm: createMockVRM() } }))
+      const { result } = renderHook(() => useVRMLoader())
+      await act(() => result.current.loadFromFile(vrmFile()))
+      await act(() => result.current.loadFromFile(vrmFile()))
+
+      await act(async () => save.reject(new Error('blocked')))
+
       expect(result.current.saveError).toBeUndefined()
     })
 
