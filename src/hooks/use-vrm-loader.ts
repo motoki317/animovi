@@ -24,7 +24,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const [vrm, setVrm] = useState<VRM | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
-  const [saveFailure, setSaveFailure] = useState<{ vrm: VRM; message: string }>()
+  const [saveFailure, setSaveFailure] = useState<{ vrm: WeakRef<VRM>; message: string }>()
   const [lastSavedId, setLastSavedId] = useState<number | null>(null)
 
   // AvatarScene, a child, removes vrm.scene in its effect cleanup, which runs before this one.
@@ -67,7 +67,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
           const message = cause instanceof DOMException && cause.name === 'QuotaExceededError'
             ? 'Not enough browser storage to save this avatar. Delete a saved avatar or free up space, then import it again.'
             : 'Could not save this avatar. Check browser storage permissions, then import it again.'
-          setSaveFailure({ vrm, message })
+          setSaveFailure({ vrm: new WeakRef(vrm), message })
         })
     },
     [load]
@@ -87,6 +87,6 @@ export function useVRMLoader(): UseVRMLoaderResult {
     [load]
   )
 
-  const saveError = saveFailure?.vrm === vrm ? saveFailure?.message : undefined
+  const saveError = saveFailure?.vrm.deref() === vrm ? saveFailure?.message : undefined
   return { vrm, loading, error, saveError, loadFromFile, loadFromStorage, lastSavedId }
 }
