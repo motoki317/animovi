@@ -216,6 +216,24 @@ describe('useVRMLoader', () => {
       expect(result.current.lastSavedId).toBe(42)
     })
 
+    it.each([
+      [new DOMException('', 'QuotaExceededError'), /Not enough browser storage/],
+      [new Error('blocked'), /Could not save this avatar/],
+    ])('shows the VRM and reports a failed save until the next load (%s)', async (cause, message) => {
+      const mockVRM = createMockVRM()
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      mockSaveVRM.mockRejectedValueOnce(cause)
+      mockParse.mockResolvedValue({ userData: { vrm: mockVRM } })
+      const { result } = renderHook(() => useVRMLoader())
+
+      await act(() => result.current.loadFromFile(vrmFile()))
+      expect(result.current.vrm).toBe(mockVRM)
+      expect(result.current.saveError).toMatch(message)
+
+      await act(() => result.current.loadFromFile(vrmFile()))
+      expect(result.current.saveError).toBeUndefined()
+    })
+
     it('clears loading when the file read fails', async () => {
       const { result } = renderHook(() => useVRMLoader())
       const file = new File([], 'avatar.vrm')

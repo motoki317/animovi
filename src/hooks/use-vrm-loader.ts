@@ -9,7 +9,9 @@ export interface UseVRMLoaderResult {
   vrm: VRM | null
   loading: boolean
   error: Error | null
-  /** Also saves the file to IndexedDB after the VRM loads. A failed save only logs a warning. */
+  /** Why the shown VRM will be missing after a reload. */
+  saveError: string | undefined
+  /** Also saves the file to IndexedDB after the VRM loads. A failed save sets `saveError`. */
   loadFromFile: (file: File) => Promise<void>
   loadFromStorage: (id: number) => Promise<void>
   /** IndexedDB ID of the VRM from the last successful file save or storage load. */
@@ -22,6 +24,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const [vrm, setVrm] = useState<VRM | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
+  const [saveError, setSaveError] = useState<string>()
   const [lastSavedId, setLastSavedId] = useState<number | null>(null)
 
   // AvatarScene, a child, removes vrm.scene in its effect cleanup, which runs before this one.
@@ -34,6 +37,7 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const load = useCallback(async (read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> => {
     setLoading(true)
     setError(null)
+    setSaveError(undefined)
     try {
       const data = await read()
       const gltf = await loader.parseAsync(data, '')
@@ -59,7 +63,12 @@ export function useVRMLoader(): UseVRMLoaderResult {
       const placeholderThumb = new Blob([], { type: 'image/jpeg' })
       saveVRM(data, placeholderThumb, file.name, file.size)
         .then((id) => setLastSavedId(id))
-        .catch(console.warn)
+        .catch((cause) => {
+          console.warn(cause)
+          setSaveError(cause instanceof DOMException && cause.name === 'QuotaExceededError'
+            ? 'Not enough browser storage to save this avatar. Delete a saved avatar or free up space, then import it again.'
+            : 'Could not save this avatar. Check browser storage permissions, then import it again.')
+        })
     },
     [load]
   )
@@ -78,5 +87,5 @@ export function useVRMLoader(): UseVRMLoaderResult {
     [load]
   )
 
-  return { vrm, loading, error, loadFromFile, loadFromStorage, lastSavedId }
+  return { vrm, loading, error, saveError, loadFromFile, loadFromStorage, lastSavedId }
 }

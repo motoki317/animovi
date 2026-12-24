@@ -58,6 +58,11 @@ describe('SettingsPanel', () => {
     expect(screen.getByText(expected)).toBeVisible()
   })
 
+  it('says in the Avatar section why an avatar was not saved', () => {
+    render(<SettingsPanel {...defaultProps} saveError="Could not save this avatar." />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save this avatar.')
+  })
+
   it('should call onVRMImport when file selected', () => {
     render(<SettingsPanel {...defaultProps} />)
 
