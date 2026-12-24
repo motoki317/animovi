@@ -149,6 +149,22 @@ describe('Finger Spread', () => {
     expect(Math.abs(result.pinky.spread)).toBeLessThan(0.15)
   })
 
+  it.each([
+    ['a fist', [5, 9, 13, 17]],
+    ['a pointing hand', [9, 13, 17]],
+  ])('keeps the spread small in %s despite tips that are 2 mm off', (_, curled) => {
+    const landmarks = createParallelFingerLandmarks()
+    for (const [i, mcp] of curled.entries()) {
+      const { x, y } = landmarks[mcp]
+      const side = i % 2 ? 0.004 : -0.004
+      landmarks[mcp + 1] = { x, y: y - 0.01, z: -0.09 }
+      landmarks[mcp + 2] = { x, y: y + 0.05, z: -0.09 }
+      landmarks[mcp + 3] = { x: x + side, y: y + 0.05, z: -0.02 }
+    }
+    const { index, ring, pinky } = solveHand(landmarks, 'right')
+    for (const { spread } of [index, ring, pinky]) expect(Math.abs(spread)).toBeLessThan(0.25)
+  })
+
   it('should detect lateral spread in splayed fingers', () => {
     const landmarks = createSpreadHandLandmarks()
     const result = solveHand(landmarks, 'left')
