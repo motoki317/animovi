@@ -219,7 +219,7 @@ describe('useVRMLoader', () => {
     it.each([
       [new DOMException('', 'QuotaExceededError'), /Not enough browser storage/],
       [new Error('blocked'), /Could not save this avatar/],
-    ])('shows the VRM and reports a failed save until the next load (%s)', async (cause, message) => {
+    ])('shows the VRM and reports a failed save until another VRM replaces it (%s)', async (cause, message) => {
       const mockVRM = createMockVRM()
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       mockSaveVRM.mockRejectedValueOnce(cause)
@@ -228,6 +228,10 @@ describe('useVRMLoader', () => {
 
       await act(() => result.current.loadFromFile(vrmFile()))
       expect(result.current.vrm).toBe(mockVRM)
+      expect(result.current.saveError).toMatch(message)
+
+      mockParse.mockRejectedValueOnce(new Error('corrupt'))
+      await act(() => result.current.loadFromFile(vrmFile()).catch(() => {}))
       expect(result.current.saveError).toMatch(message)
 
       await act(() => result.current.loadFromFile(vrmFile()))

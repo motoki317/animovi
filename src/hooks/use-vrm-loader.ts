@@ -37,13 +37,13 @@ export function useVRMLoader(): UseVRMLoaderResult {
   const load = useCallback(async (read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> => {
     setLoading(true)
     setError(null)
-    setSaveError(undefined)
     try {
       const data = await read()
       const gltf = await loader.parseAsync(data, '')
       const loadedVrm = gltf.userData.vrm as VRM | undefined
       if (!loadedVrm) throw new Error('File does not contain VRM data. Please provide a valid VRM file.')
       setVrm(loadedVrm)
+      setSaveError(undefined)
       setError(null)
       return data
     } catch (cause) {
