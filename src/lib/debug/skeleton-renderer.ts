@@ -1,15 +1,8 @@
-/**
- * Keeps one Group and one line buffer for its whole life and updates them in
- * place, so a tracking frame allocates no new geometry.
- */
-
 import * as THREE from 'three'
 import { AXIS_JOINTS, BONE_CONNECTIONS, type Skeleton } from './skeleton-model'
 
 export interface SkeletonRendererOptions {
-  /** Hex color for lines and joint dots. */
   color: number
-  /** Draws an axis triad on each AXIS_JOINTS point. */
   showAxes: boolean
   /** In shoulder widths. */
   axesSize: number
@@ -79,8 +72,7 @@ export function createSkeletonRenderer({ color, showAxes, axesSize }: SkeletonRe
         linePositions[cursor++] = b.position.y
         linePositions[cursor++] = b.position.z
       } else {
-        // Collapse a hidden segment to the origin. This needs no per-segment
-        // visibility state.
+        // A zero-length segment hides the bone without per-segment visibility state.
         for (let i = 0; i < 6; i++) linePositions[cursor++] = 0
       }
     }

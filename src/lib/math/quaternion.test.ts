@@ -10,8 +10,6 @@ function rotate(q: Quat, v: Vector3): THREE.Vector3 {
 const uLocal = { x: -1, y: 0, z: 0 }
 const nLocal = { x: 0, y: -1, z: 0 }
 
-// The second case is a half turn about Z. Its matrix trace is -1, so it takes
-// a non-trace branch of the matrix-to-quaternion conversion.
 it.each<{ name: string; q: Quat }>([
   { name: 'a general rotation', q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, -1, 2, 'ZYX')).toArray() },
   { name: 'a half turn', q: [0, 0, 1, 0] },

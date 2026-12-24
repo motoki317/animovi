@@ -1,13 +1,6 @@
 'use client'
 
-/**
- * Two 3D stick figures side by side: the raw MediaPipe landmarks, and the live
- * VRM bone positions. A difference between them shows whether an error starts
- * in tracking or later, in the solver, clamps, or smoothing.
- *
- * Each pane has its own WebGLRenderer, camera, and OrbitControls, so the user
- * can rotate each pane on its own.
- */
+/** Compares the raw MediaPipe landmarks with the live VRM bones, to show whether an error starts in tracking or later. */
 
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
@@ -25,11 +18,7 @@ const PANE_WIDTH = 200
 const PANE_HEIGHT = 200
 const PANE_GAP = 4
 export const STICK_FIGURE_WIDTH = PANE_WIDTH * 2 + PANE_GAP
-/**
- * Skeleton units are shoulder widths, and outstretched arms span about 3 units.
- * The pane camera (35° FOV, about 3 units away) shows about 1.9 units vertically.
- * Half scale leaves headroom for raised arms.
- */
+/** Outstretched arms span about 3 units (shoulder widths), but the pane camera shows only about 1.9. */
 const SKELETON_SCALE = 0.5
 
 /** Mount only while visible: each pane holds a WebGL context and draws on every frame. */
@@ -234,9 +223,7 @@ function createPane(opts: {
 }): Pane {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
   renderer.setPixelRatio(window.devicePixelRatio)
-  // updateStyle=true sets the CSS size. Without it, the canvas takes the size of its
-  // drawing buffer, which overflows the pane on HiDPI displays.
-  renderer.setSize(PANE_WIDTH, PANE_HEIGHT, true)
+  renderer.setSize(PANE_WIDTH, PANE_HEIGHT)
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(opts.background)

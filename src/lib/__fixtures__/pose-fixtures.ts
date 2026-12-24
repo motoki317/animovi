@@ -1,9 +1,4 @@
-/**
- * Pose landmark fixtures for the arm solver tests, in normalized MediaPipe
- * coordinates: x and y in [0, 1] from the image's top-left corner, and z
- * negative toward the camera. The left arm (11, 13, 15) has the larger x, as in
- * real footage.
- */
+/** Normalized MediaPipe Pose coordinates: x and y from the image's top-left corner, z negative toward the camera. */
 
 import type { RawLandmark } from '../tracking/detection'
 import type { Vector3 } from '../math/vector'
@@ -13,7 +8,6 @@ export interface PoseFixture {
   landmarks: RawLandmark[]
 }
 
-/** MediaPipe Pose landmark indices */
 export const LANDMARKS = {
   LEFT_SHOULDER: 11,
   RIGHT_SHOULDER: 12,

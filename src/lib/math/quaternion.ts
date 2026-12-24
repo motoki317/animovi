@@ -10,10 +10,7 @@ export function headingLeanToQuat(heading: number, lean: number): Quat {
   return [sy * sz, sy * cz, cy * sz, cy * cz]
 }
 
-/**
- * The rotation R with R · uLocal = uWorld and R · nLocal = nWorld. Each pair
- * must be orthonormal, and both pairs must have the same handedness.
- */
+/** The rotation R with R · uLocal = uWorld and R · nLocal = nWorld. Each pair must be orthonormal. */
 export function rotationFromTwoPairs(
   uLocal: Vector3,
   nLocal: Vector3,
@@ -23,9 +20,7 @@ export function rotationFromTwoPairs(
   const tLocal = cross(uLocal, nLocal)
   const tWorld = cross(uWorld, nWorld)
 
-  // R maps the local frame (u, n, t) to the world frame. The frames are
-  // orthonormal, so R = world · localᵀ:
-  //   R[i][j] = uWorld[i]·uLocal[j] + nWorld[i]·nLocal[j] + tWorld[i]·tLocal[j]
+  // The frames (u, n, t) are orthonormal, so R = world · localᵀ.
   const m00 = uWorld.x * uLocal.x + nWorld.x * nLocal.x + tWorld.x * tLocal.x
   const m01 = uWorld.x * uLocal.y + nWorld.x * nLocal.y + tWorld.x * tLocal.y
   const m02 = uWorld.x * uLocal.z + nWorld.x * nLocal.z + tWorld.x * tLocal.z

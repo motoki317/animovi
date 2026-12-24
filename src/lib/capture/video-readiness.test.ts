@@ -24,7 +24,7 @@ describe('isVideoReady', () => {
 
   it('should return true when readyState >= 2 and videoWidth > 0', () => {
     const video = {
-      readyState: 2, // HAVE_CURRENT_DATA
+      readyState: HTMLMediaElement.HAVE_CURRENT_DATA,
       videoWidth: 640,
       videoHeight: 480,
     } as HTMLVideoElement
@@ -44,14 +44,14 @@ describe('waitForVideoReady', () => {
     Object.defineProperty(video, 'readyState', { value: 4, configurable: true })
     Object.defineProperty(video, 'videoWidth', { value: 640, configurable: true })
 
-    await expect(waitForVideoReady(video, { timeout: 50 })).resolves.toBeUndefined()
+    await expect(waitForVideoReady(video, { timeoutMs: 50 })).resolves.toBeUndefined()
   })
 
   it('should wait for loadeddata event when video is not ready', async () => {
     Object.defineProperty(video, 'readyState', { value: 0, writable: true, configurable: true })
     Object.defineProperty(video, 'videoWidth', { value: 0, writable: true, configurable: true })
 
-    const promise = waitForVideoReady(video, { timeout: 50 })
+    const promise = waitForVideoReady(video, { timeoutMs: 50 })
 
     Object.defineProperty(video, 'readyState', { value: 4, configurable: true })
     Object.defineProperty(video, 'videoWidth', { value: 640, configurable: true })
@@ -64,7 +64,7 @@ describe('waitForVideoReady', () => {
     Object.defineProperty(video, 'readyState', { value: 0, configurable: true })
     Object.defineProperty(video, 'videoWidth', { value: 0, configurable: true })
 
-    await expect(waitForVideoReady(video, { timeout: 50 }))
+    await expect(waitForVideoReady(video, { timeoutMs: 50 }))
       .rejects.toThrow('Video did not become ready within 50ms')
   })
 
@@ -72,7 +72,7 @@ describe('waitForVideoReady', () => {
     Object.defineProperty(video, 'readyState', { value: 0, writable: true, configurable: true })
     Object.defineProperty(video, 'videoWidth', { value: 0, writable: true, configurable: true })
 
-    const promise = waitForVideoReady(video, { timeout: 50 })
+    const promise = waitForVideoReady(video, { timeoutMs: 50 })
 
     Object.defineProperty(video, 'readyState', { value: 3, configurable: true })
     Object.defineProperty(video, 'videoWidth', { value: 640, configurable: true })

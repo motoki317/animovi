@@ -7,8 +7,6 @@ const appUrl = 'https://animovi.toki317.dev'
 type Locale = 'en' | 'ja'
 type Label = Record<Locale, string>
 
-// One sidebar for every locale, so a page added here appears in both languages.
-// Each parent page holds what its children share, and each child holds one variant.
 const pages: { link: string; text: Label; items?: { link: string; text: Label }[] }[] = [
   { link: 'quickstart', text: { en: 'Quickstart', ja: 'クイックスタート' } },
   { link: 'streaming', text: { en: 'Streaming', ja: '配信' } },

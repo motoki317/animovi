@@ -1,8 +1,4 @@
-/**
- * Measures GPU time with EXT_disjoint_timer_query_webgl2. CPU timers around
- * renderer.render() see only command submission, not the GPU work it queues.
- * Returns null where the browser hides the extension.
- */
+/** CPU timers around renderer.render() see only command submission, not the GPU work that it queues. */
 export function createGpuTimer(gl: WebGL2RenderingContext) {
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
   if (!ext) return null
@@ -22,7 +18,6 @@ export function createGpuTimer(gl: WebGL2RenderingContext) {
       pending.push(active)
       active = null
     },
-    /** Reports each finished query in milliseconds, oldest first. */
     poll(report: (ms: number) => void) {
       if (!pending.length) return
       // A disjoint event, such as a GPU clock change, invalidates every query in flight.
