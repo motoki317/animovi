@@ -1,7 +1,7 @@
 name: Perfect Sync checks
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths: &inputs ['unity/**', 'public/vpm.json', 'scripts/check-vpm*.mjs', '.github/workflows/perfect-sync*.yml']
   pull_request:
     paths: *inputs

@@ -53,6 +53,4 @@ MediaPipeのHolisticは、頭の姿勢も、カメラがユーザーをどの位
 | トラッキング | @mediapipe/tasks-vision | 1つのHolistic Landmarkerで、顔、ポーズ、手のランドマークが得られる。 |
 | 状態管理 | Zustand | persistミドルウェアで設定を`localStorage`に保存できる。 |
 
-`@mediapipe/tasks-vision`を1.5.0より新しいバージョンに更新する前に、GPUでHolisticを動かして顔のブレンドシェイプが得られることを確認してください。アプリはインストール済みのパッケージと同じバージョンのWASMファイルをCDNから読み込むので、パッケージのバージョンは完全に固定しています。
-
-Three.jsは0.187.0を使っています。アバターの陰影に使う`GTAOPass`が[Three.js 0.188.0で削除された](https://github.com/mrdoob/three.js/pull/36077)ためです。
+アプリはMediaPipeのWASMファイルを、インストール済みのパッケージと同じバージョンでCDNから読み込みます。そのため`package.json`ではバージョンを完全に固定しています。保留する更新や手作業で確認する更新とその理由は、[renovate.json](https://github.com/motoki317/animovi/blob/main/renovate.json)にあります。
