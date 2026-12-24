@@ -7,7 +7,6 @@ import HomePage from './page'
 import { updateThumbnail } from '../lib/vrm/vrm-storage'
 import { useSettingsStore } from '../stores/settings-store'
 import { useTrackingStore } from '../stores/tracking-store'
-import type { BackgroundConfig } from '../components/background-settings'
 
 vi.mock('../lib/background-storage', () => ({
   loadBackground: vi.fn(async () => undefined),
@@ -27,11 +26,6 @@ const mocks = vi.hoisted(() => ({
   isWaitingForVideo: false,
   loadFromStorage: vi.fn((_id: number) => Promise.resolve()),
   captureThumbnail: vi.fn(() => Promise.resolve(new Blob(['jpeg']))),
-  settings: {} as Record<string, unknown>,
-  props: {} as {
-    settingsPanel?: { onVRMImport?: (file: File) => void }
-    background?: { onChange: (config: BackgroundConfig) => void }
-  },
   supported: true,
 }))
 
@@ -62,20 +56,6 @@ vi.mock('../components/avatar-scene', async () => {
     },
   }
 })
-
-vi.mock('../components/settings-panel', () => ({
-  SettingsPanel: (props: typeof mocks.props.settingsPanel) => {
-    mocks.props.settingsPanel = props
-    return <div data-testid="settings-panel" />
-  },
-}))
-
-vi.mock('../components/background-settings', () => ({
-  BackgroundSettings: (props: typeof mocks.props.background) => {
-    mocks.props.background = props
-    return <div data-testid="background-settings" />
-  },
-}))
 
 vi.mock('../components/debug-view', () => ({
   DebugView: () => <section aria-label="Debug" />,
@@ -109,19 +89,14 @@ vi.mock('../lib/vrm/vrm-storage', () => ({
   updateThumbnail: vi.fn(() => Promise.resolve()),
 }))
 
-vi.mock(import('../stores/settings-store'), async (importOriginal) => {
-  const { useSettingsStore } = await importOriginal()
-  return { useSettingsStore: Object.assign(
-    () => ({ ...useSettingsStore(), ...mocks.settings }), useSettingsStore,
-  ) }
+const uploadBackground = () => act(async () => {
+  fireEvent.change(screen.getByLabelText(/upload/i), { target: { files: [new File(['new'], 'new.png')] } })
 })
 
 describe('HomePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.loader = { vrm: null, lastSavedId: null, error: null }
-    mocks.settings = {}
-    mocks.props = {}
     mocks.importError = null
     mocks.cameraError = null
     mocks.trackingError = null
@@ -133,24 +108,6 @@ describe('HomePage', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('should render AvatarScene component', () => {
-    render(<HomePage />)
-
-    expect(screen.getByTestId('avatar-scene')).toBeInTheDocument()
-  })
-
-  it('should render SettingsPanel component', () => {
-    render(<HomePage />)
-
-    expect(screen.getByTestId('settings-panel')).toBeInTheDocument()
-  })
-
-  it('should render BackgroundSettings component', () => {
-    render(<HomePage />)
-
-    expect(screen.getByTestId('background-settings')).toBeInTheDocument()
   })
 
   it('shows the unsupported-browser message when a required feature is missing', () => {
@@ -228,16 +185,16 @@ describe('HomePage', () => {
 
   it('toggles the settings panel with P and the debug view with D', () => {
     render(<HomePage />)
-    expect(screen.getByTestId('settings-panel')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Debug' })).toBeNull()
 
     act(() => { fireEvent.keyDown(window, { key: 'p' }) })
-    expect(screen.queryByTestId('settings-panel')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull()
     act(() => { fireEvent.keyDown(window, { key: 'd' }) })
     expect(screen.getByRole('region', { name: 'Debug' })).toBeInTheDocument()
 
     act(() => { fireEvent.keyDown(window, { key: 'P', shiftKey: true }) })
-    expect(screen.getByTestId('settings-panel')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
     act(() => { fireEvent.keyDown(window, { key: 'D', shiftKey: true }) })
     expect(screen.queryByRole('region', { name: 'Debug' })).toBeNull()
   })
@@ -325,10 +282,7 @@ describe('HomePage', () => {
     mocks.importError = new Error('File does not contain VRM data.')
     render(<HomePage />)
 
-    // Braces discard the return value. act() would attach a handler to a returned promise.
-    act(() => {
-      mocks.props.settingsPanel!.onVRMImport!(new File(['x'], 'bad.vrm'))
-    })
+    fireEvent.change(screen.getByTestId('vrm-file-input'), { target: { files: [new File(['x'], 'bad.vrm')] } })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(unhandled).not.toHaveBeenCalled()
@@ -336,25 +290,24 @@ describe('HomePage', () => {
 
   it('warns and forgets the last VRM when the startup load fails', async () => {
     const failure = new Error('VRM 7 not found')
-    const setLastVrmId = vi.fn()
-    mocks.settings = { lastVrmId: 7, setLastVrmId }
+    useSettingsStore.setState({ lastVrmId: 7 })
     mocks.loadFromStorage.mockRejectedValueOnce(failure)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     render(<HomePage />)
 
     await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.any(String), failure))
-    expect(setLastVrmId).toHaveBeenCalledWith(null)
+    expect(mocks.loadFromStorage).toHaveBeenCalledWith(7)
+    expect(useSettingsStore.getState().lastVrmId).toBeNull()
   })
 
   it('keeps the newly saved background when the initial read finishes late', async () => {
     const pending = Promise.withResolvers<Blob>()
     vi.mocked(loadBackground).mockReturnValueOnce(pending.promise)
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:new')
+    useSettingsStore.setState({ backgroundType: 'image' })
     render(<HomePage />)
-    await act(async () => {
-      mocks.props.background!.onChange({ type: 'image', imageFile: new File(['new'], 'new.png') })
-    })
+    await uploadBackground()
     await act(async () => pending.resolve(new Blob(['old'])))
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('avatar-scene')).toHaveAttribute('data-background-image-url', 'blob:new')
@@ -365,17 +318,15 @@ describe('HomePage', () => {
     vi.mocked(saveBackground).mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'))
     vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:old').mockReturnValueOnce('blob:new')
     const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    useSettingsStore.setState({ backgroundType: 'image' })
     const { unmount } = render(<HomePage />)
     const scene = screen.getByTestId('avatar-scene')
     await waitFor(() => expect(scene).toHaveAttribute('data-background-image-url', 'blob:old'))
-    const upload = () => act(async () => {
-      mocks.props.background!.onChange({ type: 'image', imageFile: new File(['new'], 'new.png') })
-    })
-    await upload()
+    await uploadBackground()
     expect(screen.getByRole('alert')).toHaveTextContent('Not enough browser storage')
     expect(scene).toHaveAttribute('data-background-image-url', 'blob:old')
     expect(revoke).not.toHaveBeenCalled()
-    await upload()
+    await uploadBackground()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(revoke).toHaveBeenCalledWith('blob:old')
     unmount()

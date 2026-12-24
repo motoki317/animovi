@@ -2,252 +2,324 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { drawingCap, smoothingControl, trackingRate } from '../lib/tracking-controls'
+import { followControls } from '../lib/camera/follow-controls'
+import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
+import { lightingControls } from '../lib/lighting'
+import { BackgroundSettings } from './background-settings'
 import { SettingsSlider } from './settings-slider'
+import { useSettingsStore } from '../stores/settings-store'
+import { useTrackingStore } from '../stores/tracking-store'
+import type { useBackgroundImage } from '../hooks/use-background-image'
 import type { ExpressionRouter } from '../lib/avatar/expression-router'
 import type { VRMMeta } from '../lib/vrm/vrm-storage'
+import type { AvatarSceneHandle } from './avatar-scene'
 
-export interface SettingsPanelProps {
+interface AvatarSectionProps {
   capabilities?: ExpressionRouter['capabilities']
-  smoothing: number
-  onSmoothingChange: (value: number) => void
-  faceTrackingEnabled: boolean
-  onFaceTrackingChange: (enabled: boolean) => void
-  poseTrackingEnabled: boolean
-  onPoseTrackingChange: (enabled: boolean) => void
-  handTrackingEnabled: boolean
-  onHandTrackingChange: (enabled: boolean) => void
-  trackingFps: number
-  onTrackingFpsChange: (fps: number) => void
-  drawingFps: number | null
-  onDrawingFpsChange: (fps: number | null) => void
-  /** The Avatar section (import button and gallery) renders only when this is set. */
-  onVRMImport?: (file: File) => void
   /** Disables the import button and gallery selection. */
-  vrmLoading?: boolean
-  storedVRMs?: VRMMeta[]
-  activeVrmId?: number | null
-  onVRMSelect?: (id: number) => void
-  onVRMDelete?: (id: number) => void
+  vrmLoading: boolean
+  storedVRMs: VRMMeta[]
+  onVRMImport: (file: File) => void
+  onVRMSelect: (id: number) => void
+  onVRMDelete: (id: number) => void
 }
 
-export function SettingsPanel({
-  capabilities,
-  smoothing,
-  onSmoothingChange,
-  faceTrackingEnabled,
-  onFaceTrackingChange,
-  poseTrackingEnabled,
-  onPoseTrackingChange,
-  handTrackingEnabled,
-  onHandTrackingChange,
-  trackingFps,
-  onTrackingFpsChange,
-  drawingFps,
-  onDrawingFpsChange,
-  onVRMImport,
-  vrmLoading = false,
-  storedVRMs = [],
-  activeVrmId = null,
-  onVRMSelect,
-  onVRMDelete,
-}: SettingsPanelProps) {
+interface CameraSectionProps {
+  cameraReady: boolean
+  onCameraEdit: AvatarSceneHandle['editCamera']
+  onCameraReset: () => void
+  onRecenter: () => void
+}
+
+export interface SettingsPanelProps extends AvatarSectionProps, CameraSectionProps {
+  background: ReturnType<typeof useBackgroundImage>
+}
+
+const setSettings = useSettingsStore.setState
+
+const trackingToggles = [
+  { key: 'faceTrackingEnabled', label: 'Face Tracking' },
+  { key: 'poseTrackingEnabled', label: 'Pose Tracking' },
+  { key: 'handTrackingEnabled', label: 'Hand Tracking' },
+] as const
+
+// An overlay, not a flex sibling, so the avatar stays centered in the full window.
+export function SettingsPanel({ background, ...props }: SettingsPanelProps) {
+  const backgroundType = useSettingsStore((s) => s.backgroundType)
+  const debugEnabled = useTrackingStore((s) => s.debugEnabled)
+  const setDebugEnabled = useTrackingStore((s) => s.setDebugEnabled)
+
+  return (
+    <aside
+      style={{
+        position: 'absolute',
+        right: 0,
+        top: 0,
+        bottom: 0,
+        width: '300px',
+        background: '#1a1a1a',
+        borderLeft: '1px solid #333',
+        overflowY: 'auto',
+        zIndex: 10,
+      }}
+    >
+      <div className="settings-panel" style={{ padding: '1rem' }}>
+        <h3>Settings</h3>
+        <AvatarSection {...props} />
+        <TrackingSection />
+      </div>
+
+      <CameraSection {...props} />
+
+      <div style={{ padding: '1rem', borderBottom: '1px solid #444' }}>
+        <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Lighting</h4>
+        {lightingControls.map((control) => <SettingsSlider key={control.key} control={control} />)}
+      </div>
+
+      <div style={{ padding: '1rem' }}>
+        <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Background</h4>
+        <BackgroundSettings imageUrl={background.url} onImageUpload={background.upload} />
+        {backgroundType === 'image' && background.error && <p role="alert">{background.error}</p>}
+      </div>
+
+      <div style={{ padding: '1rem', borderTop: '1px solid #444', display: 'flex', gap: '0.5rem' }}>
+        <button onClick={() => setSettings({ panelVisible: false })} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>
+          Hide panel (P)
+        </button>
+        <button aria-pressed={debugEnabled} onClick={() => setDebugEnabled(!debugEnabled)}
+          style={{ flex: 1, padding: '0.5rem', cursor: 'pointer', background: debugEnabled ? '#93c5fd' : undefined }}>
+          Debug (D)
+        </button>
+      </div>
+    </aside>
+  )
+}
+
+function AvatarSection({ capabilities, vrmLoading, storedVRMs, onVRMImport, onVRMSelect, onVRMDelete }: AvatarSectionProps) {
+  const activeVrmId = useSettingsStore((s) => s.lastVrmId)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file && onVRMImport) {
-      onVRMImport(file)
-    }
+    if (file) onVRMImport(file)
     // Clear the input so that choosing the same file again fires a change event.
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-  }
-
-  const handleImportClick = () => {
-    fileInputRef.current?.click()
+    e.target.value = ''
   }
 
   return (
-    <div className="settings-panel" style={{ padding: '1rem' }}>
-      <h3>Settings</h3>
+    <div style={{ marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid #444' }}>
+      <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Avatar</h4>
+      {capabilities && <p>{[
+        `Perfect Sync ${capabilities.perfectSync}`,
+        capabilities.presetBlink && 'preset blink',
+        capabilities.presetMouth && 'preset mouth',
+        capabilities.smilingBlink && 'smiling blink',
+        capabilities.gaze === 'none' ? 'no gaze' : `${capabilities.gaze} gaze`,
+      ].filter(Boolean).join(' · ')}</p>}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".vrm,.glb"
+        onChange={handleFileChange}
+        style={{ display: 'none' }}
+        data-testid="vrm-file-input"
+      />
+      <button
+        onClick={() => fileInputRef.current?.click()}
+        disabled={vrmLoading}
+        style={{
+          width: '100%',
+          padding: '0.5rem 1rem',
+          cursor: vrmLoading ? 'not-allowed' : 'pointer',
+          opacity: vrmLoading ? 0.6 : 1,
+        }}
+        data-testid="import-vrm-button"
+      >
+        {vrmLoading ? 'Loading...' : 'Import VRM'}
+      </button>
+      <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.5rem' }}>
+        Supports .vrm and .glb files
+      </p>
 
-      {onVRMImport && (
-        <div style={{ marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid #444' }}>
-          <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Avatar</h4>
-          {capabilities && <p>{[
-            `Perfect Sync ${capabilities.perfectSync}`,
-            capabilities.presetBlink && 'preset blink',
-            capabilities.presetMouth && 'preset mouth',
-            capabilities.smilingBlink && 'smiling blink',
-            capabilities.gaze === 'none' ? 'no gaze' : `${capabilities.gaze} gaze`,
-          ].filter(Boolean).join(' · ')}</p>}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".vrm,.glb"
-            onChange={handleFileChange}
-            style={{ display: 'none' }}
-            data-testid="vrm-file-input"
-          />
-          <button
-            onClick={handleImportClick}
-            disabled={vrmLoading}
-            style={{
-              width: '100%',
-              padding: '0.5rem 1rem',
-              cursor: vrmLoading ? 'not-allowed' : 'pointer',
-              opacity: vrmLoading ? 0.6 : 1,
-            }}
-            data-testid="import-vrm-button"
-          >
-            {vrmLoading ? 'Loading...' : 'Import VRM'}
-          </button>
-          <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.5rem' }}>
-            Supports .vrm and .glb files
-          </p>
-
-          {storedVRMs.length > 0 && (
+      {storedVRMs.length > 0 && (
+        <div
+          data-testid="vrm-gallery"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '0.5rem',
+            marginTop: '0.75rem',
+          }}
+        >
+          {storedVRMs.map((vrm) => (
             <div
-              data-testid="vrm-gallery"
+              key={vrm.id}
+              data-testid={`vrm-gallery-item-${vrm.id}`}
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '0.5rem',
-                marginTop: '0.75rem',
+                position: 'relative',
+                border: activeVrmId === vrm.id ? '2px solid #4fc3f7' : '2px solid #444',
+                borderRadius: '4px',
+                overflow: 'hidden',
+                cursor: 'pointer',
+                opacity: vrmLoading ? 0.6 : 1,
               }}
+              onClick={() => !vrmLoading && onVRMSelect(vrm.id)}
             >
-              {storedVRMs.map((vrm) => (
+              {vrm.thumbnail instanceof Blob && vrm.thumbnail.size > 0 ? (
+                <Thumbnail blob={vrm.thumbnail} alt={vrm.name} />
+              ) : (
                 <div
-                  key={vrm.id}
-                  data-testid={`vrm-gallery-item-${vrm.id}`}
                   style={{
-                    position: 'relative',
-                    border: activeVrmId === vrm.id ? '2px solid #4fc3f7' : '2px solid #444',
-                    borderRadius: '4px',
-                    overflow: 'hidden',
-                    cursor: 'pointer',
-                    opacity: vrmLoading ? 0.6 : 1,
+                    width: '100%',
+                    aspectRatio: '1',
+                    background: '#333',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.5rem',
                   }}
-                  onClick={() => !vrmLoading && onVRMSelect?.(vrm.id)}
                 >
-                  {vrm.thumbnail instanceof Blob && vrm.thumbnail.size > 0 ? (
-                    <Thumbnail blob={vrm.thumbnail} alt={vrm.name} />
-                  ) : (
-                    <div
-                      style={{
-                        width: '100%',
-                        aspectRatio: '1',
-                        background: '#333',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.5rem',
-                      }}
-                    >
-                      ?
-                    </div>
-                  )}
-                  <div
-                    style={{
-                      fontSize: '0.6rem',
-                      padding: '2px 4px',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      textAlign: 'center',
-                    }}
-                    title={vrm.name}
-                  >
-                    {vrm.name}
-                  </div>
-                  <button
-                    data-testid={`vrm-delete-${vrm.id}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onVRMDelete?.(vrm.id)
-                    }}
-                    style={{
-                      position: 'absolute',
-                      top: '2px',
-                      right: '2px',
-                      width: '18px',
-                      height: '18px',
-                      border: 'none',
-                      borderRadius: '50%',
-                      background: 'rgba(0,0,0,0.6)',
-                      color: '#fff',
-                      fontSize: '0.7rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: 0,
-                      lineHeight: 1,
-                    }}
-                    title="Delete"
-                  >
-                    X
-                  </button>
+                  ?
                 </div>
-              ))}
+              )}
+              <div
+                style={{
+                  fontSize: '0.6rem',
+                  padding: '2px 4px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  textAlign: 'center',
+                }}
+                title={vrm.name}
+              >
+                {vrm.name}
+              </div>
+              <button
+                data-testid={`vrm-delete-${vrm.id}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onVRMDelete(vrm.id)
+                }}
+                style={{
+                  position: 'absolute',
+                  top: '2px',
+                  right: '2px',
+                  width: '18px',
+                  height: '18px',
+                  border: 'none',
+                  borderRadius: '50%',
+                  background: 'rgba(0,0,0,0.6)',
+                  color: '#fff',
+                  fontSize: '0.7rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 0,
+                  lineHeight: 1,
+                }}
+                title="Delete"
+              >
+                X
+              </button>
             </div>
-          )}
+          ))}
         </div>
       )}
+    </div>
+  )
+}
 
+function TrackingSection() {
+  const settings = useSettingsStore()
+
+  return (
+    <>
       <div style={{ marginBottom: '1rem' }}>
-        <SettingsSlider control={smoothingControl} value={smoothing} onChange={onSmoothingChange} />
+        <SettingsSlider control={smoothingControl} />
       </div>
 
-      <div style={{ marginBottom: '0.5rem' }}>
-        <label>
-          <input
-            type="checkbox"
-            checked={faceTrackingEnabled}
-            onChange={(e) => onFaceTrackingChange(e.target.checked)}
-          />
-          {' '}Face Tracking
-        </label>
-      </div>
-
-      <div style={{ marginBottom: '0.5rem' }}>
-        <label>
-          <input
-            type="checkbox"
-            checked={poseTrackingEnabled}
-            onChange={(e) => onPoseTrackingChange(e.target.checked)}
-          />
-          {' '}Pose Tracking
-        </label>
-      </div>
-
-      <div style={{ marginBottom: '0.5rem' }}>
-        <label>
-          <input
-            type="checkbox"
-            checked={handTrackingEnabled}
-            onChange={(e) => onHandTrackingChange(e.target.checked)}
-          />
-          {' '}Hand Tracking
-        </label>
-      </div>
+      {trackingToggles.map(({ key, label }) => (
+        <div key={key} style={{ marginBottom: '0.5rem' }}>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings[key]}
+              onChange={(e) => setSettings({ [key]: e.target.checked })}
+            />
+            {' '}{label}
+          </label>
+        </div>
+      ))}
 
       <div style={{ marginBottom: '1rem', marginTop: '1rem' }}>
-        <SettingsSlider control={trackingRate} value={trackingFps} onChange={onTrackingFpsChange} />
+        <SettingsSlider control={trackingRate} />
       </div>
 
       <div style={{ marginBottom: '1rem' }}>
         <label>
           <input
             type="checkbox"
-            checked={drawingFps === null}
-            onChange={e => onDrawingFpsChange(e.target.checked ? null : drawingCap.initial)}
+            checked={settings.drawingFps === null}
+            onChange={(e) => setSettings({ drawingFps: e.target.checked ? null : drawingCap.initial })}
           />
           {' '}Match display refresh rate
         </label>
-        <SettingsSlider control={drawingCap} value={drawingFps} onChange={onDrawingFpsChange} />
+        <SettingsSlider control={drawingCap} />
       </div>
+    </>
+  )
+}
+
+function CameraSection({ cameraReady, onCameraEdit, onCameraReset, onRecenter }: CameraSectionProps) {
+  const framing = useSettingsStore((s) => s.cameraFraming) ?? DEFAULT_FRAMING
+  const cameraFollow = useSettingsStore((s) => s.cameraFollow)
+
+  return (
+    <div style={{ padding: '0 1rem 1rem', borderBottom: '1px solid #444' }}>
+      <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Camera</h4>
+
+      <label style={{ display: 'block', marginBottom: '0.5rem' }}>
+        Height: {framing.offset[1].toFixed(2)}
+        <input
+          type="range"
+          disabled={!cameraReady}
+          min="-1.5"
+          max="0.5"
+          step="0.05"
+          value={framing.offset[1]}
+          onChange={(e) => onCameraEdit('height', parseFloat(e.target.value))}
+          style={{ display: 'block', width: '100%' }}
+        />
+      </label>
+
+      <label style={{ display: 'block', marginBottom: '0.5rem' }}>
+        Distance: {framing.distance.toFixed(2)}
+        <input
+          type="range"
+          disabled={!cameraReady}
+          min={MIN_DISTANCE}
+          max="6"
+          step="0.1"
+          value={framing.distance}
+          onChange={(e) => onCameraEdit('distance', parseFloat(e.target.value))}
+          style={{ display: 'block', width: '100%' }}
+        />
+      </label>
+
+      <label style={{ display: 'block' }}>
+        <input type="checkbox" checked={cameraFollow !== 'off'} onChange={(e) => setSettings({ cameraFollow: e.target.checked ? 'position' : 'off' })} /> Follow position
+      </label>
+      <label style={{ display: 'block' }}>
+        <input type="checkbox" disabled={cameraFollow === 'off'} checked={cameraFollow === 'position-and-angle'} onChange={(e) => setSettings({ cameraFollow: e.target.checked ? 'position-and-angle' : 'position' })} /> Moving camera
+      </label>
+      {followControls.map((control) => (
+        <SettingsSlider key={control.key} control={control}
+          disabled={control.key === 'angleSmoothing' ? cameraFollow !== 'position-and-angle' : cameraFollow === 'off'} />
+      ))}
+      <button onClick={onRecenter}>Recenter (R)</button>
+      <button disabled={!cameraReady} onClick={onCameraReset}>Reset view</button>
     </div>
   )
 }

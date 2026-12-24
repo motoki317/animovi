@@ -1,19 +1,14 @@
 'use client'
 
 import { useEffect, useCallback, useRef, useState } from 'react'
-import { followControls } from '../lib/camera/follow-controls'
-import { lightingControls } from '../lib/lighting'
-import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
 import { AvatarScene, type AvatarSceneHandle } from '../components/avatar-scene'
 import { SettingsPanel } from '../components/settings-panel'
-import { BackgroundSettings, type BackgroundConfig } from '../components/background-settings'
 import { DebugView } from '../components/debug-view'
 import { useBackgroundImage } from '../hooks/use-background-image'
 import { useCamera } from '../hooks/use-camera'
 import { useVRMLoader } from '../hooks/use-vrm-loader'
 import { useVRMTracking } from '../hooks/use-vrm-tracking'
-import { SettingsSlider } from '../components/settings-slider'
-import { useSettingsStore, type SettingsControl } from '../stores/settings-store'
+import { useSettingsStore } from '../stores/settings-store'
 import { useTrackingStore } from '../stores/tracking-store'
 import { missingBrowserFeatures } from '../lib/compat/browser-support'
 import { listVRMs, deleteVRM as deleteVRMFromDB, updateThumbnail } from '../lib/vrm/vrm-storage'
@@ -37,7 +32,6 @@ function HomePageContent() {
   const thumbnailSavedIdRef = useRef<number | null>(null)
   const avatarSceneRef = useRef<AvatarSceneHandle>(null)
   const [cameraReady, setCameraReady] = useState(false)
-  const framing = settings.cameraFraming ?? DEFAULT_FRAMING
   const background = useBackgroundImage()
   const { stream, error: cameraError } = useCamera()
   const debugEnabled = useTrackingStore((s) => s.debugEnabled)
@@ -92,14 +86,14 @@ function HomePageContent() {
       if (target instanceof HTMLElement && target.isContentEditable) return
 
       const key = e.key.toLowerCase()
-      if (key === 'p') settings.togglePanel()
+      if (key === 'p') useSettingsStore.setState(({ panelVisible }) => ({ panelVisible: !panelVisible }))
       if (key === 'd') setDebugEnabled(!debugEnabled)
       if (key === 'r') follower.recenter()
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [follower, settings, debugEnabled, setDebugEnabled])
+  }, [follower, debugEnabled, setDebugEnabled])
 
   const refreshStoredVRMs = useCallback(() => {
     listVRMs()
@@ -107,27 +101,24 @@ function HomePageContent() {
       .catch(console.warn)
   }, [])
 
-  // Mount only. `settings` changes identity on every store write, and a rerun reloads the VRM.
   useEffect(() => {
-    const lastVrmId = settings.lastVrmId
+    const { lastVrmId } = useSettingsStore.getState()
     if (lastVrmId != null) {
       loadFromStorage(lastVrmId).catch((error) => {
         console.warn('Could not load the last VRM:', error)
         // The stored VRM is missing or unreadable. Forget it so that later starts skip it.
-        settings.setLastVrmId(null)
+        useSettingsStore.setState({ lastVrmId: null })
       })
     }
     refreshStoredVRMs()
-  }, [])
+  }, [loadFromStorage, refreshStoredVRMs])
 
-  // Omits `settings`, which changes identity on every store write. This effect
-  // writes the store, so that dependency would rerun it in a loop.
   useEffect(() => {
     if (lastSavedId != null) {
-      settings.setLastVrmId(lastSavedId)
+      useSettingsStore.setState({ lastVrmId: lastSavedId })
       refreshStoredVRMs()
     }
-  }, [lastSavedId])
+  }, [lastSavedId, refreshStoredVRMs])
 
   // Key the capture on lastSavedId, not on vrm. A file import shows the new VRM
   // before its save assigns an ID, so `lastSavedId` still names the previous VRM then.
@@ -141,47 +132,25 @@ function HomePageContent() {
       .catch(console.warn)
   }, [vrm, lastSavedId, refreshStoredVRMs])
 
-  const handleVRMImport = useCallback(
-    (file: File) => {
-      // The page renders the loader's error in its role="alert" element.
-      loadFromFile(file).catch(console.warn)
-    },
-    [loadFromFile]
-  )
-
-  const handleVRMSelect = useCallback(
-    (id: number) => {
-      loadFromStorage(id)
-        .then(() => settings.setLastVrmId(id))
-        .catch(console.warn)
-    },
-    [loadFromStorage, settings]
-  )
-
-  const handleVRMDelete = useCallback(
-    (id: number) => {
-      deleteVRMFromDB(id)
-        .then(() => {
-          if (settings.lastVrmId === id) {
-            settings.setLastVrmId(null)
-          }
-          refreshStoredVRMs()
-        })
-        .catch(console.warn)
-    },
-    [settings, refreshStoredVRMs]
-  )
-
-  const handleBackgroundChange = (config: BackgroundConfig) => {
-    settings.setBackgroundType(config.type)
-    if (config.color) settings.setBackgroundColor(config.color)
-    if (config.imageFile) void background.upload(config.imageFile)
+  const handleVRMImport = (file: File) => {
+    // The page renders the loader's error in its role="alert" element.
+    loadFromFile(file).catch(console.warn)
   }
 
-  const renderSlider = (control: SettingsControl, disabled = false) => (
-    <SettingsSlider key={control.key} control={control} value={settings[control.key]} disabled={disabled}
-      onChange={value => settings.setSlider(control.key, value)} />
-  )
+  const handleVRMSelect = (id: number) => {
+    loadFromStorage(id)
+      .then(() => useSettingsStore.setState({ lastVrmId: id }))
+      .catch(console.warn)
+  }
+
+  const handleVRMDelete = (id: number) => {
+    deleteVRMFromDB(id)
+      .then(() => {
+        if (settings.lastVrmId === id) useSettingsStore.setState({ lastVrmId: null })
+        refreshStoredVRMs()
+      })
+      .catch(console.warn)
+  }
 
   return (
     <main style={{ height: '100vh', width: '100vw', position: 'relative', overflow: 'hidden' }}>
@@ -221,118 +190,25 @@ function HomePageContent() {
         />
       </div>
 
-      {/* An overlay, not a flex sibling, so the avatar stays centered in the full window. */}
       {settings.panelVisible && (
-        <aside
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: '300px',
-            background: '#1a1a1a',
-            borderLeft: '1px solid #333',
-            overflowY: 'auto',
-            zIndex: 10,
-          }}
-        >
-            <SettingsPanel
-              capabilities={capabilities}
-              smoothing={settings.smoothing}
-              onSmoothingChange={value => settings.setSlider('smoothing', value)}
-              faceTrackingEnabled={settings.faceTrackingEnabled}
-              onFaceTrackingChange={settings.setFaceTrackingEnabled}
-              poseTrackingEnabled={settings.poseTrackingEnabled}
-              onPoseTrackingChange={settings.setPoseTrackingEnabled}
-              handTrackingEnabled={settings.handTrackingEnabled}
-              onHandTrackingChange={settings.setHandTrackingEnabled}
-              trackingFps={settings.trackingFps}
-              onTrackingFpsChange={value => settings.setSlider('trackingFps', value)}
-              drawingFps={settings.drawingFps}
-              onDrawingFpsChange={settings.setDrawingFps}
-              onVRMImport={handleVRMImport}
-              vrmLoading={vrmLoading}
-              storedVRMs={storedVRMs}
-              activeVrmId={settings.lastVrmId}
-              onVRMSelect={handleVRMSelect}
-              onVRMDelete={handleVRMDelete}
-            />
-
-            <div style={{ padding: '0 1rem 1rem', borderBottom: '1px solid #444' }}>
-              <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Camera</h4>
-
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                Height: {framing.offset[1].toFixed(2)}
-                <input
-                  type="range"
-                  disabled={!cameraReady}
-                  min="-1.5"
-                  max="0.5"
-                  step="0.05"
-                  value={framing.offset[1]}
-                  onChange={(e) => avatarSceneRef.current?.editCamera('height', parseFloat(e.target.value))}
-                  style={{ display: 'block', width: '100%' }}
-                />
-              </label>
-
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                Distance: {framing.distance.toFixed(2)}
-                <input
-                  type="range"
-                  disabled={!cameraReady}
-                  min={MIN_DISTANCE}
-                  max="6"
-                  step="0.1"
-                  value={framing.distance}
-                  onChange={(e) => avatarSceneRef.current?.editCamera('distance', parseFloat(e.target.value))}
-                  style={{ display: 'block', width: '100%' }}
-                />
-              </label>
-
-              <label style={{ display: 'block' }}>
-                <input type="checkbox" checked={settings.cameraFollow !== 'off'} onChange={e => settings.setCameraFollow(e.target.checked ? 'position' : 'off')} /> Follow position
-              </label>
-              <label style={{ display: 'block' }}>
-                <input type="checkbox" disabled={settings.cameraFollow === 'off'} checked={settings.cameraFollow === 'position-and-angle'} onChange={e => settings.setCameraFollow(e.target.checked ? 'position-and-angle' : 'position')} /> Moving camera
-              </label>
-              {followControls.map(control => renderSlider(control, control.key === 'angleSmoothing'
-                ? settings.cameraFollow !== 'position-and-angle' : settings.cameraFollow === 'off'))}
-              <button onClick={() => follower.recenter()}>Recenter (R)</button>
-              <button disabled={!cameraReady} onClick={() => avatarSceneRef.current?.resetView()}>Reset view</button>
-            </div>
-
-            <div style={{ padding: '1rem', borderBottom: '1px solid #444' }}>
-              <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Lighting</h4>
-              {lightingControls.map(control => renderSlider(control))}
-            </div>
-
-            <div style={{ padding: '1rem' }}>
-              <h4 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Background</h4>
-              <BackgroundSettings
-                type={settings.backgroundType}
-                color={settings.backgroundColor}
-                imageUrl={background.url}
-                onChange={handleBackgroundChange}
-                showPresets={true}
-              />
-              {settings.backgroundType === 'image' && background.error && <p role="alert">{background.error}</p>}
-            </div>
-
-            <div style={{ padding: '1rem', borderTop: '1px solid #444', display: 'flex', gap: '0.5rem' }}>
-              <button onClick={() => settings.setPanelVisible(false)} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>
-                Hide panel (P)
-              </button>
-              <button aria-pressed={debugEnabled} onClick={() => setDebugEnabled(!debugEnabled)}
-                style={{ flex: 1, padding: '0.5rem', cursor: 'pointer', background: debugEnabled ? '#93c5fd' : undefined }}>
-                Debug (D)
-              </button>
-            </div>
-          </aside>
-        )}
+        <SettingsPanel
+          capabilities={capabilities}
+          vrmLoading={vrmLoading}
+          storedVRMs={storedVRMs}
+          onVRMImport={handleVRMImport}
+          onVRMSelect={handleVRMSelect}
+          onVRMDelete={handleVRMDelete}
+          cameraReady={cameraReady}
+          onCameraEdit={(field, value) => avatarSceneRef.current?.editCamera(field, value)}
+          onCameraReset={() => avatarSceneRef.current?.resetView()}
+          onRecenter={() => follower.recenter()}
+          background={background}
+        />
+      )}
 
       {!settings.panelVisible && (
         <div
-          onMouseEnter={() => settings.setPanelVisible(true)}
+          onMouseEnter={() => useSettingsStore.setState({ panelVisible: true })}
           style={{
             position: 'absolute',
             right: 0,
