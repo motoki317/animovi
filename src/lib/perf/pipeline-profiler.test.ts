@@ -8,75 +8,25 @@ describe('PipelineProfiler', () => {
   beforeEach(() => {
     mockNow = 0
     vi.spyOn(performance, 'now').mockImplementation(() => mockNow)
-    profiler = new PipelineProfiler(5)
+    profiler = new PipelineProfiler()
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('should track a single stage timing', () => {
-    profiler.begin('mediapipe')
-    mockNow = 10
-    profiler.end('mediapipe')
-
-    const timings = profiler.getTimings()
-    expect(timings.mediapipe).toBeDefined()
-    expect(timings.mediapipe.lastMs).toBe(10)
-    expect(timings.mediapipe.avgMs).toBe(10)
-  })
-
-  it('should track multiple stages independently', () => {
-    profiler.begin('mediapipe')
-    mockNow = 8
-    profiler.end('mediapipe')
-
-    profiler.begin('solver')
-    mockNow = 11
-    profiler.end('solver')
-
-    const timings = profiler.getTimings()
-    expect(timings.mediapipe.lastMs).toBe(8)
-    expect(timings.solver.lastMs).toBe(3)
-  })
-
-  it('should compute rolling average over window', () => {
-    for (let i = 1; i <= 5; i++) {
-      profiler.begin('stage')
-      mockNow += i * 10
-      profiler.end('stage')
-    }
-
-    const timings = profiler.getTimings()
-    // Samples are 10, 20, 30, 40, 50.
-    expect(timings.stage.avgMs).toBe(30)
-  })
-
-  it('should evict old samples beyond window size', () => {
-    // Six samples into a window of 5: 100, then five 10s.
-    profiler.begin('stage')
-    mockNow += 100
-    profiler.end('stage')
-
-    for (let i = 0; i < 5; i++) {
-      profiler.begin('stage')
-      mockNow += 10
-      profiler.end('stage')
-    }
-
-    const timings = profiler.getTimings()
-    expect(timings.stage.avgMs).toBe(10)
-  })
-
-  it('should track max timing', () => {
-    for (const ms of [5, 20, 10, 15, 8]) {
-      profiler.begin('stage')
+  it('reports the last, average and maximum of the newest 60 samples of each stage', () => {
+    const sample = (stage: string, ms: number) => {
+      profiler.begin(stage)
       mockNow += ms
-      profiler.end('stage')
+      profiler.end(stage)
     }
-
-    const timings = profiler.getTimings()
-    expect(timings.stage.maxMs).toBe(20)
+    sample('solver', 3)
+    for (const ms of [100, 5, 20, ...Array<number>(58).fill(10)]) sample('mediapipe', ms)
+    expect(profiler.getTimings()).toEqual({
+      solver: { lastMs: 3, avgMs: 3, maxMs: 3 },
+      mediapipe: { lastMs: 10, avgMs: (5 + 20 + 58 * 10) / 60, maxMs: 20 },
+    })
   })
 
   it('should return empty timings when no data', () => {
