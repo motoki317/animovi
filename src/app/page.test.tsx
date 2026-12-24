@@ -35,17 +35,8 @@ const mocks = vi.hoisted(() => ({
   supported: true,
 }))
 
-vi.mock('../components/camera-provider', () => ({
-  CameraProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="camera-provider">{children}</div>
-  ),
-  useCamera: () => ({
-    stream: null,
-    error: mocks.cameraError,
-    isLoading: false,
-    switchCamera: vi.fn(),
-    devices: [],
-  }),
+vi.mock('../hooks/use-camera', () => ({
+  useCamera: () => ({ stream: null, error: mocks.cameraError }),
 }))
 
 vi.mock('../lib/compat/browser-support', () => ({
@@ -162,12 +153,6 @@ describe('HomePage', () => {
     expect(screen.getByTestId('settings-panel')).toBeInTheDocument()
   })
 
-  it('should wrap content in CameraProvider', () => {
-    render(<HomePage />)
-
-    expect(screen.getByTestId('camera-provider')).toBeInTheDocument()
-  })
-
   it('should render BackgroundSettings component', () => {
     render(<HomePage />)
 
@@ -179,7 +164,7 @@ describe('HomePage', () => {
     render(<HomePage />)
 
     expect(screen.getByText('Browser Not Supported')).toBeInTheDocument()
-    expect(screen.queryByTestId('camera-provider')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('avatar-scene')).not.toBeInTheDocument()
   })
 
   it('hydrates server HTML without a mismatch', async () => {

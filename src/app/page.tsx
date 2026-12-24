@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useCallback, useRef, useState } from 'react'
-import { CameraProvider, useCamera } from '../components/camera-provider'
 import { followControls } from '../lib/camera/follow-controls'
 import { lightingControls } from '../lib/lighting'
 import { DEFAULT_FRAMING, MIN_DISTANCE } from '../lib/camera/framing'
@@ -10,6 +9,7 @@ import { SettingsPanel } from '../components/settings-panel'
 import { BackgroundSettings, type BackgroundConfig } from '../components/background-settings'
 import { DebugView } from '../components/debug-view'
 import { useBackgroundImage } from '../hooks/use-background-image'
+import { useCamera } from '../hooks/use-camera'
 import { useVRMLoader } from '../hooks/use-vrm-loader'
 import { useVRMTracking } from '../hooks/use-vrm-tracking'
 import { SettingsSlider } from '../components/settings-slider'
@@ -432,9 +432,5 @@ export default function HomePage() {
     )
   }
 
-  return (
-    <CameraProvider>
-      <HomePageContent />
-    </CameraProvider>
-  )
+  return <HomePageContent />
 }
