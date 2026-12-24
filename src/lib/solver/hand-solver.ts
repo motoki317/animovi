@@ -104,9 +104,9 @@ function calculateFingerCurl(landmarks: HandLandmarks, fingerIndices: number[]):
 }
 
 /**
- * Each finger's angle from the middle finger, in the palm plane through the
- * wrist and the knuckles. The palm-plane frame keeps the measure valid when
- * the palm faces the camera.
+ * How much further each finger leans toward the pinky than the middle finger
+ * does. The palm-plane frame keeps the measure valid when the palm faces the
+ * camera.
  */
 function calculateFingerSpreads(landmarks: HandLandmarks): Record<string, number> {
   const wrist = landmarks[0]
@@ -120,19 +120,18 @@ function calculateFingerSpreads(landmarks: HandLandmarks): Record<string, number
   // In the palm plane, perpendicular to axisU, pointing from index toward pinky.
   const axisV = normalize(cross(palmNormal, axisU))
 
-  const middleDir = normalize(sub(landmarks[FINGER_INDICES.middle[3]], middleMCP))
-  const middleAngle = Math.atan2(dot(middleDir, axisV), dot(middleDir, axisU))
+  // Lean out of the plane that holds the finger's curl. An angle inside the palm plane would
+  // flip by up to 360° when a curled finger points back at the wrist.
+  const lean = ([mcp, , , tip]: number[]) =>
+    Math.asin(Math.max(-1, Math.min(1, dot(normalize(sub(landmarks[tip], landmarks[mcp])), axisV))))
+  const middleLean = lean(FINGER_INDICES.middle)
 
   const fingerNames = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const
   const maxSpreadAngle = Math.PI / 4
   const result: Record<string, number> = {}
 
   for (const name of fingerNames) {
-    const idx = FINGER_INDICES[name]
-    const fingerDir = normalize(sub(landmarks[idx[3]], landmarks[idx[0]]))
-    const angle = Math.atan2(dot(fingerDir, axisV), dot(fingerDir, axisU))
-    const deviation = angle - middleAngle
-    result[name] = Math.max(-1, Math.min(1, deviation / maxSpreadAngle))
+    result[name] = Math.max(-1, Math.min(1, (lean(FINGER_INDICES[name]) - middleLean) / maxSpreadAngle))
   }
   return result
 }
