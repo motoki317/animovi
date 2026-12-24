@@ -52,6 +52,7 @@ export class Engine {
 
   draw(now: number, dt: number, settings: DrawSettings, onCamera?: OnCamera) {
     this.poseTracking = settings.parts.torso
+    if (!this.poseTracking) this.follower.releaseAngle()
     const state = this.follower.update(dt, settings.cameraFollow === 'position-and-angle', settings)
     const follow = settings.cameraFollow === 'off' ? BASE_VIEW : state
     const base = 'base' in settings ? settings.base : baseCamera(settings.framing, this.metrics!, settings.aspect)

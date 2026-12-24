@@ -86,6 +86,12 @@ export class ViewpointFollower {
     Object.assign(this.target, BASE_VIEW)
   }
 
+  /** Eases back to the front. A short loss of the body holds the angle instead. */
+  releaseAngle() {
+    this.confident = false
+    Object.assign(this.target, { azimuth: 0, elevation: 0, confidence: 0 })
+  }
+
   observe(
     epoch: number,
     sample: PlacementSample | null,

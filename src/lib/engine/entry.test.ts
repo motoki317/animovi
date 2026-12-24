@@ -177,6 +177,31 @@ it('smooths as much as the app does by default until the host sends its own', ()
   expect(byDefault).toEqual(bySettings)
 })
 
+it('eases the moving camera back to the front when pose tracking is turned off', () => {
+  const engine = new Engine([], { presets: [], customs: [], lookAt: 'none' }, { anchor: new Vector3(), unit: 1 })
+  const azimuth = (torso: boolean) => engine.draw(0, 0.1, {
+    cameraFollow: 'position-and-angle', positionSmoothing: 0, angleSmoothing: 0.4, framing: DEFAULT_FRAMING,
+    aspect: 1, smoothing: 0, parts: { face: true, torso, arms: false, hands: false },
+  }).follow.azimuth
+  for (let seq = 0; seq < 16; seq++) {
+    const turn = seq === 15 ? 1 : 0
+    engine.observe(1, seq, {
+      timestamp: seq, source: { width: 1, height: 1 }, face: null, leftHand: null, rightHand: null,
+      placement: { anchor: { x: 0, y: 0 }, scale: 1 },
+      body: { torso: [0, 0, 0, 1], leftArm: null, rightArm: null },
+      view: { shoulderWidth: 2 - turn, shoulderDepthRatio: turn, shoulderToFaceX: turn, shoulderToFaceY: 0, shoulderVisibility: 1 },
+    })
+  }
+  for (let i = 0; i < 50; i++) azimuth(true)
+  const turned = Math.abs(azimuth(true))
+  expect(turned).toBeGreaterThan(0.1)
+  const first = Math.abs(azimuth(false))
+  expect(first).toBeLessThan(turned)
+  expect(first).toBeGreaterThan(turned / 2)
+  for (let i = 0; i < 50; i++) azimuth(false)
+  expect(azimuth(false)).toBeCloseTo(0)
+})
+
 it('recenters the packed camera and resumes position follow after recalibration', () => {
   const { offsets }: Entry.Layout = JSON.parse(Entry.create(JSON.stringify({
     bones: [], bindings: { presets: [], customs: [], lookAt: 'none' }, metrics: { anchor: [0, 1, 0], unit: 1 },
