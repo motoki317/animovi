@@ -45,6 +45,13 @@ namespace Animovi.PerfectSync
             return true;
         }
 
+        // Undo removes the entries but not the clip files, so adding again must find those files.
+        static AnimationClip Find(string folder, EditorCurveBinding binding, float weight) =>
+            AssetDatabase.FindAssets("t:AnimationClip", new[] { folder })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<AnimationClip>(AssetDatabase.GUIDToAssetPath(guid)))
+                .FirstOrDefault(clip => AnimationUtility.GetCurveBindings(clip).SequenceEqual(new[] { binding }) &&
+                    AnimationUtility.GetEditorCurve(clip, binding).keys is { Length: 1 } keys && keys[0].value == weight);
+
         public static void Apply(Component component, IEnumerable<Row<SkinnedMeshRenderer>> rows, string folder = ClipFolder)
         {
             using var so = new SerializedObject(component);
@@ -55,7 +62,7 @@ namespace Animovi.PerfectSync
             {
                 entries.arraySize++;
                 var entry = entries.GetArrayElementAtIndex(entries.arraySize - 1);
-                // Unity's array resize duplicates the last user's binary and override settings.
+                // Unity's array resize copies the last entry, including its binary and override settings.
                 entry.boxedValue = Activator.CreateInstance(type);
                 Field(entry, "expressionName").stringValue = row.Channel;
                 if (row.Weight == 1)
@@ -70,13 +77,17 @@ namespace Animovi.PerfectSync
                         if (!AssetDatabase.IsValidFolder(folder) &&
                             AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder))) != folder)
                             throw new IOException("Cannot create " + folder);
-                        clip = new AnimationClip();
                         var path = AnimationUtility.CalculateTransformPath(row.Mesh.transform, component.transform);
                         var binding = EditorCurveBinding.FloatCurve(path, typeof(SkinnedMeshRenderer), "blendShape." + row.Shape);
-                        AnimationUtility.SetEditorCurve(clip, binding, new AnimationCurve(new Keyframe(0, 100 * row.Weight)));
-                        var asset = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{row.Shape} {row.WeightLabel}.anim");
-                        AssetDatabase.CreateAsset(clip, asset);
-                        if (!AssetDatabase.Contains(clip)) throw new IOException("Cannot save " + asset);
+                        clip = Find(folder, binding, 100 * row.Weight);
+                        if (!clip)
+                        {
+                            clip = new AnimationClip();
+                            AnimationUtility.SetEditorCurve(clip, binding, new AnimationCurve(new Keyframe(0, 100 * row.Weight)));
+                            var asset = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{row.Shape} {row.WeightLabel}.anim");
+                            AssetDatabase.CreateAsset(clip, asset);
+                            if (!AssetDatabase.Contains(clip)) throw new IOException("Cannot save " + asset);
+                        }
                         clips.Add(row.Shape, clip);
                     }
                     Field(entry, "baseType").enumValueIndex = 1;

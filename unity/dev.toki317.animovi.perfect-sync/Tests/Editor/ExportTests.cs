@@ -101,5 +101,44 @@ namespace Animovi.PerfectSync.Tests
                 Object.DestroyImmediate(hat);
             }
         }
+
+        [Test]
+        public void AddingAgainAfterUndoReusesOnlyAnUneditedClip()
+        {
+            var avatar = new GameObject("Avatar");
+            var mesh = new Mesh { vertices = new[] { Vector3.zero } };
+            var folder = "Assets/PerfectSyncTest-" + Guid.NewGuid().ToString("N");
+            int Clips() => AssetDatabase.FindAssets("t:AnimationClip", new[] { folder }).Length;
+            try
+            {
+                mesh.AddBlendShapeFrame("NoseSneer", 100, new[] { Vector3.up }, null, null);
+                var face = new GameObject("Face", typeof(SkinnedMeshRenderer));
+                face.transform.SetParent(avatar.transform);
+                face.GetComponent<SkinnedMeshRenderer>().sharedMesh = mesh;
+                var component = avatar.AddComponent<NdmfVrmExporterComponent>();
+                void AddThenUndo()
+                {
+                    Undo.IncrementCurrentGroup();
+                    CustomExpressions.Apply(component, CustomExpressions.Plan(component), folder);
+                    Undo.FlushUndoRecordObjects();
+                    Undo.PerformUndo();
+                }
+
+                AddThenUndo();
+                AddThenUndo();
+                Assert.That(Clips(), Is.EqualTo(1));
+
+                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(folder + "/NoseSneer 50%.anim");
+                AnimationUtility.SetEditorCurve(clip, AnimationUtility.GetCurveBindings(clip).Single(), AnimationCurve.Constant(0, 0, 80));
+                AddThenUndo();
+                Assert.That(Clips(), Is.EqualTo(2));
+            }
+            finally
+            {
+                Object.DestroyImmediate(avatar);
+                Object.DestroyImmediate(mesh);
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
     }
 }
