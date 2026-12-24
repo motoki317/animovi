@@ -223,7 +223,9 @@ it('returns equivalent envelopes through the worker endpoint and the main-thread
       view: { shoulderVisibility: 1 },
       rightHand: { wrist: null, fingers: { index: { curl: 0 } } },
     })
-    expect(envelope.raw?.pose).toEqual(i ? pose : undefined)
+    // 0.4 of a 4:3 image's width is 0.53 of its height.
+    if (i) expect(envelope.raw.pose[11].x - envelope.raw.pose[12].x).toBeCloseTo(0.4 * 640 / 480)
+    else expect(envelope.raw).toBeUndefined()
     const other = direct.result.mock.calls[i][0]
     expect(other.seq).toBeGreaterThan(envelope.seq)
     expect(other).toEqual({ ...envelope, seq: other.seq })

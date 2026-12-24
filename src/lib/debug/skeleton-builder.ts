@@ -45,14 +45,8 @@ function shoulderFrameFromPose(pose: RawLandmark[]): Frame | null {
   }
 }
 
-function normalizeLandmark(p: RawLandmark, frame: Frame): Vec3 {
-  return {
-    // Match the horizontal axis of the solver.
-    x: -((p.x - frame.origin.x) / frame.scale),
-    // MediaPipe image y grows downward.
-    y: -((p.y - frame.origin.y) / frame.scale),
-    z: (p.z - frame.origin.z) / frame.scale,
-  }
+function normalize(p: Vec3, { origin, scale }: Frame): Vec3 {
+  return { x: (p.x - origin.x) / scale, y: (p.y - origin.y) / scale, z: (p.z - origin.z) / scale }
 }
 
 function addPosePoints(
@@ -64,7 +58,7 @@ function addPosePoints(
     const lm = pose[idx]
     if (!lm) continue
     out[name] = {
-      position: normalizeLandmark(lm, frame),
+      position: normalize(lm, frame),
       visible: (lm.visibility ?? 1) >= VISIBILITY_THRESHOLD,
     }
   }
@@ -103,8 +97,8 @@ function addHandPoints(
     const fullName = `${side}${partName}`
     out[fullName] = {
       position: {
-        x: wristPoint.position.x - localX,
-        y: wristPoint.position.y - localY,
+        x: wristPoint.position.x + localX,
+        y: wristPoint.position.y + localY,
         z: wristPoint.position.z + localZ,
       },
       visible: true,
@@ -135,11 +129,7 @@ function sampleBonePosition(vrm: VRM, boneName: VRMHumanBoneName, frame: Frame):
   const bone = vrm.humanoid.getNormalizedBoneNode(boneName)
   if (!bone) return null
   bone.getWorldPosition(_tmpVec)
-  return {
-    x: (_tmpVec.x - frame.origin.x) / frame.scale,
-    y: (_tmpVec.y - frame.origin.y) / frame.scale,
-    z: (_tmpVec.z - frame.origin.z) / frame.scale,
-  }
+  return normalize(_tmpVec, frame)
 }
 
 // MediaPipe shoulders align with the upper arms. VRM shoulder bones are optional clavicles.
