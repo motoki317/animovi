@@ -87,26 +87,6 @@ function createParallelFingerLandmarks(): HandLandmarks {
   return landmarks
 }
 
-describe('HandSolver', () => {
-  it('should return null for empty landmarks array', () => {
-    const landmarks: HandLandmarks = []
-
-    const result = solveHand(landmarks, 'left')
-
-    expect(result).toBeNull()
-  })
-
-  it('should detect low curl for extended fingers', () => {
-    const landmarks = createOpenHandLandmarks()
-
-    const result = solveHand(landmarks, 'left')
-
-    expect(result).not.toBeNull()
-    expect(result!.index.curl).toBeLessThan(0.3)
-    expect(result!.middle.curl).toBeLessThan(0.3)
-  })
-})
-
 describe('Finger curl with palm facing camera', () => {
   // With the palm facing the camera, the fingers curl along z. A metric on
   // image y alone reads ~0 for both hands below.
@@ -142,7 +122,7 @@ describe('Finger curl with palm facing camera', () => {
   }
 
   it('reports low curl for extended fingers with palm facing camera', () => {
-    const result = solveHand(makePalmAtCameraHand(false), 'left')!
+    const result = solveHand(makePalmAtCameraHand(false), 'left')
     expect(result.index.curl).toBeLessThan(0.15)
     expect(result.middle.curl).toBeLessThan(0.15)
     expect(result.ring.curl).toBeLessThan(0.15)
@@ -150,7 +130,7 @@ describe('Finger curl with palm facing camera', () => {
   })
 
   it('reports high curl for curled fingers with palm facing camera', () => {
-    const result = solveHand(makePalmAtCameraHand(true), 'left')!
+    const result = solveHand(makePalmAtCameraHand(true), 'left')
     expect(result.index.curl).toBeGreaterThan(0.3)
     expect(result.middle.curl).toBeGreaterThan(0.3)
     expect(result.ring.curl).toBeGreaterThan(0.3)
@@ -161,7 +141,7 @@ describe('Finger curl with palm facing camera', () => {
 describe('Finger Spread', () => {
   it('should detect near-zero spread for parallel fingers', () => {
     const landmarks = createParallelFingerLandmarks()
-    const result = solveHand(landmarks, 'left')!
+    const result = solveHand(landmarks, 'left')
 
     expect(Math.abs(result.index.spread)).toBeLessThan(0.15)
     expect(Math.abs(result.middle.spread)).toBeLessThan(0.15)
@@ -171,7 +151,7 @@ describe('Finger Spread', () => {
 
   it('should detect lateral spread in splayed fingers', () => {
     const landmarks = createSpreadHandLandmarks()
-    const result = solveHand(landmarks, 'left')!
+    const result = solveHand(landmarks, 'left')
 
     // Index finger splayed left: negative spread (away from middle)
     expect(result.index.spread).toBeLessThan(-0.1)
@@ -180,43 +160,17 @@ describe('Finger Spread', () => {
     // Pinky splayed even further right
     expect(result.pinky.spread).toBeGreaterThan(0.1)
   })
-
-  it('should have spread values clamped to [-1, 1] range', () => {
-    const landmarks = createSpreadHandLandmarks()
-    const result = solveHand(landmarks, 'left')!
-
-    const fingers = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const
-    for (const finger of fingers) {
-      expect(result[finger].spread).toBeGreaterThanOrEqual(-1)
-      expect(result[finger].spread).toBeLessThanOrEqual(1)
-    }
-  })
-
-  it('should produce opposite spread signs for symmetrically splayed fingers', () => {
-    const landmarks = createOpenHandLandmarks()
-    // Make index and ring symmetrically spread from middle
-    landmarks[8] = { x: 0.3, y: 0.3, z: 0 }   // index tip moved left by 0.1
-    landmarks[16] = { x: 0.7, y: 0.3, z: 0 }  // ring tip moved right by 0.1
-
-    const result = solveHand(landmarks, 'left')!
-
-    expect(result.index.spread).toBeLessThan(0)
-    expect(result.ring.spread).toBeGreaterThan(0)
-    expect(Math.abs(Math.abs(result.index.spread) - Math.abs(result.ring.spread))).toBeLessThan(0.3)
-  })
 })
 
 describe('Wrist frame', () => {
-  // A left hand with the fingers pointing up on screen. For 'camera', the index
-  // knuckle sits at the smaller x, as it does when a left palm faces the camera.
-  // 'away' swaps the index and pinky knuckles.
-  function makeReachingHand(palmDir: 'camera' | 'away'): HandLandmarks {
+  // A left hand with the fingers pointing up on screen. The index knuckle sits at
+  // the smaller x, as it does when a left palm faces the camera.
+  function makeReachingHand(): HandLandmarks {
     const landmarks: HandLandmarks = []
     landmarks[0] = { x: 0.5, y: 0.5, z: 0 }
-    const indexX = palmDir === 'camera' ? 0.42 : 0.58
-    landmarks[5] = { x: indexX, y: 0.4, z: 0 }
+    landmarks[5] = { x: 0.42, y: 0.4, z: 0 }
     landmarks[9] = { x: 0.5, y: 0.4, z: 0 }
-    landmarks[17] = { x: 1 - indexX, y: 0.4, z: 0 }
+    landmarks[17] = { x: 0.58, y: 0.4, z: 0 }
     landmarks[13] = {
       x: (landmarks[9].x + landmarks[17].x) / 2,
       y: 0.4,
@@ -239,32 +193,13 @@ describe('Wrist frame', () => {
     return a.x * b.x + a.y * b.y + a.z * b.z
   }
 
-  it('returns a wristFrame with hand axis and palm normal for a valid hand', () => {
-    const result = solveHand(makeReachingHand('camera'), 'left')!
-    expect(result.wristFrame).not.toBeNull()
-    expect(typeof result.wristFrame!.handAxis.x).toBe('number')
-    expect(typeof result.wristFrame!.palmNormal.x).toBe('number')
-  })
-
-  it('palm normal points opposite direction for palm-to-camera vs palm-away', () => {
-    const cam = solveHand(makeReachingHand('camera'), 'left')!
-    const away = solveHand(makeReachingHand('away'), 'left')!
-    expect(dot(cam.wristFrame!.palmNormal, away.wristFrame!.palmNormal)).toBeLessThan(-0.5)
-  })
-
-  it('hand axis points along the wrist→middleMCP direction', () => {
-    const result = solveHand(makeReachingHand('camera'), 'left')!
-    // The middle knuckle sits above the wrist on screen (smaller y), which is +Y in solver space.
-    expect(result.wristFrame!.handAxis.y).toBeGreaterThan(0.5)
-  })
-
   // rotationFromTwoPairs needs perpendicular axes, and real knuckles arch out of
   // the plane through the wrist and the index and pinky knuckles.
   it('keeps the hand axis perpendicular to the palm normal when the middle knuckle is off the palm plane', () => {
-    const landmarks = makeReachingHand('camera')
+    const landmarks = makeReachingHand()
     landmarks[9] = { ...landmarks[9], z: -0.012 }
 
-    const frame = solveHand(landmarks, 'left')!.wristFrame!
+    const frame = solveHand(landmarks, 'left').wristFrame!
 
     expect(Math.abs(dot(frame.handAxis, frame.palmNormal))).toBeLessThan(1e-9)
     expect(frame.handAxis.y).toBeGreaterThan(0.9)

@@ -137,11 +137,7 @@ function calculateFingerSpreads(landmarks: HandLandmarks): Record<string, number
   return result
 }
 
-export function solveHand(landmarks: HandLandmarks, side: HandSide): HandResult | null {
-  if (landmarks.length === 0) {
-    return null
-  }
-
+export function solveHand(landmarks: HandLandmarks, side: HandSide): HandResult {
   const spreads = calculateFingerSpreads(landmarks)
 
   return {

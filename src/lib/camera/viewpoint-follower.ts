@@ -1,5 +1,5 @@
-import { clamp } from 'three/src/math/MathUtils.js'
-import { timeAlpha, lerpScalar } from '../math/exponential-smoother'
+import { clamp, lerp } from 'three/src/math/MathUtils.js'
+import { timeAlpha } from '../math/exponential-smoother'
 import { relativePlacement, type PlacementSample } from '../estimation/placement'
 import { relativeViewpoint, type ViewSample } from '../estimation/viewpoint'
 import type { FollowSmoothing } from './follow-controls'
@@ -116,10 +116,10 @@ export class ViewpointFollower {
   update(dt: number, moving: boolean, smoothing: FollowSmoothing): Readonly<FollowState> {
     const p = timeAlpha(dt, smoothing.positionSmoothing)
     for (const key of ['k', 'x', 'y'] as const)
-      this.state[key] = lerpScalar(this.state[key], this.target[key], p)
+      this.state[key] = lerp(this.state[key], this.target[key], p)
     const a = timeAlpha(dt, smoothing.angleSmoothing)
     for (const key of ['azimuth', 'elevation'] as const)
-      this.state[key] = moving ? lerpScalar(this.state[key], this.target[key], a) : 0
+      this.state[key] = moving ? lerp(this.state[key], this.target[key], a) : 0
     this.state.confidence = moving ? this.target.confidence : 0
     return this.state
   }
