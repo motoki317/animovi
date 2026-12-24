@@ -1,6 +1,5 @@
 import type { ArmVolumes } from './body-volumes'
 import { clamp } from 'three/src/math/MathUtils.js'
-import { Quaternion } from 'three/src/math/Quaternion.js'
 import { Vector3 } from 'three/src/math/Vector3.js'
 import { OneEuro } from '../math/one-euro'
 import { rotationFromTwoPairs } from '../math/quaternion'
@@ -26,15 +25,13 @@ export function solveArm(side: HandSide, target: Vector3, hint: Vector3, { upper
     bend.addScaledVector(axis, -bend.dot(axis))
   }
   const along = (a * a - b * b + d * d) / (2 * d)
+  // The hint keeps the twist continuous while the elbow straightens, where the two bones no longer show it.
+  const hinge = new Vector3().crossVectors(bend, axis).normalize()
   const elbow = bend.setLength(Math.sqrt(Math.max(0, a * a - along * along))).addScaledVector(axis, along)
   const forearmAxis = axis.multiplyScalar(d).sub(elbow).normalize()
   const upperAxis = elbow.normalize()
   if (upperAxis.z > MAX_BACKWARD_Z) return null
-  const hinge = new Vector3().crossVectors(upperAxis, forearmAxis)
-  // A nearly straight or folded elbow does not give a reliable upper-arm twist.
-  const upper = hinge.length() < 0.01
-    ? new Quaternion().setFromUnitVectors(rest, upperAxis).toArray()
-    : rotationFromTwoPairs(rest, { x: 0, y: sign, z: 0 }, upperAxis, hinge.normalize())
+  const upper = rotationFromTwoPairs(rest, { x: 0, y: sign, z: 0 }, upperAxis, hinge)
   return { upper, elbowFlex: upperAxis.angleTo(forearmAxis) }
 }
 
