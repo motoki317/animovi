@@ -70,6 +70,7 @@ function HomePageContent() {
 
   const { follower, tickTracking, updateAvatar, capabilities, isInitializing, isWaitingForVideo, error: trackingError } = useVRMTracking({
     vrm,
+    vrmLoading,
     videoRef,
     source,
     captureFailed: Boolean(captureError),
