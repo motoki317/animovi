@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Quaternion, Vector3, Euler } from 'three'
 import { observe } from '../estimation/observation'
-import type { Detection } from '../mediapipe/landmarker-session'
+import type { Detection } from '../tracking/detection'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
 import { solveBodyFrame } from './body-frame'
 

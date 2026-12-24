@@ -26,7 +26,7 @@ import { avatarMetrics } from './avatar-metrics'
 import { solveFaceFrame } from '../solver/face-frame'
 import { solveBodyFrame } from '../solver/body-frame'
 import { observe } from '../estimation/observation'
-import type { Detection } from '../mediapipe/landmarker-session'
+import type { Detection } from '../tracking/detection'
 import {
   T_POSE,
   ARMS_FORWARD,
