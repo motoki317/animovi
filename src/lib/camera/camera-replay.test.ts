@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { observe } from '../estimation/observation'
-import { estimators } from '../estimation'
+import { samplePlacement } from '../estimation/placement'
+import { sampleViewpoint } from '../estimation/viewpoint'
 import { solveBodyFrame } from '../solver/body-frame'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
 import { replayFingerprint } from '../test-utils/replay-fingerprint'
@@ -27,14 +28,14 @@ it.each(['test', 'test2'] as const)('preserves every camera draw of %s', (clip) 
       rightHand: [],
       blendshapes: [],
     })
-    const placement = estimators.placement.sample(obs)
+    const placement = samplePlacement(obs)
     const now = f.time * 1000
     const frame = {
       ...solveBodyFrame(obs),
       source: f.source,
       face: null,
       placement,
-      view: estimators.viewpoint.sample(obs),
+      view: sampleViewpoint(obs),
       timestamp: now,
     }
     seq++

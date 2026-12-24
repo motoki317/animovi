@@ -32,7 +32,7 @@ WebGLのフェンスで前の描画が未完了とわかれば、待たずに描
 
 ## ランドマークを回転に変える {#landmarks-become-rotations}
 
-MediaPipeのHolisticは、頭の姿勢も、カメラがユーザーをどの位置から見ているかも返しません。そのため、[推定器](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts)がランドマークから頭の姿勢、位置、視点を求めます。
+MediaPipeのHolisticは、頭の姿勢も、カメラがユーザーをどの位置から見ているかも返しません。そのため、[推定器](https://github.com/motoki317/animovi/tree/main/src/lib/estimation)がランドマークから頭の姿勢、位置、視点を求めます。
 
 腕にはインバースキネマティクスを使います。MediaPipeは手首の奥行きを過大に見積もることがあり、そのままでは上げた手がカメラに向かって突き出てしまうためです。インバースキネマティクスで、アバター自身の腕が届く範囲で、映像に映った位置に手首を合わせます。この計算には読み込んだアバターの腕の長さが必要なので、ワーカーではなくエンジンで行います。
 

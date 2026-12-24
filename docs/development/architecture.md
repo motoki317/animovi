@@ -32,7 +32,7 @@ While the GPU finishes the previous draw, a WebGL fence lets animovi skip drawin
 
 ## Landmarks become rotations
 
-MediaPipe Holistic returns landmarks without a head pose or camera viewpoint, so [estimators](https://github.com/motoki317/animovi/blob/main/src/lib/estimation/index.ts) derive head pose, placement, and viewpoint from the landmarks.
+MediaPipe Holistic returns landmarks without a head pose or camera viewpoint, so [estimators](https://github.com/motoki317/animovi/tree/main/src/lib/estimation) derive head pose, placement, and viewpoint from the landmarks.
 
 Arms use inverse kinematics, because MediaPipe can exaggerate wrist depth enough to make a raised hand point at the camera. Inverse kinematics places the wrist where it appears in the image, within the reach of the avatar's own arm. It runs in the engine rather than in the worker, because it needs the loaded avatar's arm lengths.
 

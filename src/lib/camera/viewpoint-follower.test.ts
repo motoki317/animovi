@@ -1,5 +1,6 @@
-import { estimators } from '../estimation'
 import { observe } from '../estimation/observation'
+import { samplePlacement } from '../estimation/placement'
+import { sampleViewpoint } from '../estimation/viewpoint'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
 import { expect, it } from 'vitest'
 import { ViewpointFollower } from './viewpoint-follower'
@@ -65,7 +66,7 @@ it.each(['test', 'test2'] as const)('follows matrix depth on the recorded %s cli
       rightHand: [],
       blendshapes: [],
     })
-    const sample = estimators.placement.sample(obs)
+    const sample = samplePlacement(obs)
     if (!f.ready && frame.matrix) neutralDepths.push(frame.matrix[14])
     f.observe(1, sample)
     const { k } = f.update(1 / 15, false, defaults)
@@ -114,8 +115,8 @@ it.each([
       })
       follower.observe(
         1,
-        estimators.placement.sample(obs),
-        estimators.viewpoint.sample(obs),
+        samplePlacement(obs),
+        sampleViewpoint(obs),
       )
       const { azimuth, elevation } = follower.update(1 / 15, true, smoothing)
       if (clip === 'test' || (16 <= f.time && f.time <= 18)) az.push((azimuth * 180) / Math.PI)
