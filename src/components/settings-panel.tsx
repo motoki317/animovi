@@ -16,7 +16,7 @@ import type { AvatarSceneHandle } from './avatar-scene'
 
 interface AvatarSectionProps {
   capabilities?: ExpressionRouter['capabilities']
-  /** Disables the import button and gallery selection. */
+  /** Disables the import button and the gallery. */
   vrmLoading: boolean
   storedVRMs: VRMMeta[]
   onVRMImport: (file: File) => void
@@ -197,6 +197,7 @@ function AvatarSection({ capabilities, vrmLoading, storedVRMs, onVRMImport, onVR
               </div>
               <button
                 data-testid={`vrm-delete-${vrm.id}`}
+                disabled={vrmLoading}
                 onClick={(e) => {
                   e.stopPropagation()
                   onVRMDelete(vrm.id)
@@ -212,7 +213,7 @@ function AvatarSection({ capabilities, vrmLoading, storedVRMs, onVRMImport, onVR
                   background: 'rgba(0,0,0,0.6)',
                   color: '#fff',
                   fontSize: '0.7rem',
-                  cursor: 'pointer',
+                  cursor: vrmLoading ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
