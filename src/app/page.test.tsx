@@ -153,8 +153,9 @@ describe('HomePage', () => {
     mocks.cameraError = new DOMException('Permission denied', 'NotAllowedError')
     rerender(<HomePage />)
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Camera error: Permission denied')
-    expect(screen.getByRole('alert')).toHaveTextContent(/check your browser's camera permissions/i)
+    // Not every browser ends its message with a full stop, so the advice needs its own line.
+    expect(screen.getByText('Camera error: Permission denied')).toBeInTheDocument()
+    expect(screen.getByText(/^Check your browser's camera permissions/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveStyle({ pointerEvents: 'none' })
     expect(screen.getByRole('button', { name: 'Hide panel (P)' })).toBeVisible()
     expect(screen.queryByText('Waiting for camera...')).not.toBeInTheDocument()

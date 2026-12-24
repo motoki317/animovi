@@ -245,7 +245,10 @@ function HomePageContent() {
           }}
         >
           {captureError && (
-            <div>Camera error: {captureError.message} Check your browser's camera permissions and make sure the camera is connected and available, then reload the page.</div>
+            <>
+              <div>Camera error: {captureError.message}</div>
+              <div>Check your browser's camera permissions and make sure the camera is connected and available, then reload the page.</div>
+            </>
           )}
           {!captureError && isInitializing && 'Initializing tracking...'}
           {!captureError && isWaitingForVideo && 'Waiting for camera...'}
