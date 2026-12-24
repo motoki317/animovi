@@ -102,7 +102,8 @@ export function AvatarScene({
     })
     renderer.setSize(containerRef.current.clientWidth, containerRef.current.clientHeight)
     // Cap at 2x to limit the fill rate on high-DPI displays.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    const pixelRatio = () => Math.min(window.devicePixelRatio, 2)
+    renderer.setPixelRatio(pixelRatio())
     containerRef.current.appendChild(renderer.domElement)
     rendererRef.current = renderer
 
@@ -230,6 +231,8 @@ export function AvatarScene({
         resizePending = false
         const { clientWidth: width, clientHeight: height } = container
         rig.resize(width / height)
+        // Browser zoom and a move to another display change the ratio.
+        renderer.setPixelRatio(pixelRatio())
         renderer.setSize(width, height)
         occlusion?.resize(width, height)
       }
