@@ -20,6 +20,9 @@ export function useCamera() {
           return
         }
         acquired = mediaStream
+        mediaStream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (mounted) setError(new Error('The camera stopped.'))
+        })
         setStream(mediaStream)
       } catch (e) {
         if (mounted) setError(e instanceof Error ? e : new Error('Camera access denied'))
