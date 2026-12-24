@@ -2,7 +2,7 @@ import { Euler, Quaternion, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { landmarkBasisHeadPose } from '../estimation/head-pose'
+import { estimateHeadPose } from '../estimation/head-pose'
 import { parsePhoneFace } from './ifacialmocap'
 
 const sample = readFileSync(join(import.meta.dirname, '../__fixtures__/ifacialmocap.txt'), 'utf8').trim()
@@ -39,7 +39,7 @@ it('matches webcam head pose for a combined down, sideways turn and tilt', () =>
     [10, 0, 8.261778, 4.481535],
   ])
     landmarks[id] = new Vector3(x, y, z).applyEuler(cameraRotation)
-  const webcam = landmarkBasisHeadPose.estimate(landmarks)!
+  const webcam = estimateHeadPose(landmarks)!
   const phone = parsePhoneFace(packet.replace('head#0,0,0', 'head#20,30,10'))!
   expect(new Quaternion(...phone.rotation).angleTo(new Quaternion(...webcam))).toBeLessThan(1e-6)
 })

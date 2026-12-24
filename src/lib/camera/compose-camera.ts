@@ -6,7 +6,7 @@ import { Spherical } from 'three/src/math/Spherical.js'
 import { Vector3 } from 'three/src/math/Vector3.js'
 import type { AvatarMetrics } from '../avatar/rest-metrics'
 import { MIN_DISTANCE, type CameraFraming } from './framing'
-import { BASE_VIEW, type FollowState } from './viewpoint-follower'
+import type { FollowState } from './viewpoint-follower'
 
 export const lens = { fov: 30, near: 0.05, far: 20 }
 export const polarLimits = { minPolarAngle: 0.1 * Math.PI, maxPolarAngle: 0.9 * Math.PI }
@@ -24,7 +24,6 @@ export interface CameraBase {
   minPolarAngle: number
   maxPolarAngle: number
 }
-export type RigFollow = Pick<FollowState, 'k' | 'x' | 'y'> & Partial<Pick<FollowState, 'azimuth' | 'elevation'>>
 
 export function baseCamera(f: CameraFraming, { unit, anchor }: AvatarMetrics, aspect: number): CameraBase {
   const target = new Vector3(...f.offset).multiplyScalar(unit).add(anchor)
@@ -53,7 +52,7 @@ function targetNdc(base: number, delta: number) {
 
 export function composeCamera(
   { camera: base, anchor, target, minDistance, minPolarAngle, maxPolarAngle }: CameraBase,
-  { k, x, y, azimuth = 0, elevation = 0 }: RigFollow = BASE_VIEW,
+  { k, x, y, azimuth, elevation }: Readonly<FollowState>,
 ) {
   const position = base.position.clone(),
     quaternion = base.quaternion.clone(),

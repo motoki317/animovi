@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { estimators } from './index'
 import { observe } from './observation'
+import { sampleViewpoint } from './viewpoint'
 import { loadFixture, replay } from '../test-utils/tracking-fixture'
 
 it.each([
@@ -14,7 +14,7 @@ it.each([
     const samples = [...replay(loadFixture(clip))]
       .filter((f) => from <= f.time && f.time <= to)
       .flatMap((f) => {
-        const sample = estimators.viewpoint.sample(
+        const sample = sampleViewpoint(
           observe({
             source: f.source,
             face: f.face ?? [],
@@ -53,8 +53,8 @@ it('cannot disambiguate the side of an orbit without world depth', () => {
     leftHand: [],
     rightHand: [],
   })
-  expect(estimators.viewpoint.sample(obs)).toBeNull()
-  expect(estimators.viewpoint.sample({ ...obs, pose: [] })).toBeNull()
+  expect(sampleViewpoint(obs)).toBeNull()
+  expect(sampleViewpoint({ ...obs, pose: [] })).toBeNull()
 })
 
 it('does not calibrate on a non-finite shoulder or a collapsed image span', () => {
@@ -69,7 +69,7 @@ it('does not calibrate on a non-finite shoulder or a collapsed image span', () =
     blendshapes: [],
   })
   obs.pose[11].x = NaN
-  expect(estimators.viewpoint.sample(obs)).toBeNull()
+  expect(sampleViewpoint(obs)).toBeNull()
   obs.pose[11] = obs.pose[12]
-  expect(estimators.viewpoint.sample(obs)).toBeNull()
+  expect(sampleViewpoint(obs)).toBeNull()
 })

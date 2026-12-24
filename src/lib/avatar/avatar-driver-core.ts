@@ -2,10 +2,10 @@ import type { BodyVolumes } from './body-volumes'
 import { ArmTracker } from './arm-tracker'
 import { armLengths, type RestPose } from './rest-metrics'
 import { Euler } from 'three/src/math/Euler.js'
-import { clamp, degToRad } from 'three/src/math/MathUtils.js'
+import { clamp, degToRad, lerp } from 'three/src/math/MathUtils.js'
 import { Quaternion } from 'three/src/math/Quaternion.js'
 import { Vector3 } from 'three/src/math/Vector3.js'
-import { lerpScalar, responseTime, slerpRotation, timeAlpha } from '../math/exponential-smoother'
+import { responseTime, slerpRotation, timeAlpha } from '../math/exponential-smoother'
 import { headingLeanToQuat } from '../math/quaternion'
 import { selectFace, type FaceSample } from '../tracking/ifacialmocap'
 import type { TrackingFrame } from '../tracking/tracking-frame'
@@ -50,7 +50,7 @@ class HeldTargets<T> extends Map<string, Held<T>> {
   advance(alpha: number, enabled: (key: string) => boolean) {
     for (const [key, c] of this) {
       c.active &&= enabled(key)
-      const weight = lerpScalar(c.weight, +c.active, alpha)
+      const weight = lerp(c.weight, +c.active, alpha)
       // During acquisition the sample contributes alpha of the final weighted pose.
       if (c.active && weight) c.filtered = this.interpolate(c.filtered, c.raw, alpha / weight)
       c.weight = c.active || weight > releasedWeight ? weight : 0
@@ -60,8 +60,8 @@ class HeldTargets<T> extends Map<string, Held<T>> {
 
 class FaceTargets {
   readonly rotations = new HeldTargets(slerpRotation)
-  private gaze = new HeldTargets(lerpScalar)
-  private scores = new HeldTargets(lerpScalar)
+  private gaze = new HeldTargets(lerp)
+  private scores = new HeldTargets(lerp)
   private seen = false
 
   sample({ face, timestamp }: FaceSample, enabled: boolean, replaceMissing: boolean) {
@@ -151,9 +151,8 @@ export class AvatarDriverCore {
   private phone?: { sample: FaceSample; targets: FaceTargets }
   private pending?: TrackingFrame
   private webcam?: FaceSample
-  private seq = -Infinity
   private rotations = new HeldTargets(slerpRotation)
-  private values = new HeldTargets(lerpScalar)
+  private values = new HeldTargets(lerp)
 
   private arms: Record<typeof sides[number], ArmTracker>
 
@@ -169,13 +168,11 @@ export class AvatarDriverCore {
     this.expressions = new ExpressionRouterCore(bindings)
   }
 
-  observe(frame: TrackingFrame, seq = 0, newEpoch = false) {
-    const timestamp = this.webcam?.timestamp ?? -Infinity
-    if (!newEpoch && (frame.timestamp < timestamp || (frame.timestamp === timestamp && seq <= this.seq))) return
+  observe(frame: TrackingFrame, newEpoch = false) {
+    if (!newEpoch && this.webcam && frame.timestamp < this.webcam.timestamp) return
     if (newEpoch) for (const side of sides) this.arms[side].reset()
     this.webcam = frame
     this.pending = frame
-    this.seq = seq
   }
 
   get detectedHead() {
@@ -208,7 +205,7 @@ export class AvatarDriverCore {
       const wrist = hand?.wrist ? new Quaternion(...hand.wrist) : undefined
       const upper = `${side}UpperArm`, lower = `${side}LowerArm`
       const arm = measurement && this.arms[side].sample(measurement, t, holdMs,
-        this.volumes?.[side](spine, headRotation, wrist ?? this.heldWrist(side), eye))
+        eye && this.volumes?.[side](spine, headRotation, eye, wrist ?? this.heldWrist(side)))
       if (arm) {
         const rotation = new Quaternion(...arm.upper)
         this.rotations.sample(upper, rotation, t)

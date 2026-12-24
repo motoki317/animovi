@@ -63,7 +63,7 @@ function body(obs: Observation) {
 
 function hand(points: Observation['leftHand'], side: HandSide) {
   if (points.length < 21) return null
-  const { wristFrame, ...fingers } = solveHand(points, side)!
+  const { wristFrame, ...fingers } = solveHand(points, side)
   const wrist =
     wristFrame &&
     rotationFromTwoPairs(

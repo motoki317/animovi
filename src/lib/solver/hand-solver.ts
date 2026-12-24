@@ -22,7 +22,7 @@ export interface FingerRotation {
 
 /**
  * Hand orientation in solver space, as two perpendicular unit vectors.
- * AvatarDriver composes it with the arm chain to get the wrist bone's local
+ * AvatarDriverCore composes it with the arm chain to get the wrist bone's local
  * rotation.
  *
  * The palm normal alone is degenerate when it lines up with the forearm. That
@@ -137,11 +137,7 @@ function calculateFingerSpreads(landmarks: HandLandmarks): Record<string, number
   return result
 }
 
-export function solveHand(landmarks: HandLandmarks, side: HandSide): HandResult | null {
-  if (landmarks.length === 0) {
-    return null
-  }
-
+export function solveHand(landmarks: HandLandmarks, side: HandSide): HandResult {
   const spreads = calculateFingerSpreads(landmarks)
 
   return {

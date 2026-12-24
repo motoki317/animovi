@@ -4,8 +4,8 @@ export function isVideoReady(video: HTMLVideoElement): boolean {
 }
 
 export interface WaitForVideoReadyOptions {
-  /** Milliseconds. Default 10000. */
-  timeout?: number
+  /** Milliseconds. */
+  timeout: number
   signal?: AbortSignal
 }
 
@@ -15,10 +15,8 @@ export interface WaitForVideoReadyOptions {
  */
 export function waitForVideoReady(
   video: HTMLVideoElement,
-  options: WaitForVideoReadyOptions = {}
+  { timeout, signal }: WaitForVideoReadyOptions
 ): Promise<void> {
-  const { timeout = 10000, signal } = options
-
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted()
     if (isVideoReady(video)) {

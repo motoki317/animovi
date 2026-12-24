@@ -24,8 +24,6 @@ export class PipelineProfiler {
   private frameTimes: number[] = []
   private lastFrameTime: number | null = null
 
-  constructor(private windowSize = SAMPLE_WINDOW) {}
-
   reset() {
     this.stages.clear()
     this.frameTimes.length = 0
@@ -61,7 +59,7 @@ export class PipelineProfiler {
     if (now - data.updated >= STALE_MS) data.samples.length = 0
     data.updated = now
     data.samples.push(elapsed)
-    if (data.samples.length > this.windowSize) {
+    if (data.samples.length > SAMPLE_WINDOW) {
       data.samples.shift()
     }
   }
@@ -93,7 +91,7 @@ export class PipelineProfiler {
   markFrame(now: number): void {
     if (this.lastFrameTime !== null) {
       this.frameTimes.push(now - this.lastFrameTime)
-      if (this.frameTimes.length > this.windowSize) {
+      if (this.frameTimes.length > SAMPLE_WINDOW) {
         this.frameTimes.shift()
       }
     }

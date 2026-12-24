@@ -6,26 +6,19 @@ export interface PlacementSample {
   anchor: { x: number; y: number }
   scale: number
 }
-export interface PlacementEstimator {
-  sample(obs: Observation): PlacementSample | null
-  relativeTo(
-    neutral: PlacementSample,
-    sample: PlacementSample,
-  ): { offset: { x: number; y: number }; distanceRatio: number }
+
+export function samplePlacement({ face }: Observation): PlacementSample | null {
+  if (!face[168] || !face[33] || !face[263]) return null
+  const { x, y } = face[168]
+  const scale = length(sub(face[33], face[263]))
+  return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(scale) && scale > 0
+    ? { anchor: { x, y }, scale }
+    : null
 }
-export const faceAnchorPlacement: PlacementEstimator = {
-  sample({ face }) {
-    if (!face[168] || !face[33] || !face[263]) return null
-    const { x, y } = face[168]
-    const scale = length(sub(face[33], face[263]))
-    return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(scale) && scale > 0
-      ? { anchor: { x, y }, scale }
-      : null
-  },
-  relativeTo(neutral, sample) {
-    return {
-      offset: { x: sample.anchor.x - neutral.anchor.x, y: sample.anchor.y - neutral.anchor.y },
-      distanceRatio: sample.scale / neutral.scale,
-    }
-  },
+
+export function relativePlacement(neutral: PlacementSample, sample: PlacementSample) {
+  return {
+    offset: { x: sample.anchor.x - neutral.anchor.x, y: sample.anchor.y - neutral.anchor.y },
+    distanceRatio: sample.scale / neutral.scale,
+  }
 }

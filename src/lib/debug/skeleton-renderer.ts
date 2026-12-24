@@ -8,11 +8,11 @@ import { AXIS_JOINTS, BONE_CONNECTIONS, type Skeleton } from './skeleton-model'
 
 export interface SkeletonRendererOptions {
   /** Hex color for lines and joint dots. */
-  color?: number
+  color: number
   /** Draws an axis triad on each AXIS_JOINTS point. */
-  showAxes?: boolean
+  showAxes: boolean
   /** In shoulder widths. */
-  axesSize?: number
+  axesSize: number
 }
 
 /** `group` is the same object for the renderer's whole life, so add it to a scene once. */
@@ -22,11 +22,7 @@ export interface SkeletonRenderer {
   dispose(): void
 }
 
-export function createSkeletonRenderer(options: SkeletonRendererOptions = {}): SkeletonRenderer {
-  const color = options.color ?? 0x4ade80
-  const showAxes = options.showAxes ?? false
-  const axesSize = options.axesSize ?? 0.15
-
+export function createSkeletonRenderer({ color, showAxes, axesSize }: SkeletonRendererOptions): SkeletonRenderer {
   const group = new THREE.Group()
 
   const lineGeometry = new THREE.BufferGeometry()

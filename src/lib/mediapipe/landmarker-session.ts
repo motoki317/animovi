@@ -2,8 +2,6 @@ import { FilesetResolver, FaceLandmarker, HolisticLandmarker } from '@mediapipe/
 import { detectionFromResult, type Detection } from '../tracking/detection'
 import { WASM_BASE_PATH, FACE_MODEL_PATH, HOLISTIC_MODEL_PATH } from './constants'
 
-export type { Detection } from '../tracking/detection'
-
 export type Landmarker = 'face' | 'holistic'
 export type Delegate = 'GPU' | 'CPU'
 export type FrameImage = HTMLVideoElement | ImageBitmap

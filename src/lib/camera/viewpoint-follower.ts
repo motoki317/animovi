@@ -1,8 +1,7 @@
-import { clamp } from 'three/src/math/MathUtils.js'
-import { timeAlpha, lerpScalar } from '../math/exponential-smoother'
-import { estimators } from '../estimation'
-import type { PlacementEstimator, PlacementSample } from '../estimation/placement'
-import type { ViewpointEstimator, ViewSample } from '../estimation/viewpoint'
+import { clamp, lerp } from 'three/src/math/MathUtils.js'
+import { timeAlpha } from '../math/exponential-smoother'
+import { relativePlacement, type PlacementSample } from '../estimation/placement'
+import { relativeViewpoint, type ViewSample } from '../estimation/viewpoint'
 import type { FollowSmoothing } from './follow-controls'
 
 export interface FollowState {
@@ -72,10 +71,6 @@ export class ViewpointFollower {
   private target = { ...BASE_VIEW }
   private state = { ...BASE_VIEW }
 
-  constructor(
-    private placement: PlacementEstimator = estimators.placement,
-    private viewpoint: ViewpointEstimator = estimators.viewpoint,
-  ) {}
   get ready() {
     return !!this.position.value
   }
@@ -102,14 +97,14 @@ export class ViewpointFollower {
     }
     const position = this.position.observe(sample?.anchor, sample)
     if (sample && position) {
-      const { offset, distanceRatio } = this.placement.relativeTo(position, sample)
+      const { offset, distanceRatio } = relativePlacement(position, sample)
       Object.assign(this.target, offset, { k: clamp(1 / distanceRatio, 0.4, 2.5) })
     }
     const neutral = this.view.observe(
       sample?.anchor,
       view && view.shoulderVisibility >= 0.5 ? view : null,
     )
-    const angle = sample && view && neutral && this.viewpoint.relativeTo(neutral, view)
+    const angle = sample && view && neutral && relativeViewpoint(neutral, view)
     this.target.confidence = angle?.confidence ?? 0
     this.confident = this.target.confidence >= (this.confident ? 0.5 : 0.6)
     if (angle && this.confident) {
@@ -121,10 +116,10 @@ export class ViewpointFollower {
   update(dt: number, moving: boolean, smoothing: FollowSmoothing): Readonly<FollowState> {
     const p = timeAlpha(dt, smoothing.positionSmoothing)
     for (const key of ['k', 'x', 'y'] as const)
-      this.state[key] = lerpScalar(this.state[key], this.target[key], p)
+      this.state[key] = lerp(this.state[key], this.target[key], p)
     const a = timeAlpha(dt, smoothing.angleSmoothing)
     for (const key of ['azimuth', 'elevation'] as const)
-      this.state[key] = moving ? lerpScalar(this.state[key], this.target[key], a) : 0
+      this.state[key] = moving ? lerp(this.state[key], this.target[key], a) : 0
     this.state.confidence = moving ? this.target.confidence : 0
     return this.state
   }

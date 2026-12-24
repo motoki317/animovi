@@ -35,7 +35,7 @@ export class Engine {
 
   observe(epoch: number, seq: number, frame: TrackingFrame, poseTracking = this.poseTracking) {
     if (epoch < this.epoch || (epoch === this.epoch && seq <= this.seq)) return false
-    this.driver.observe(frame, seq, epoch !== this.epoch)
+    this.driver.observe(frame, epoch !== this.epoch)
     this.follower.observe(epoch, frame.placement, poseTracking && frame.body ? frame.view : null)
     this.epoch = epoch
     this.seq = seq

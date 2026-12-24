@@ -1,5 +1,6 @@
-import { estimators } from '../estimation'
+import { estimateHeadPose } from '../estimation/head-pose'
 import type { FaceObservation, Observation } from '../estimation/observation'
+import { samplePlacement } from '../estimation/placement'
 
 function gaze(face: FaceObservation) {
   function offset(iris: number, a: number, b: number, axis: 'x' | 'y') {
@@ -16,14 +17,11 @@ function gaze(face: FaceObservation) {
   }
 }
 
-export function solveFaceFrame(
-  obs: Observation,
-  { headPose, placement }: Pick<typeof estimators, 'headPose' | 'placement'> = estimators,
-) {
-  const rotation = headPose.estimate(obs.face)
+export function solveFaceFrame(obs: Observation) {
+  const rotation = estimateHeadPose(obs.face)
   return {
     face: rotation ? { rotation, gaze: gaze(obs.face), blendshapes: obs.blendshapes } : null,
-    placement: placement.sample(obs),
+    placement: samplePlacement(obs),
   }
 }
 

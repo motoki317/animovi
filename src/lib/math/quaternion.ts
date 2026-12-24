@@ -1,62 +1,13 @@
-/**
- * Quaternions are [x, y, z, w]. Euler angles are radians in three.js order
- * 'ZYX', so the matrix is Rz · Ry · Rx and the X rotation applies first.
- */
 import { cross, type Vector3 } from './vector'
 
+/** [x, y, z, w] */
 export type Quat = [number, number, number, number]
-
-export interface EulerZYX {
-  x: number
-  y: number
-  z: number
-}
-
-export function eulerZYXToQuat(e: EulerZYX): Quat {
-  const cx = Math.cos(e.x * 0.5), sx = Math.sin(e.x * 0.5)
-  const cy = Math.cos(e.y * 0.5), sy = Math.sin(e.y * 0.5)
-  const cz = Math.cos(e.z * 0.5), sz = Math.sin(e.z * 0.5)
-  return [
-    sx * cy * cz - cx * sy * sz,
-    cx * sy * cz + sx * cy * sz,
-    -sx * sy * cz + cx * cy * sz,
-    cx * cy * cz + sx * sy * sz,
-  ]
-}
 
 /** Ry(heading) · Rz(lean): lean about the body's forward axis, not the camera's. */
 export function headingLeanToQuat(heading: number, lean: number): Quat {
   const sy = Math.sin(heading / 2), cy = Math.cos(heading / 2)
   const sz = Math.sin(lean / 2), cz = Math.cos(lean / 2)
   return [sy * sz, sy * cz, cy * sz, cy * cz]
-}
-
-/** Unit quaternion to Euler angles. */
-export function quaternionToEulerZYX(q: Quat): EulerZYX {
-  const [qx, qy, qz, qw] = q
-  const sinY = 2 * (qw * qy - qx * qz)
-  if (Math.abs(sinY) >= 0.9999999) {
-    return {
-      x: 0,
-      y: (Math.PI / 2) * Math.sign(sinY),
-      z: Math.atan2(-(2 * (qx * qy - qw * qz)), 1 - 2 * (qx * qx + qz * qz)),
-    }
-  }
-  return {
-    x: Math.atan2(2 * (qw * qx + qy * qz), 1 - 2 * (qx * qx + qy * qy)),
-    y: Math.asin(sinY),
-    z: Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)),
-  }
-}
-
-/** a · b, so b applies first. */
-export function quatMul(a: Quat, b: Quat): Quat {
-  return [
-    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-  ]
 }
 
 /**
