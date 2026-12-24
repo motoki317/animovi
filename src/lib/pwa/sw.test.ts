@@ -13,7 +13,13 @@ type ActivateEvent = { waitUntil: (work: Promise<unknown>) => void }
 function loadServiceWorker(network: () => Promise<Response>) {
   let onFetch: ((event: FetchEvent) => void) | undefined
   let onActivate: ((event: ActivateEvent) => void) | undefined
-  const cache = { addAll: vi.fn(async () => {}), put: vi.fn(async () => {}) }
+  const cache = {
+    addAll: vi.fn(async () => {}),
+    put: vi.fn(async () => {}),
+    match: vi.fn(async (): Promise<Response | undefined> => undefined),
+    keys: vi.fn(async (): Promise<{ url: string }[]> => []),
+    delete: vi.fn(async (_request: { url: string }) => true),
+  }
   const caches = {
     open: vi.fn(async () => cache),
     match: vi.fn(async (): Promise<Response | undefined> => undefined),
@@ -63,6 +69,7 @@ describe('service worker', () => {
       'vrm-tuber-v1',
       'animovi-v1',
       'animovi-v2',
+      'animovi-v3',
       'other-app-v1',
       'animovi-preview-v1',
     ])
@@ -71,6 +78,7 @@ describe('service worker', () => {
 
     expect(caches.delete.mock.calls.map(([key]) => key).sort()).toEqual([
       'animovi-v1',
+      'animovi-v2',
       'vrm-tuber-v1',
     ])
   })
@@ -103,6 +111,22 @@ describe('service worker', () => {
     expect(cache.put).toHaveBeenCalledWith('/', expect.any(Response))
   })
 
+  it('drops the files that only the old build used before it answers with a new page', async () => {
+    const page = (etag: string) => new Response('<script src="/_next/shared.js">', { headers: { etag } })
+    const { cache, dispatchFetch } = loadServiceWorker(async () => page('"new"'))
+    const [shared, old] = [asset('/_next/shared.js'), asset('/_next/old.js')]
+    cache.keys.mockResolvedValue([shared, old])
+
+    cache.match.mockResolvedValue(page('"new"'))
+    await dispatchFetch(navigation('/'))
+    expect(cache.delete).not.toHaveBeenCalled()
+
+    cache.match.mockResolvedValue(page('"old"'))
+    const response = await dispatchFetch(navigation('/'))
+    expect(cache.delete).toHaveBeenCalledExactlyOnceWith(old)
+    expect(await response.text()).toContain('shared.js')
+  })
+
   it('serves the cached shell for an offline navigation', async () => {
     const { caches, dispatchFetch } = loadServiceWorker(async () => {
       throw new TypeError('Failed to fetch')
@@ -111,7 +135,7 @@ describe('service worker', () => {
     caches.match.mockResolvedValue(shell)
 
     expect(await dispatchFetch(navigation('/'))).toBe(shell)
-    expect(caches.match).toHaveBeenCalledWith('/', { cacheName: 'animovi-v2' })
+    expect(caches.match).toHaveBeenCalledWith('/', { cacheName: 'animovi-v3' })
   })
 
   it('looks for an offline asset only in the current Animovi cache', async () => {
@@ -121,6 +145,6 @@ describe('service worker', () => {
     caches.match.mockResolvedValue(chunk)
 
     expect(await dispatchFetch(request)).toBe(chunk)
-    expect(caches.match).toHaveBeenCalledWith(request, { cacheName: 'animovi-v2' })
+    expect(caches.match).toHaveBeenCalledWith(request, { cacheName: 'animovi-v3' })
   })
 })

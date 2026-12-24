@@ -3,14 +3,25 @@
 //
 // Cache Storage is shared across the origin. When bumping CACHE_NAME, add the
 // previous name to RETIRED_CACHE_NAMES so activation removes its old chunks.
-const CACHE_NAME = 'animovi-v2'
-const RETIRED_CACHE_NAMES = ['vrm-tuber-v1', 'animovi-v1']
+const CACHE_NAME = 'animovi-v3'
+const RETIRED_CACHE_NAMES = ['vrm-tuber-v1', 'animovi-v1', 'animovi-v2']
 
 const PRECACHE_ASSETS = ['/']
 
 // Cache.put() rejects a 206 partial response, which a media Range request gets.
 function isCacheable(response) {
   return response.status === 200
+}
+
+// Each build names its files after their content, so a changed page marks a new build.
+// Files that the new page still names stay, because the browser may not request them again.
+async function dropOldBuild(page) {
+  const cache = await caches.open(CACHE_NAME)
+  const cached = await cache.match('/')
+  if (!cached || cached.headers.get('etag') === page.headers.get('etag')) return
+  const html = await page.text()
+  const old = (await cache.keys()).filter(({ url }) => !html.includes(new URL(url).pathname))
+  await Promise.all(old.map((request) => cache.delete(request)))
 }
 
 self.addEventListener('install', (event) => {
@@ -42,9 +53,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
-        .then((response) => {
+        .then(async (response) => {
           if (isCacheable(response)) {
             const clone = response.clone()
+            // Finish before the page loads, so that its own files stay in the cache.
+            await dropOldBuild(response.clone()).catch(() => {})
             caches.open(CACHE_NAME).then((cache) => cache.put('/', clone))
           }
           return response
