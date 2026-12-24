@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "github>motoki317/manifest//.github/renovate/auto-merge.json5",
+    "github>motoki317/manifest//.github/renovate/minimum-release-age.json5",
+    "github>motoki317/manifest//.github/renovate/semantic-commits.json5",
+    "github>motoki317/manifest//.github/renovate/commit-message.json5"
+  ],
+  "packageRules": [
+    {
+      "description": "0.188.0 removed GTAOPass, which draws ambient occlusion: https://github.com/mrdoob/three.js/pull/36077",
+      "matchPackageNames": ["three", "@types/three"],
+      "allowedVersions": "<0.188.0"
+    },
+    {
+      "description": "CI tracks no face and compares no avatar render, so check both in a browser first. For MediaPipe, Holistic must still return face blendshapes on the GPU.",
+      "matchPackageNames": ["@mediapipe/tasks-vision", "@pixiv/three-vrm"],
+      "automerge": false
+    }
+  ]
+}

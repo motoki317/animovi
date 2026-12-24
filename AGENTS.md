@@ -6,7 +6,7 @@
 - Never put camera footage in a PR, commit, issue, or comment: no videos and no frames from recorded clips, not even blurred or mosaiced. Show avatar renders and numbers instead.
 - Before you check the app in a browser, read [docs/development/browser-testing.md](docs/development/browser-testing.md).
 - Put the reason for a specific constant or workaround in a one- or two-line comment above that code. [docs/development/architecture.md](docs/development/architecture.md) holds only why the code is shaped the way it is.
-- Keep dependencies current. When you start a change, run `npm outdated` and upgrade every package you can to its latest version. Put each major upgrade in its own commit, after you read its release notes. Keep the Docker base image on the newest Node.js LTS line, and `@types/node` on the same major. Record each version you hold back, and why, in [docs/development/architecture.md](docs/development/architecture.md).
+- Renovate opens the dependency updates. Hold a version back only with a rule in [renovate.json](renovate.json) whose `description` gives the reason. Keep the Docker base images on the newest Node.js LTS line, and `@types/node` on the same major.
 - For changes under `unity/`, run `dotnet test unity/dev.toki317.animovi.perfect-sync/Tests~`. Without a local SDK, use `nix run nixpkgs#dotnet-sdk_10 -- test unity/dev.toki317.animovi.perfect-sync/Tests~`.
 
 ## Docs
