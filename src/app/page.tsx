@@ -15,7 +15,7 @@ import { useVRMTracking } from '../hooks/use-vrm-tracking'
 import { SettingsSlider } from '../components/settings-slider'
 import { useSettingsStore, type SettingsControl } from '../stores/settings-store'
 import { useTrackingStore } from '../stores/tracking-store'
-import { checkBrowserSupport, type BrowserSupport } from '../lib/compat/browser-support'
+import { missingBrowserFeatures } from '../lib/compat/browser-support'
 import { listVRMs, deleteVRM as deleteVRMFromDB, updateThumbnail } from '../lib/vrm/vrm-storage'
 import type { VRMMeta } from '../lib/vrm/vrm-storage'
 
@@ -402,14 +402,14 @@ function HomePageContent() {
 export default function HomePage() {
   // Check support after mount. The server has no browser APIs, so a check during
   // render puts "Browser Not Supported" in the server HTML and breaks hydration.
-  const [browserSupport, setBrowserSupport] = useState<BrowserSupport | null>(null)
+  const [missingFeatures, setMissingFeatures] = useState<string[] | null>(null)
   useEffect(() => {
-    setBrowserSupport(checkBrowserSupport())
+    setMissingFeatures(missingBrowserFeatures())
   }, [])
 
-  if (!browserSupport) return null
+  if (!missingFeatures) return null
 
-  if (!browserSupport.supported) {
+  if (missingFeatures.length > 0) {
     return (
       <main style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a2e', color: '#fff', fontFamily: 'sans-serif' }}>
         <div style={{ textAlign: 'center', maxWidth: '500px', padding: '2rem' }}>
@@ -418,7 +418,7 @@ export default function HomePage() {
             Animovi requires the following features that your browser does not support:
           </p>
           <ul style={{ textAlign: 'left', color: '#f87171', listStyle: 'none', padding: 0 }}>
-            {browserSupport.missing.map((feature) => (
+            {missingFeatures.map((feature) => (
               <li key={feature} style={{ marginBottom: '0.5rem' }}>
                 {feature}
               </li>

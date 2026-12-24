@@ -1,41 +1,15 @@
-export interface BrowserSupport {
-  webgl2: boolean
-  mediaDevices: boolean
-  serviceWorker: boolean
-  /** True when WebGL2 and getUserMedia are both present. */
-  supported: boolean
-  /** Display names of the missing required features. */
-  missing: string[]
-}
-
-/** A service worker only enables the PWA, so `supported` ignores it. */
-export function checkBrowserSupport(): BrowserSupport {
-  const webgl2 = checkWebGL2()
-  const mediaDevices = checkMediaDevices()
-  const serviceWorker = 'serviceWorker' in navigator
-
+/** Display names of the missing required features. A service worker only enables the PWA, so none is required. */
+export function missingBrowserFeatures(): string[] {
   const missing: string[] = []
-  if (!webgl2) missing.push('WebGL2')
-  if (!mediaDevices) missing.push('Camera API')
-
-  return {
-    webgl2,
-    mediaDevices,
-    serviceWorker,
-    supported: missing.length === 0,
-    missing,
-  }
+  if (!hasWebGL2()) missing.push('WebGL2')
+  if (!navigator.mediaDevices?.getUserMedia) missing.push('Camera API')
+  return missing
 }
 
-function checkWebGL2(): boolean {
+function hasWebGL2(): boolean {
   try {
-    const canvas = document.createElement('canvas')
-    return !!canvas.getContext('webgl2')
+    return !!document.createElement('canvas').getContext('webgl2')
   } catch {
     return false
   }
-}
-
-function checkMediaDevices(): boolean {
-  return !!(navigator.mediaDevices?.getUserMedia)
 }

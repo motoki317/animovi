@@ -40,13 +40,7 @@ vi.mock('../hooks/use-camera', () => ({
 }))
 
 vi.mock('../lib/compat/browser-support', () => ({
-  checkBrowserSupport: () => ({
-    webgl2: mocks.supported,
-    mediaDevices: mocks.supported,
-    serviceWorker: true,
-    supported: mocks.supported,
-    missing: mocks.supported ? [] : ['WebGL2', 'Camera API'],
-  }),
+  missingBrowserFeatures: () => (mocks.supported ? [] : ['WebGL2', 'Camera API']),
 }))
 
 vi.mock('../components/avatar-scene', async () => {

@@ -1,72 +1,21 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { checkBrowserSupport } from './browser-support'
+import { it, expect, vi, afterEach } from 'vitest'
+import { missingBrowserFeatures } from './browser-support'
 
-describe('checkBrowserSupport', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
-  it('should detect full support when all APIs are available', () => {
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: { getUserMedia: vi.fn() },
-      serviceWorker: {},
-    })
+const mediaDevices = { getUserMedia: vi.fn() }
 
-    const mockCanvas = {
-      getContext: vi.fn().mockReturnValue({}),
-    }
-    vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLElement)
+// No case has a service worker, which is optional.
+it.each([
+  { context: {}, mediaDevices, missing: [] },
+  { context: null, mediaDevices, missing: ['WebGL2'] },
+  { context: {}, mediaDevices: undefined, missing: ['Camera API'] },
+])('reports $missing as missing', ({ context, mediaDevices, missing }) => {
+  vi.stubGlobal('navigator', { mediaDevices })
+  vi.spyOn(document, 'createElement').mockReturnValue({ getContext: () => context } as unknown as HTMLElement)
 
-    const support = checkBrowserSupport()
-    expect(support.webgl2).toBe(true)
-    expect(support.mediaDevices).toBe(true)
-    expect(support.serviceWorker).toBe(true)
-    expect(support.supported).toBe(true)
-  })
-
-  it('should detect missing WebGL2', () => {
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: { getUserMedia: vi.fn() },
-      serviceWorker: {},
-    })
-
-    const mockCanvas = {
-      getContext: vi.fn().mockReturnValue(null),
-    }
-    vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLElement)
-
-    const support = checkBrowserSupport()
-    expect(support.webgl2).toBe(false)
-    expect(support.supported).toBe(false)
-    expect(support.missing).toContain('WebGL2')
-  })
-
-  it('should detect missing MediaDevices', () => {
-    vi.stubGlobal('navigator', {
-      mediaDevices: undefined,
-      serviceWorker: {},
-    })
-
-    const mockCanvas = { getContext: vi.fn().mockReturnValue({}) }
-    vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLElement)
-
-    const support = checkBrowserSupport()
-    expect(support.mediaDevices).toBe(false)
-    expect(support.supported).toBe(false)
-    expect(support.missing).toContain('Camera API')
-  })
-
-  it('should still be usable without Service Worker (non-critical)', () => {
-    const nav = { mediaDevices: { getUserMedia: vi.fn() } }
-    vi.stubGlobal('navigator', nav)
-
-    const mockCanvas = { getContext: vi.fn().mockReturnValue({}) }
-    vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLElement)
-
-    const support = checkBrowserSupport()
-    expect(support.serviceWorker).toBe(false)
-    expect(support.supported).toBe(true)
-  })
+  expect(missingBrowserFeatures()).toEqual(missing)
 })
