@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { useCamera } from './use-camera'
 
 const mockGetUserMedia = vi.fn()
@@ -13,8 +13,8 @@ beforeEach(() => {
 })
 
 function makeStream() {
-  const track = { stop: vi.fn() }
-  const stream = { getTracks: () => [track] } as unknown as MediaStream
+  const track = Object.assign(new EventTarget(), { stop: vi.fn() })
+  const stream = { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream
   return { stream, track }
 }
 
@@ -38,6 +38,17 @@ describe('useCamera', () => {
     unmount()
 
     expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('provides an error when the camera is disconnected', async () => {
+    const { stream, track } = makeStream()
+    mockGetUserMedia.mockResolvedValue(stream)
+    const { result } = renderHook(() => useCamera())
+    await waitFor(() => expect(result.current.stream).toBe(stream))
+
+    act(() => void track.dispatchEvent(new Event('ended')))
+
+    expect(result.current.error?.message).toBe('The camera stopped.')
   })
 
   it('stops a stream that arrives after unmount', async () => {
